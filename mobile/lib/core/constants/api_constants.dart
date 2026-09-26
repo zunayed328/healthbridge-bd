@@ -7,4 +7,5 @@ class ApiConstants {
 
   static const String medicineSearch = '/medicines/search';
   static const String medicineBarcode = '/medicines/barcode';
+  static const String pharmaciesNearby = '/pharmacies/nearby';
 }

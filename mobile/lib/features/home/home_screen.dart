@@ -1,9 +1,52 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../core/services/pharmacy_service.dart';
 import '../../shared/theme/app_colors.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final _pharmacyService = PharmacyService();
+  List<PharmacyModel> _pharmacies = [];
+  bool _isLoadingPharmacies = false;
+  String? _pharmacyError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPharmacies();
+  }
+
+  Future<void> _loadPharmacies() async {
+    setState(() {
+      _isLoadingPharmacies = true;
+      _pharmacyError = null;
+    });
+
+    try {
+      final pharmacies = await _pharmacyService.getNearbyPharmacies();
+      if (!mounted) return;
+      setState(() {
+        _pharmacies = pharmacies;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _pharmacyError = 'Could not load pharmacies';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingPharmacies = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,26 +66,7 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 24),
               _buildSectionTitle('Nearby Pharmacies'),
               const SizedBox(height: 12),
-              _buildPharmacyCard(
-                name: 'Dhaka Medical Pharmacy',
-                area: 'Mirpur, Dhaka',
-                distance: '0.5 km',
-                isOpen: true,
-              ),
-              const SizedBox(height: 12),
-              _buildPharmacyCard(
-                name: 'Square Pharmacy',
-                area: 'Dhanmondi, Dhaka',
-                distance: '1.2 km',
-                isOpen: true,
-              ),
-              const SizedBox(height: 12),
-              _buildPharmacyCard(
-                name: 'Popular Pharmacy',
-                area: 'Gulshan, Dhaka',
-                distance: '2.1 km',
-                isOpen: false,
-              ),
+              _buildPharmacyContent(),
             ],
           ),
         ),
@@ -236,12 +260,48 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildPharmacyCard({
-    required String name,
-    required String area,
-    required String distance,
-    required bool isOpen,
-  }) {
+  Widget _buildPharmacyContent() {
+    if (_isLoadingPharmacies) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      );
+    }
+
+    if (_pharmacyError != null) {
+      return Text(
+        'Could not load pharmacies',
+        style: GoogleFonts.poppins(
+          color: AppColors.danger,
+          fontSize: 14,
+        ),
+      );
+    }
+
+    if (_pharmacies.isEmpty) {
+      return Text(
+        'No pharmacies found nearby',
+        style: GoogleFonts.poppins(
+          color: AppColors.textSecondary,
+          fontSize: 14,
+        ),
+      );
+    }
+
+    return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: _pharmacies.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (context, index) =>
+          _buildPharmacyCard(_pharmacies[index]),
+    );
+  }
+
+  Widget _buildPharmacyCard(PharmacyModel pharmacy) {
+    final distance = pharmacy.distanceKm != null
+        ? '${pharmacy.distanceKm!.toStringAsFixed(1)} km'
+        : 'Nearby';
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -269,7 +329,7 @@ class HomeScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  name,
+                  pharmacy.name,
                   style: GoogleFonts.poppins(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
@@ -277,7 +337,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '$area • $distance',
+                  '${pharmacy.area ?? 'Dhaka'} • $distance',
                   style: GoogleFonts.poppins(
                     fontSize: 12,
                     color: AppColors.textSecondary,
@@ -292,16 +352,16 @@ class HomeScreen extends StatelessWidget {
               vertical: 4,
             ),
             decoration: BoxDecoration(
-              color: isOpen
+              color: pharmacy.isActive
                   ? AppColors.successLight
                   : const Color(0xFFFAFAFA),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              isOpen ? 'Open' : 'Closed',
+              pharmacy.isActive ? 'Open' : 'Closed',
               style: GoogleFonts.poppins(
                 fontSize: 11,
-                color: isOpen
+                color: pharmacy.isActive
                     ? AppColors.success
                     : AppColors.textSecondary,
                 fontWeight: FontWeight.w600,
