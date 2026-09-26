@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'core/services/auth_service.dart';
 import 'shared/theme/app_theme.dart';
+import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/medicine_finder/medicine_finder_screen.dart';
 import 'features/doctor/doctor_screen.dart';
@@ -24,7 +26,54 @@ class HealthBridgeApp extends StatelessWidget {
       title: 'HealthBridge BD',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      home: const MainNavigation(),
+      home: const StartupScreen(),
+    );
+  }
+}
+
+class StartupScreen extends StatefulWidget {
+  const StartupScreen({super.key});
+
+  @override
+  State<StartupScreen> createState() => _StartupScreenState();
+}
+
+class _StartupScreenState extends State<StartupScreen> {
+  Widget? _destination;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAuthentication();
+  }
+
+  Future<void> _checkAuthentication() async {
+    final token = await AuthService().getToken();
+    if (!mounted) return;
+    setState(() {
+      _destination =
+          token != null && token.isNotEmpty
+              ? const MainNavigation()
+              : const LoginScreen();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _destination ?? const SplashScreen();
+  }
+}
+
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: Colors.white,
+      body: Center(
+        child: CircularProgressIndicator(),
+      ),
     );
   }
 }
