@@ -8,6 +8,7 @@ import 'features/medicine_finder/medicine_finder_screen.dart';
 import 'features/doctor/doctor_screen.dart';
 import 'features/health_records/health_records_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/scanner/medicine_scanner_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,10 +52,9 @@ class _StartupScreenState extends State<StartupScreen> {
     final token = await AuthService().getToken();
     if (!mounted) return;
     setState(() {
-      _destination =
-          token != null && token.isNotEmpty
-              ? const MainNavigation()
-              : const LoginScreen();
+      _destination = token != null && token.isNotEmpty
+          ? const MainNavigation()
+          : const LoginScreen();
     });
   }
 
@@ -94,6 +94,7 @@ class _MainNavigationState extends State<MainNavigation> {
     MedicineFinderScreen(),
     HealthRecordsScreen(),
     SettingsScreen(),
+    MedicineScannerScreen(),
   ];
 
   @override
@@ -131,6 +132,11 @@ class _MainNavigationState extends State<MainNavigation> {
             icon: Icon(Icons.person_outline),
             activeIcon: Icon(Icons.person),
             label: 'Profile',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.qr_code_scanner_outlined),
+            activeIcon: Icon(Icons.qr_code_scanner),
+            label: 'Scanner',
           ),
         ],
       ),
