@@ -1,0 +1,35 @@
+{
+  "model": "TF-IDF + Logistic Regression",
+  "dataset_size": 100,
+  "train_size": 60,
+  "val_size": 20,
+  "test_size": 20,
+  "random_seed": 42,
+  "label_distribution": {
+    "emergency": 20,
+    "urgent": 22,
+    "routine": 20,
+    "self_care": 21,
+    "insufficient": 17
+  },
+  "val_accuracy": 0.45,
+  "val_macro_f1": 0.4533,
+  "test_accuracy": 0.45,
+  "test_macro_f1": 0.3927,
+  "tfidf_vocab_size": 1878,
+  "tfidf_ngram_range": "2-4 char",
+  "tfidf_max_features": 5000,
+  "limitations": [
+    "Small dataset (100 examples) — results not generalizable",
+    "Synthetic data only — not validated on real patient data",
+    "TF-IDF cannot capture semantic meaning",
+    "Character n-gram may miss medical term context",
+    "Needs minimum 500 examples per class for reliable evaluation"
+  ],
+  "next_steps": [
+    "Expand dataset to 500+ examples",
+    "Fine-tune BanglaBERT for semantic understanding",
+    "Implement federated learning with Flower",
+    "Validate with medical professional"
+  ]
+}
