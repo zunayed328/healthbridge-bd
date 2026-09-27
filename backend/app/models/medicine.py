@@ -1,7 +1,9 @@
 import uuid
-from sqlalchemy import String, Text, Boolean, Numeric, Integer, ForeignKey
+from datetime import datetime
+from sqlalchemy import String, Text, Boolean, Numeric, Integer, ForeignKey, DateTime
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import func
 from app.models.base import Base, TimestampMixin
 
 
@@ -80,6 +82,18 @@ class PharmacyInventory(Base, TimestampMixin):
     )
     price: Mapped[float] = mapped_column(
         Numeric(10, 2), nullable=True
+    )
+    price_per_unit: Mapped[float] = mapped_column(
+        Numeric(10, 2), nullable=True
+    )
+    notes: Mapped[str] = mapped_column(
+        Text, nullable=True
+    )
+    last_updated: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
     )
     is_available: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False

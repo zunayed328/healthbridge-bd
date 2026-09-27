@@ -4,6 +4,7 @@ from app.models.audit import AuditEvent
 from app.models.pharmacy import Pharmacy
 from app.models.medicine import MedicineCatalog, PharmacyInventory
 from app.models.suspicious_report import SuspiciousReport
+from app.models.inventory_event import InventoryEvent
 
 __all__ = [
     "Base",
@@ -14,4 +15,5 @@ __all__ = [
     "MedicineCatalog",
     "PharmacyInventory",
     "SuspiciousReport",
+    "InventoryEvent",
 ]

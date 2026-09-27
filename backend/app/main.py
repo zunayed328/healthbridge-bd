@@ -4,6 +4,7 @@ from app.core.config import settings
 from app.api.v1.auth import router as auth_router
 from app.api.v1.medicines import router as medicines_router
 from app.api.v1.pharmacies import router as pharmacies_router
+from app.api.v1.inventory import router as inventory_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -24,6 +25,7 @@ app.add_middleware(
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(medicines_router, prefix="/api/v1")
 app.include_router(pharmacies_router, prefix="/api/v1")
+app.include_router(inventory_router, prefix="/api/v1")
 
 
 @app.on_event("startup")
@@ -32,11 +34,13 @@ async def startup_event():
     from app.core.seeder import seed_roles
     from app.core.medicine_seeder import seed_medicines
     from app.core.pharmacy_seeder import seed_pharmacies
+    from app.core.inventory_seeder import seed_inventory
 
     async with AsyncSessionLocal() as db:
         await seed_roles(db)
         await seed_medicines(db)
         await seed_pharmacies(db)
+        await seed_inventory(db)
 
 
 @app.get("/")
