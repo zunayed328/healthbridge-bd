@@ -9,6 +9,8 @@ import 'features/doctor/doctor_screen.dart';
 import 'features/health_records/health_records_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/scanner/medicine_scanner_screen.dart';
+import 'features/pharmacy/nearby_pharmacies_screen.dart';
+import 'features/symptom_checker/symptom_checker_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -95,6 +97,8 @@ class _MainNavigationState extends State<MainNavigation> {
     HealthRecordsScreen(),
     SettingsScreen(),
     MedicineScannerScreen(),
+    NearbyPharmaciesScreen(),
+    SymptomCheckerScreen(),
   ];
 
   @override
@@ -137,6 +141,16 @@ class _MainNavigationState extends State<MainNavigation> {
             icon: Icon(Icons.qr_code_scanner_outlined),
             activeIcon: Icon(Icons.qr_code_scanner),
             label: 'Scanner',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.local_pharmacy_outlined),
+            activeIcon: Icon(Icons.local_pharmacy),
+            label: 'Pharmacy',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.health_and_safety_outlined),
+            activeIcon: Icon(Icons.health_and_safety),
+            label: 'Symptoms',
           ),
         ],
       ),

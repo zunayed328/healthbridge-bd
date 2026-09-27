@@ -10,4 +10,6 @@ class ApiConstants {
   static const String scanBarcode = '/medicines/barcode';
   static const String reportSuspicious = '/medicines/report-suspicious';
   static const String pharmaciesNearby = '/pharmacies/nearby';
+  static const String pharmacyInventory = '/inventory/pharmacy';
+  static const String medicineAvailability = '/inventory/medicine';
 }

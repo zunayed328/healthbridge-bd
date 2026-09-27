@@ -1,0 +1,184 @@
+import 'package:dio/dio.dart';
+import 'api_service.dart';
+
+class StockStatus {
+  static const String inStock = 'in_stock';
+  static const String lowStock = 'low_stock';
+  static const String outOfStock = 'out_of_stock';
+  static const String unknown = 'unknown';
+
+  static String getIcon(String status) {
+    switch (status) {
+      case inStock:
+        return '🟢';
+      case lowStock:
+        return '🟡';
+      case outOfStock:
+        return '🔴';
+      default:
+        return '⚫';
+    }
+  }
+
+  static String getLabel(String status) {
+    switch (status) {
+      case inStock:
+        return 'In Stock';
+      case lowStock:
+        return 'Low Stock';
+      case outOfStock:
+        return 'Out of Stock';
+      default:
+        return 'Unknown';
+    }
+  }
+}
+
+class MedicineInInventory {
+  final String id;
+  final String brandName;
+  final String genericName;
+  final String? strength;
+  final String? dosageForm;
+
+  MedicineInInventory({
+    required this.id,
+    required this.brandName,
+    required this.genericName,
+    this.strength,
+    this.dosageForm,
+  });
+
+  factory MedicineInInventory.fromJson(Map<String, dynamic> json) {
+    return MedicineInInventory(
+      id: json['id']?.toString() ?? '',
+      brandName: json['brand_name']?.toString() ?? '',
+      genericName: json['generic_name']?.toString() ?? '',
+      strength: json['strength']?.toString(),
+      dosageForm: json['dosage_form']?.toString(),
+    );
+  }
+}
+
+class InventoryItem {
+  final String id;
+  final String pharmacyId;
+  final String medicineId;
+  final MedicineInInventory? medicine;
+  final String stockStatus;
+  final String stockStatusLabel;
+  final String stockStatusIcon;
+  final String stockStatusColor;
+  final int? quantity;
+  final double? pricePerUnit;
+  final String? notes;
+  final String freshnessLabel;
+
+  InventoryItem({
+    required this.id,
+    required this.pharmacyId,
+    required this.medicineId,
+    this.medicine,
+    required this.stockStatus,
+    required this.stockStatusLabel,
+    required this.stockStatusIcon,
+    required this.stockStatusColor,
+    this.quantity,
+    this.pricePerUnit,
+    this.notes,
+    required this.freshnessLabel,
+  });
+
+  factory InventoryItem.fromJson(Map<String, dynamic> json) {
+    final medicine = json['medicine'];
+    return InventoryItem(
+      id: json['id']?.toString() ?? '',
+      pharmacyId: json['pharmacy_id']?.toString() ?? '',
+      medicineId: json['medicine_id']?.toString() ?? '',
+      medicine: medicine is Map<String, dynamic>
+          ? MedicineInInventory.fromJson(medicine)
+          : null,
+      stockStatus: json['stock_status']?.toString() ?? StockStatus.unknown,
+      stockStatusLabel: json['stock_status_label']?.toString() ??
+          StockStatus.getLabel(
+            StockStatus.unknown,
+          ),
+      stockStatusIcon: json['stock_status_icon']?.toString() ??
+          StockStatus.getIcon(StockStatus.unknown),
+      stockStatusColor: json['stock_status_color']?.toString() ?? 'grey',
+      quantity:
+          json['quantity'] is num ? (json['quantity'] as num).toInt() : null,
+      pricePerUnit: json['price_per_unit'] is num
+          ? (json['price_per_unit'] as num).toDouble()
+          : double.tryParse(json['price_per_unit']?.toString() ?? ''),
+      notes: json['notes']?.toString(),
+      freshnessLabel: json['freshness_label']?.toString() ?? 'Unknown',
+    );
+  }
+}
+
+class PharmacyInventoryData {
+  final String pharmacyId;
+  final String pharmacyName;
+  final int totalItems;
+  final int inStockCount;
+  final int lowStockCount;
+  final int outOfStockCount;
+  final int unknownCount;
+  final List<InventoryItem> items;
+
+  PharmacyInventoryData({
+    required this.pharmacyId,
+    required this.pharmacyName,
+    required this.totalItems,
+    required this.inStockCount,
+    required this.lowStockCount,
+    required this.outOfStockCount,
+    required this.unknownCount,
+    required this.items,
+  });
+
+  factory PharmacyInventoryData.fromJson(Map<String, dynamic> json) {
+    final rawItems = json['items'] as List<dynamic>? ?? [];
+    return PharmacyInventoryData(
+      pharmacyId: json['pharmacy_id']?.toString() ?? '',
+      pharmacyName: json['pharmacy_name']?.toString() ?? '',
+      totalItems: (json['total_items'] as num?)?.toInt() ?? 0,
+      inStockCount: (json['in_stock_count'] as num?)?.toInt() ?? 0,
+      lowStockCount: (json['low_stock_count'] as num?)?.toInt() ?? 0,
+      outOfStockCount: (json['out_of_stock_count'] as num?)?.toInt() ?? 0,
+      unknownCount: (json['unknown_count'] as num?)?.toInt() ?? 0,
+      items: rawItems
+          .whereType<Map<String, dynamic>>()
+          .map(InventoryItem.fromJson)
+          .toList(),
+    );
+  }
+}
+
+class InventoryService {
+  final Dio _dio = ApiService().dio;
+
+  Future<PharmacyInventoryData> getPharmacyInventory(
+    String pharmacyId, {
+    String? stockStatusFilter,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '/inventory/pharmacy/$pharmacyId',
+        queryParameters: stockStatusFilter == null
+            ? null
+            : {'stock_status': stockStatusFilter},
+      );
+      return PharmacyInventoryData.fromJson(
+        response.data as Map<String, dynamic>,
+      );
+    } on DioException catch (error) {
+      final detail =
+          error.response?.data is Map ? error.response?.data['detail'] : null;
+      throw Exception(
+        'Failed to load inventory: ${detail ?? error.message ?? 'Request failed'}',
+      );
+    }
+  }
+}
