@@ -3,6 +3,7 @@ from app.models.user import User, Role
 from app.models.audit import AuditEvent
 from app.models.pharmacy import Pharmacy
 from app.models.medicine import MedicineCatalog, PharmacyInventory
+from app.models.suspicious_report import SuspiciousReport
 
 __all__ = [
     "Base",
@@ -12,4 +13,5 @@ __all__ = [
     "Pharmacy",
     "MedicineCatalog",
     "PharmacyInventory",
+    "SuspiciousReport",
 ]
