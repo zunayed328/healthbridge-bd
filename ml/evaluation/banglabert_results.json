@@ -1,0 +1,29 @@
+{
+  "model_name": "csebuetnlp/banglabert",
+  "architecture": "BanglaBERT (Transformer)",
+  "num_epochs": 5,
+  "learning_rate": 2e-05,
+  "batch_size": 8,
+  "random_seed": 42,
+  "dataset_size": 100,
+  "train_size": 80,
+  "val_size": 10,
+  "test_size": 10,
+  "test_accuracy": 0.6,
+  "test_macro_f1": 0.541,
+  "emergency_test_cases": 2,
+  "emergency_missed": 2,
+  "emergency_fnr": 1.0,
+  "baseline_comparison": {
+    "tfidf_macro_f1": 0.3927,
+    "banglabert_macro_f1": 0.541,
+    "macro_f1_improvement": 0.1483
+  },
+  "limitations": [
+    "Dataset size is 100 examples — small sample size for deep learning",
+    "Synthetic data — real patient queries may contain dialects or typos",
+    "Trained on CPU — batch size limited to 8",
+    "Requires further validation on real clinic data before deployment"
+  ],
+  "next_step": "Federated Learning with Flower (3 simulated hospital nodes)"
+}

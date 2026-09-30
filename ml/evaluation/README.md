@@ -27,11 +27,21 @@ This metric must be minimized above all others.
 
 ### Evaluation Files
 - baseline_results.json → TF-IDF baseline results
-- (coming) banglaBERT_results.json → fine-tuned model
+- banglabert_results.json → BanglaBERT fine-tuning results
 - (coming) federated_results.json → federated learning
 
 ### Next Steps
 1. Expand dataset to 500+ examples
-2. Fine-tune BanglaBERT
+2. Improve BanglaBERT results with a larger, clinically reviewed dataset
 3. Implement Flower federated learning
 4. Compare: Local vs FedAvg vs FedProx
+
+### BanglaBERT Task 9 Result
+- Test accuracy: 60.0%
+- Test Macro F1: 0.5410
+- Emergency false-negative rate: 100.0% (2/2 missed)
+
+The emergency false-negative result is unsafe and the model must not be
+used for clinical deployment. The apparent Macro F1 improvement over the
+TF-IDF baseline is indicative only because the evaluation set contains
+just 10 synthetic examples.
