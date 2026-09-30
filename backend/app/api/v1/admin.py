@@ -2,7 +2,9 @@
 Admin and DGDA Trust Intelligence API Router.
 """
 
+import json
 from datetime import datetime
+from pathlib import Path
 from typing import List, Optional
 from uuid import UUID
 
@@ -12,19 +14,31 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.dependencies import require_admin
+from app.models.audit import AuditEvent
+from app.models.medicine import MedicineCatalog
 from app.models.pharmacy import Pharmacy
 from app.models.suspicious_report import SuspiciousReport
 
-router = APIRouter(prefix="/admin", tags=["Admin Trust Intelligence"])
+router = APIRouter(
+    prefix="/admin",
+    tags=["Admin Trust Intelligence"],
+    dependencies=[Depends(require_admin)],
+)
 
 
 class AdminStatsResponse(BaseModel):
-    total_scans_estimated: int
     total_suspicious_reports: int
     confirmed_counterfeits: int
+    pending_review: int
+    medicine_catalog_count: int
     verified_pharmacies: int
-    federated_nodes_online: int
-    global_model_accuracy: float
+    total_pharmacies: int
+    final_fedavg_accuracy: Optional[float] = None
+    final_fedavg_macro_f1: Optional[float] = None
+    rounds: Optional[int] = None
+    simulated_nodes: int
+    source: str
 
 
 class SuspiciousReportItem(BaseModel):
@@ -51,15 +65,47 @@ async def get_admin_stats(db: AsyncSession = Depends(get_db)):
         )
         or 0
     )
-    pharmacy_count = await db.scalar(select(func.count(Pharmacy.id))) or 0
+    pending_count = (
+        await db.scalar(
+            select(func.count(SuspiciousReport.id)).where(
+                SuspiciousReport.is_reviewed.is_(False)
+            )
+        )
+        or 0
+    )
+    medicine_count = await db.scalar(select(func.count(MedicineCatalog.id))) or 0
+    total_pharmacies = await db.scalar(select(func.count(Pharmacy.id))) or 0
+    verified_pharmacies = (
+        await db.scalar(
+            select(func.count(Pharmacy.id)).where(Pharmacy.is_verified.is_(True))
+        )
+        or 0
+    )
+
+    federated_path = (
+        Path(__file__).resolve().parents[4]
+        / "ml"
+        / "evaluation"
+        / "federated_results.json"
+    )
+    federated_results = {}
+    try:
+        federated_results = json.loads(federated_path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, OSError, json.JSONDecodeError):
+        pass
 
     return AdminStatsResponse(
-        total_scans_estimated=1240 + report_count * 15,
         total_suspicious_reports=report_count,
         confirmed_counterfeits=confirmed_count,
-        verified_pharmacies=pharmacy_count,
-        federated_nodes_online=3,
-        global_model_accuracy=0.85,
+        pending_review=pending_count,
+        medicine_catalog_count=medicine_count,
+        verified_pharmacies=verified_pharmacies,
+        total_pharmacies=total_pharmacies,
+        final_fedavg_accuracy=federated_results.get("final_fedavg_accuracy"),
+        final_fedavg_macro_f1=federated_results.get("final_fedavg_macro_f1"),
+        rounds=federated_results.get("communication_rounds"),
+        simulated_nodes=federated_results.get("num_clients", 3),
+        source="offline simulation results file, not a live network",
     )
 
 
@@ -94,6 +140,7 @@ async def get_suspicious_reports(
 async def confirm_suspicious_report(
     report_id: str,
     db: AsyncSession = Depends(get_db),
+    admin_user=Depends(require_admin),
 ):
     try:
         report_uuid = UUID(report_id)
@@ -110,9 +157,58 @@ async def confirm_suspicious_report(
 
     report.is_reviewed = True
     report.is_confirmed_suspicious = True
+    report.reviewed_by = admin_user.id
     report.reviewed_at = datetime.utcnow()
+    db.add(
+        AuditEvent(
+            actor_id=admin_user.id,
+            action="confirm_suspicious_report",
+            resource_type="suspicious_report",
+            resource_id=str(report.id),
+            details={"decision": "confirmed"},
+        )
+    )
     await db.commit()
     return {
         "success": True,
         "message": f"Report {report_id} marked as confirmed counterfeit.",
+    }
+
+
+@router.post("/reports/{report_id}/dismiss")
+async def dismiss_suspicious_report(
+    report_id: str,
+    db: AsyncSession = Depends(get_db),
+    admin_user=Depends(require_admin),
+):
+    try:
+        report_uuid = UUID(report_id)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400, detail="Invalid report UUID format"
+        ) from error
+
+    report = await db.scalar(
+        select(SuspiciousReport).where(SuspiciousReport.id == report_uuid)
+    )
+    if report is None:
+        raise HTTPException(status_code=404, detail="Report not found")
+
+    report.is_reviewed = True
+    report.is_confirmed_suspicious = False
+    report.reviewed_by = admin_user.id
+    report.reviewed_at = datetime.utcnow()
+    db.add(
+        AuditEvent(
+            actor_id=admin_user.id,
+            action="dismiss_suspicious_report",
+            resource_type="suspicious_report",
+            resource_id=str(report.id),
+            details={"decision": "dismissed"},
+        )
+    )
+    await db.commit()
+    return {
+        "success": True,
+        "message": f"Report {report_id} dismissed.",
     }

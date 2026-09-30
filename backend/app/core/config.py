@@ -1,7 +1,5 @@
 from pydantic_settings import BaseSettings
 from typing import List
-
-
 class Settings(BaseSettings):
     APP_NAME: str = "HealthBridge BD"
     APP_VERSION: str = "0.1.0"
@@ -19,6 +17,7 @@ class Settings(BaseSettings):
     FIRST_ADMIN_PASSWORD: str = ""
 
     ALLOWED_ORIGINS: List[str] = ["http://localhost:3000"]
+    CORS_ORIGINS: str = "http://localhost:3000"
 
     class Config:
         env_file = ".env"
