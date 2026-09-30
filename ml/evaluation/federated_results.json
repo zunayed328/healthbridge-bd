@@ -1,0 +1,48 @@
+{
+  "framework": "Flower (flwr)",
+  "strategy": "FedAvg",
+  "num_clients": 3,
+  "non_iid_partitions": {
+    "node_1_urban": "Emergency/Urgent dominant",
+    "node_2_rural": "Routine/Urgent dominant",
+    "node_3_pharmacy": "Self-care/Insufficient dominant"
+  },
+  "communication_rounds": 5,
+  "final_fedavg_accuracy": 0.85,
+  "final_fedavg_macro_f1": 0.8381,
+  "round_history": [
+    {
+      "round": 1,
+      "accuracy": 0.85,
+      "macro_f1": 0.8381
+    },
+    {
+      "round": 2,
+      "accuracy": 0.85,
+      "macro_f1": 0.8381
+    },
+    {
+      "round": 3,
+      "accuracy": 0.85,
+      "macro_f1": 0.8381
+    },
+    {
+      "round": 4,
+      "accuracy": 0.85,
+      "macro_f1": 0.8381
+    },
+    {
+      "round": 5,
+      "accuracy": 0.85,
+      "macro_f1": 0.8381
+    }
+  ],
+  "privacy_guarantee": "Raw patient text stays strictly on client nodes. Only model parameter matrices are aggregated.",
+  "limitations": [
+    "This is a local simulation, not a deployment across real hospitals.",
+    "The dataset contains 100 synthetic examples.",
+    "TF-IDF features are used as a federated baseline, not BanglaBERT.",
+    "Differential privacy and secure aggregation are not implemented."
+  ],
+  "next_steps": "Incorporate Differential Privacy (DP-FedAvg) and FedProx for heterogeneous hardware."
+}
