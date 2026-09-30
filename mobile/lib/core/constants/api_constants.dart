@@ -12,4 +12,5 @@ class ApiConstants {
   static const String pharmaciesNearby = '/pharmacies/nearby';
   static const String pharmacyInventory = '/inventory/pharmacy';
   static const String medicineAvailability = '/inventory/medicine';
+  static const String triage = '/ml/triage';
 }

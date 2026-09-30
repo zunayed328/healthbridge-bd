@@ -1,0 +1,54 @@
+import 'package:dio/dio.dart';
+import 'api_service.dart';
+import '../constants/api_constants.dart';
+
+class TriageResult {
+  final String triageCategory;
+  final String statusLabel;
+  final String recommendedSpecialty;
+  final List<String> redFlags;
+  final String action;
+  final double confidence;
+  final bool safetyOverride;
+  final String disclaimer;
+
+  const TriageResult({
+    required this.triageCategory,
+    required this.statusLabel,
+    required this.recommendedSpecialty,
+    required this.redFlags,
+    required this.action,
+    required this.confidence,
+    required this.safetyOverride,
+    required this.disclaimer,
+  });
+
+  factory TriageResult.fromJson(Map<String, dynamic> json) {
+    return TriageResult(
+      triageCategory: json['triage_category'] ?? 'insufficient',
+      statusLabel: json['status_label'] ?? 'INSUFFICIENT',
+      recommendedSpecialty: json['recommended_specialty'] ?? 'General Medicine',
+      redFlags: List<String>.from(json['red_flags'] ?? const []),
+      action: json['action'] ?? 'Please consult a doctor.',
+      confidence: (json['confidence'] as num?)?.toDouble() ?? 0,
+      safetyOverride: json['safety_override'] ?? false,
+      disclaimer: json['disclaimer'] ?? '',
+    );
+  }
+}
+
+class TriageService {
+  final ApiService _api = ApiService();
+
+  Future<TriageResult> assess(String symptomText) async {
+    try {
+      final response = await _api.dio.post(
+        ApiConstants.triage,
+        data: {'symptom_text': symptomText},
+      );
+      return TriageResult.fromJson(response.data);
+    } on DioException catch (error) {
+      throw Exception('Could not analyze symptoms: ${error.message}');
+    }
+  }
+}
