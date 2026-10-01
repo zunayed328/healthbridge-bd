@@ -25,5 +25,6 @@
     "Trained on CPU — batch size limited to 8",
     "Requires further validation on real clinic data before deployment"
   ],
-  "next_step": "Federated Learning with Flower (3 simulated hospital nodes)"
+  "next_step": "Federated Learning with Flower (3 simulated hospital nodes)",
+  "status": "SUPERSEDED - invalid evaluation, see EVAL_V2.md"
 }

@@ -44,5 +44,9 @@
     "TF-IDF features are used as a federated baseline, not BanglaBERT.",
     "Differential privacy and secure aggregation are not implemented."
   ],
-  "next_steps": "Incorporate Differential Privacy (DP-FedAvg) and FedProx for heterogeneous hardware."
+  "next_steps": "Incorporate Differential Privacy (DP-FedAvg) and FedProx for heterogeneous hardware.",
+  "status": "SUPERSEDED - invalid evaluation, see EVAL_V2.md",
+  "v2_fedavg_macro_f1": 0.5496610896610896,
+  "v2_fedavg_accuracy": 0.54,
+  "v2_source": "ml/evaluation/eval_v2_classical.json"
 }

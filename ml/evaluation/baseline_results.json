@@ -31,5 +31,6 @@
     "Fine-tune BanglaBERT for semantic understanding",
     "Implement federated learning with Flower",
     "Validate with medical professional"
-  ]
+  ],
+  "status": "SUPERSEDED - invalid evaluation, see EVAL_V2.md"
 }

@@ -1,0 +1,139 @@
+{
+  "status": "complete",
+  "model_name": "csebuetnlp/banglabert",
+  "dataset_sha256": "c74b705f8be24de7fdb93bfb20b87d6f8a80fbe9601891c460ceec6c37d577ff",
+  "seed": 42,
+  "n_examples": 100,
+  "folds_run": 5,
+  "metrics": {
+    "accuracy": 0.39,
+    "macro_f1": 0.4023704931537925,
+    "per_class": {
+      "emergency": {
+        "precision": 0.3333333333333333,
+        "recall": 0.1,
+        "f1": 0.15384615384615385,
+        "support": 20
+      },
+      "urgent": {
+        "precision": 0.275,
+        "recall": 0.5,
+        "f1": 0.3548387096774194,
+        "support": 22
+      },
+      "routine": {
+        "precision": 0.30434782608695654,
+        "recall": 0.35,
+        "f1": 0.32558139534883723,
+        "support": 20
+      },
+      "self_care": {
+        "precision": 0.3684210526315789,
+        "recall": 0.3333333333333333,
+        "f1": 0.35,
+        "support": 21
+      },
+      "insufficient": {
+        "precision": 1.0,
+        "recall": 0.7058823529411765,
+        "f1": 0.8275862068965517,
+        "support": 17
+      }
+    },
+    "confusion_matrix": [
+      [
+        2,
+        8,
+        2,
+        8,
+        0
+      ],
+      [
+        2,
+        11,
+        8,
+        1,
+        0
+      ],
+      [
+        0,
+        12,
+        7,
+        1,
+        0
+      ],
+      [
+        0,
+        8,
+        6,
+        7,
+        0
+      ],
+      [
+        2,
+        1,
+        0,
+        2,
+        12
+      ]
+    ],
+    "emergency_fnr": 0.9,
+    "emergency_n": 20,
+    "emergency_missed": 18,
+    "emergency_recall_k": 2,
+    "macro_f1_ci_95": [
+      0.3158382919305846,
+      0.4802557148644613
+    ],
+    "emergency_fnr_ci_95": [
+      0.6989617935882066,
+      0.9721341060158468
+    ],
+    "emergency_fnr_k_n": [
+      18,
+      20
+    ],
+    "per_fold_macro_f1_mean": 0.4028085901027077,
+    "per_fold_macro_f1_std": 0.1363879608830463
+  },
+  "fold_elapsed_seconds": [
+    {
+      "fold": 1,
+      "seconds": 269.2197610000003
+    },
+    {
+      "fold": 2,
+      "seconds": 340.19940339999994
+    },
+    {
+      "fold": 3,
+      "seconds": 294.12158460000046
+    },
+    {
+      "fold": 4,
+      "seconds": 337.22476879999977
+    },
+    {
+      "fold": 5,
+      "seconds": 653.6109788000003
+    }
+  ],
+  "library_versions": {
+    "python": "3.11.9",
+    "torch": "2.14.1+cpu",
+    "transformers": "4.41.2"
+  },
+  "hyperparameters": {
+    "learning_rate": 2e-05,
+    "batch_size": 8,
+    "epochs": 5,
+    "max_length": 128,
+    "eval_strategy": "no",
+    "save_strategy": "no"
+  },
+  "limitations": [
+    "Dataset contains 100 synthetic Bengali examples.",
+    "BanglaBERT results are CPU-only and not clinically validated.",
+    "No test-fold model selection or checkpoint selection was performed."
+  ]
+}
