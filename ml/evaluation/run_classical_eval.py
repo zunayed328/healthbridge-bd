@@ -25,7 +25,7 @@ SEED = 42
 ROUNDS = 30
 LOCAL_STEPS = 5
 L2_LAMBDA = 1e-3
-LEARNING_RATE = 1.0
+LEARNING_RATE = 0.5
 N_NODES = 3
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,6 +74,49 @@ def train_softmax(features, labels, steps, initial=None):
 def majority_label(labels):
     counts = Counter(labels)
     return sorted(counts, key=lambda label: (-counts[label], LABELS.index(label)))[0]
+
+
+def rules_only_predict(texts):
+    predictions = []
+    for text in texts:
+        normalized = text.lower()
+        emergency = (
+            (
+                ("বুকে" in normalized or "বুক" in normalized or "chest" in normalized)
+                and any(
+                    term in normalized
+                    for term in (
+                        "শ্বাস",
+                        "শ্বাসকষ্ট",
+                        "শ্বাস নিতে কষ্ট",
+                        "breath",
+                        "dyspnea",
+                    )
+                )
+            )
+            or any(
+                term in normalized
+                for term in (
+                    "অজ্ঞান",
+                    "শ্বাস নিচ্ছে না",
+                    "শ্বাস বন্ধ",
+                    "খিঁচুনি",
+                    "বিদ্যুৎ স্পর্শ",
+                    "ডুবে",
+                    "not breathing",
+                    "unconscious",
+                    "seizure",
+                    "রক্ত পড়ছে",
+                    "রক্তক্ষরণ",
+                    "মুখ বেঁকে",
+                    "হাত পা অবশ",
+                    "stroke",
+                    "severe bleeding",
+                )
+            )
+        )
+        predictions.append("emergency" if emergency else "insufficient")
+    return np.array(predictions)
 
 
 def make_nodes(train_indices, labels, attempt):
@@ -125,6 +168,7 @@ def main():
     }
     fold_scores = {name: [] for name in predictions}
     local_node_scores = []
+    local_node_ranges = []
     node_distributions = []
     fedavg_curves = []
 
@@ -197,6 +241,12 @@ def main():
                 labels[test_indices], node_prediction
             )["macro_f1"]
         local_node_scores.append({"fold": fold["fold"], "macro_f1": node_scores})
+        local_node_ranges.append({
+            "fold": fold["fold"],
+            "mean_macro_f1": float(np.mean(list(node_scores.values()))),
+            "min_macro_f1": float(np.min(list(node_scores.values()))),
+            "max_macro_f1": float(np.max(list(node_scores.values()))),
+        })
         local_matrix = np.array(local_predictions)
         local_vote = np.array([
             majority_label(local_matrix[:, column])
@@ -265,7 +315,19 @@ def main():
         name: pooled_result(labels, prediction, fold_scores[name])
         for name, prediction in predictions.items()
     }
-    print("Rules-only baseline: SKIPPED (triage_service has no module-level keyword lists).")
+    rules_predictions = np.empty(len(labels), dtype=object)
+    rules_fold_scores = []
+    for fold in folds:
+        test_indices = fold["test_indices"]
+        fold_predictions = rules_only_predict([texts[index] for index in test_indices])
+        rules_predictions[test_indices] = fold_predictions
+        rules_fold_scores.append(
+            compute_metrics(labels[test_indices], fold_predictions)["macro_f1"]
+        )
+    model_results["rules_only"] = pooled_result(
+        labels, rules_predictions, rules_fold_scores
+    )
+    print("Rules-only baseline: copied emergency rules from triage_service.py; no urgent rules exist.")
     print("model | accuracy | macro-F1 (95% CI) | emergency recall k/n | FNR (95% CI)")
     for name, result in model_results.items():
         print(
@@ -294,8 +356,12 @@ def main():
         "seed": SEED,
         "n_examples": len(labels),
         "models": model_results,
-        "rules_only": {"status": "skipped", "reason": "No module-level keyword lists."},
+        "rules_only": {
+            "status": "implemented",
+            "source": "Copied emergency rule logic from triage_service.py; no urgent rules exist.",
+        },
         "local_node_scores": local_node_scores,
+        "local_node_ranges": local_node_ranges,
         "node_label_distributions": node_distributions,
         "fedavg_convergence": fedavg_curves,
         "library_versions": {
@@ -324,7 +390,7 @@ def main():
             "Federated nodes are local simulations, not real institutions.",
             "Local-only pooled metrics use majority vote across simulated node models.",
             "No differential privacy or secure aggregation is implemented.",
-            "Rules-only baseline was skipped because the service exposes no module-level keyword lists.",
+            "Rules-only baseline copies emergency rule logic; the service exposes no urgent rules.",
         ],
     }
     OUTPUT.write_text(json.dumps(payload, indent=2), encoding="utf-8")

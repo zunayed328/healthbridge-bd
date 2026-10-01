@@ -78,6 +78,7 @@
       ]
     ],
     "emergency_fnr": 0.9,
+    "emergency_fn": 18,
     "emergency_n": 20,
     "emergency_missed": 18,
     "emergency_recall_k": 2,
@@ -99,23 +100,23 @@
   "fold_elapsed_seconds": [
     {
       "fold": 1,
-      "seconds": 269.2197610000003
+      "seconds": 280.3779262999997
     },
     {
       "fold": 2,
-      "seconds": 340.19940339999994
+      "seconds": 260.68202219999876
     },
     {
       "fold": 3,
-      "seconds": 294.12158460000046
+      "seconds": 318.66382659999726
     },
     {
       "fold": 4,
-      "seconds": 337.22476879999977
+      "seconds": 274.18942420000167
     },
     {
       "fold": 5,
-      "seconds": 653.6109788000003
+      "seconds": 275.0612564000003
     }
   ],
   "library_versions": {

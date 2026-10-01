@@ -46,7 +46,7 @@
   ],
   "next_steps": "Incorporate Differential Privacy (DP-FedAvg) and FedProx for heterogeneous hardware.",
   "status": "SUPERSEDED - invalid evaluation, see EVAL_V2.md",
-  "v2_fedavg_macro_f1": 0.5496610896610896,
-  "v2_fedavg_accuracy": 0.54,
+  "v2_fedavg_macro_f1": 0.47697826421230677,
+  "v2_fedavg_accuracy": 0.47,
   "v2_source": "ml/evaluation/eval_v2_classical.json"
 }

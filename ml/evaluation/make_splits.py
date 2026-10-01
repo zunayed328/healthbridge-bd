@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -47,6 +48,12 @@ def main() -> None:
     )
     folds = []
     test_seen = []
+    group_count = len(set(groups))
+    largest_group = max(Counter(groups).values())
+    if largest_group > len(texts) * 0.3:
+        raise RuntimeError(
+            f"Largest near-duplicate group has {largest_group} of {len(texts)} examples."
+        )
     for fold_number, (train, test) in enumerate(
         splitter.split(texts, labels, groups), start=1
     ):
@@ -57,6 +64,8 @@ def main() -> None:
         folds.append({"fold": fold_number, "train_indices": train, "test_indices": test})
         test_seen.extend(test)
         emergency_count = sum(labels[index] == "emergency" for index in test)
+        if emergency_count == 0:
+            raise RuntimeError(f"fold {fold_number} has zero emergency test cases")
         print(
             f"fold {fold_number}: train={len(train)} test={len(test)} "
             f"test_emergency={emergency_count}"
@@ -85,6 +94,7 @@ def main() -> None:
     )
     output.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(f"groups: {payload['n_groups']}")
+    print(f"largest_group: {largest_group}")
     print(f"saved: {output}")
 
 

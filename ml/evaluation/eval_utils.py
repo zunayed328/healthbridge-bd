@@ -58,6 +58,7 @@ def compute_metrics(y_true: Any, y_pred: Any) -> dict[str, Any]:
         "emergency_fnr": (
             float(emergency_missed / emergency_n) if emergency_n else 0.0
         ),
+        "emergency_fn": emergency_missed,
         "emergency_n": emergency_n,
         "emergency_missed": emergency_missed,
         "emergency_recall_k": emergency_n - emergency_missed,
