@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../core/constants/api_constants.dart';
 import '../../core/services/auth_service.dart';
 import '../../shared/theme/app_colors.dart';
 import 'register_screen.dart';
@@ -85,6 +87,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildHeader(),
+                  if (kDebugMode) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'API: ${ApiConstants.baseUrl}',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.poppins(
+                        fontSize: 10,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 36),
                   _buildEmailField(),
                   const SizedBox(height: 16),
