@@ -151,7 +151,7 @@ function Dashboard({ token, onUnauthorized }) {
   return (
     <main style={shellStyle}>
       <header style={{ ...cardStyle, display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 24 }}>
-        <div><h1 style={{ margin: 0, fontSize: 24 }}>🏥 HealthBridge BD</h1><p style={{ color: '#64748b', margin: '6px 0 0' }}>Trust Intelligence Dashboard · Admin / DGDA prototype</p></div>
+        <div><h1 style={{ margin: 0, fontSize: 24 }}>🏥 HealthBridge BD</h1><p style={{ color: '#64748b', margin: '6px 0 0' }}>Trust Intelligence Dashboard · Research prototype</p><span style={{ display: 'inline-block', marginTop: 8, padding: '4px 8px', borderRadius: 999, color: '#92400e', background: '#fef3c7', fontSize: 12, fontWeight: 700 }}>Sample data</span></div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button onClick={fetchData} disabled={loading} style={buttonStyle}><RefreshCw size={16} /> Refresh</button>
           <button onClick={logout} style={secondaryButtonStyle}><LogOut size={16} /> Logout</button>
@@ -165,7 +165,7 @@ function Dashboard({ token, onUnauthorized }) {
         <Metric label="Confirmed Counterfeits" value={stats.confirmed_counterfeits} color="#b91c1c" />
         <Metric label="Pending Review" value={stats.pending_review} color="#d97706" />
         <Metric label="Medicine Catalog" value={stats.medicine_catalog_count} color="#2563eb" />
-        <Metric label="Verified Pharmacies" value={`${stats.verified_pharmacies}/${stats.total_pharmacies}`} color="#059669" />
+        <Metric label="Pharmacy records · Sample data" value={`${stats.verified_pharmacies}/${stats.total_pharmacies}`} color="#059669" />
       </section>
 
       <section style={{ ...cardStyle, marginBottom: 24 }}>

@@ -84,7 +84,7 @@ async def scan_medicine_barcode(
 
     disclaimer = (
         "This is a risk assessment only, not lab confirmation. "
-        "For suspicious medicines, consult a pharmacist or DGDA. "
+        "For suspicious medicines, consult a pharmacist or relevant regulator. "
         "এটি শুধুমাত্র ঝুঁকি মূল্যায়ন — ল্যাব নিশ্চিতকরণ নয়।"
     )
 
@@ -139,7 +139,7 @@ async def scan_medicine_barcode(
             scanned_at=scanned_at,
         )
 
-    trust_indicators.append("Found in verified medicine catalog")
+    trust_indicators.append("Found in medicine catalog")
 
     if confirmed_suspicious_count > 0:
         risk_signals.append(

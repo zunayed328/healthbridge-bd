@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/services/scanner_service.dart';
 import '../../shared/theme/app_colors.dart';
 
@@ -16,6 +17,8 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
   ScanResult? _result;
   bool _isLoading = false;
   bool _showPriceField = false;
+  bool _showCamera = false;
+  bool _cameraScanSubmitted = false;
   String? _error;
 
   @override
@@ -71,9 +74,24 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
     setState(() {
       _result = null;
       _error = null;
+      _cameraScanSubmitted = false;
       _barcodeController.clear();
       _priceController.clear();
     });
+  }
+
+  void _handleCameraDetection(BarcodeCapture capture) {
+    if (_cameraScanSubmitted || _isLoading) return;
+    final value = capture.barcodes
+        .map((barcode) => barcode.rawValue ?? barcode.displayValue)
+        .whereType<String>()
+        .map((value) => value.trim())
+        .firstWhere((value) => value.isNotEmpty, orElse: () => '');
+    if (value.isEmpty) return;
+    _cameraScanSubmitted = true;
+    _barcodeController.text = value;
+    setState(() => _showCamera = false);
+    _scanBarcode();
   }
 
   Future<void> _showReportDialog() async {
@@ -274,6 +292,52 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
               'Enter the barcode number from the medicine package.',
               style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
             ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: _isLoading
+                  ? null
+                  : () => setState(() {
+                        _showCamera = !_showCamera;
+                        _cameraScanSubmitted = false;
+                        _error = null;
+                      }),
+              icon: const Icon(Icons.camera_alt_outlined),
+              label: Text(
+                _showCamera
+                    ? 'ক্যামেরা বন্ধ করুন / Hide camera'
+                    : 'ক্যামেরা দিয়ে স্ক্যান / Scan with camera',
+              ),
+            ),
+            if (_showCamera) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 240,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: MobileScanner(
+                    onDetect: _handleCameraDetection,
+                    onDetectError: (error, stackTrace) {
+                      if (!mounted) return;
+                      setState(() {
+                        _showCamera = false;
+                        _error =
+                            'ক্যামেরা পাওয়া যায়নি / Camera unavailable. '
+                            'Enter the barcode manually below.';
+                      });
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'ক্যামেরা অনুমতি না দিলে নিচে বারকোড লিখুন। / '
+                'If camera permission is denied, enter the barcode below.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             TextField(
               controller: _barcodeController,
