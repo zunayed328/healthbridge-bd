@@ -67,6 +67,22 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
         child: Column(
           children: [
             _buildSearchBar(),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Chip(
+                label: Text(
+                  'নমুনা ডেটা · Sample data',
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                backgroundColor: AppColors.warningLight,
+                side: BorderSide.none,
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
             const SizedBox(height: 16),
             Expanded(child: _buildBody()),
           ],
