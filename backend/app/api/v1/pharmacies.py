@@ -59,4 +59,5 @@ async def find_nearby_pharmacies(
     return NearbyPharmacyResponse(
         total=len(pharmacies),
         pharmacies=pharmacies,
+        data_label="Sample data",
     )

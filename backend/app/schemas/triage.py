@@ -13,6 +13,6 @@ class TriageResponse(BaseModel):
     recommended_specialty: str
     red_flags: List[str]
     action: str
-    confidence: float
     safety_override: bool
     disclaimer: str
+    data_label: str

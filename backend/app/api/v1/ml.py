@@ -8,4 +8,7 @@ router = APIRouter(prefix="/ml", tags=["Machine Learning"])
 
 @router.post("/triage", response_model=TriageResponse)
 async def triage_symptoms(request: TriageRequest) -> TriageResponse:
-    return TriageResponse(**assess_symptoms(request.symptom_text))
+    result = assess_symptoms(request.symptom_text)
+    result.pop("confidence", None)
+    result["data_label"] = "Sample data - not a medical diagnosis"
+    return TriageResponse(**result)

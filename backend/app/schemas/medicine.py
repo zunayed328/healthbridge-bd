@@ -33,3 +33,4 @@ class MedicineResponse(BaseModel):
 class MedicineSearchResponse(BaseModel):
     total: int
     medicines: list[MedicineResponse]
+    data_label: str

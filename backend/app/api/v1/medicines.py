@@ -48,7 +48,11 @@ async def search_medicines(
     result = await db.execute(query.offset(offset).limit(limit))
     medicines = result.scalars().all()
 
-    return MedicineSearchResponse(total=total, medicines=medicines)
+    return MedicineSearchResponse(
+        total=total,
+        medicines=medicines,
+        data_label="Sample data",
+    )
 
 
 @router.get("/{medicine_id}", response_model=MedicineResponse)

@@ -23,3 +23,4 @@ class PharmacyResponse(BaseModel):
 class NearbyPharmacyResponse(BaseModel):
     total: int
     pharmacies: list[PharmacyResponse]
+    data_label: str
