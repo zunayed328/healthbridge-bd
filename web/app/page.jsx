@@ -161,11 +161,11 @@ function Dashboard({ token, onUnauthorized }) {
       {actionMessage && <div style={successStyle}>{actionMessage}</div>}
 
       <section style={gridStyle}>
-        <Metric label="Suspicious Reports" value={stats.total_suspicious_reports} color="#dc2626" />
-        <Metric label="Confirmed Counterfeits" value={stats.confirmed_counterfeits} color="#b91c1c" />
-        <Metric label="Pending Review" value={stats.pending_review} color="#d97706" />
-        <Metric label="Medicine Catalog" value={stats.medicine_catalog_count} color="#2563eb" />
-        <Metric label="Pharmacy records · Sample data" value={`${stats.verified_pharmacies}/${stats.total_pharmacies}`} color="#059669" />
+        <Metric label="Suspicious Reports · Sample data" value={stats.total_suspicious_reports} color="#dc2626" />
+        <Metric label="Confirmed Counterfeits · Sample data" value={stats.confirmed_counterfeits} color="#b91c1c" />
+        <Metric label="Pending Review · Sample data" value={stats.pending_review} color="#d97706" />
+        <Metric label="Medicine Catalog · Sample data" value={stats.medicine_catalog_count} color="#2563eb" />
+        <Metric label="Pharmacy status (demo) · Sample data" value={`${stats.verified_pharmacies}/${stats.total_pharmacies}`} color="#059669" />
       </section>
 
       <section style={{ ...cardStyle, marginBottom: 24 }}>
@@ -175,7 +175,7 @@ function Dashboard({ token, onUnauthorized }) {
           <ShieldCheck color="#7c3aed" />
           <strong>Sample data · Accuracy: {formatPercent(stats.final_fedavg_accuracy)}</strong>
           <strong>Sample data · Macro F1: {formatPercent(stats.final_fedavg_macro_f1)}</strong>
-          <span>{stats.rounds ?? '—'} rounds · {stats.simulated_nodes} simulated nodes</span>
+          <span>Sample data · {stats.rounds ?? '—'} rounds · {stats.simulated_nodes} simulated nodes</span>
         </div>
       </section>
 
