@@ -156,8 +156,62 @@ class PharmacyInventoryData {
   }
 }
 
+class MedicineAvailability {
+  final String pharmacyName;
+  final String stockStatus;
+  final String stockStatusLabel;
+  final double? distanceKm;
+
+  MedicineAvailability({
+    required this.pharmacyName,
+    required this.stockStatus,
+    required this.stockStatusLabel,
+    this.distanceKm,
+  });
+
+  factory MedicineAvailability.fromJson(Map<String, dynamic> json) {
+    return MedicineAvailability(
+      pharmacyName: json['pharmacy_name']?.toString() ?? 'Unknown pharmacy',
+      stockStatus: json['stock_status']?.toString() ?? StockStatus.unknown,
+      stockStatusLabel: json['stock_status_label']?.toString() ??
+          StockStatus.getLabel(StockStatus.unknown),
+      distanceKm: (json['distance_km'] as num?)?.toDouble(),
+    );
+  }
+}
+
 class InventoryService {
   final Dio _dio = ApiService().dio;
+  Future<List<MedicineAvailability>> getMedicineAvailability(
+    String medicineId, {
+    double lat = 23.7461,
+    double lng = 90.3742,
+    double radiusKm = 10.0,
+  }) async {
+    try {
+      final response = await _dio.get(
+        '/inventory/medicine/$medicineId/availability',
+        queryParameters: {
+          'lat': lat,
+          'lng': lng,
+          'radius_km': radiusKm,
+        },
+      );
+      final data = response.data as Map<String, dynamic>;
+      final pharmacies = data['pharmacies'] as List<dynamic>? ?? [];
+      return pharmacies
+          .whereType<Map<String, dynamic>>()
+          .map(MedicineAvailability.fromJson)
+          .toList();
+    } on DioException catch (error) {
+      final detail =
+          error.response?.data is Map ? error.response?.data['detail'] : null;
+      throw Exception(
+        'Failed to load medicine availability: '
+        '${detail ?? error.message ?? 'Request failed'}',
+      );
+    }
+  }
 
   Future<PharmacyInventoryData> getPharmacyInventory(
     String pharmacyId, {
@@ -181,4 +235,5 @@ class InventoryService {
       );
     }
   }
+
 }

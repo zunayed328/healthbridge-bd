@@ -5,6 +5,7 @@ import '../../core/services/pharmacy_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../doctor/doctor_screen.dart';
 import '../medicine_finder/medicine_finder_screen.dart';
+import '../prescription/prescription_scan_demo_screen.dart';
 import '../scanner/medicine_scanner_screen.dart';
 import '../symptom_checker/symptom_checker_screen.dart';
 
@@ -477,11 +478,9 @@ class _HomeScreenState extends State<HomeScreen> {
         'color': AppColors.success,
         'bg': AppColors.successLight,
         'onTap': () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Prescription scanning coming in a future release',
-              ),
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const PrescriptionScanDemoScreen(),
             ),
           );
         },

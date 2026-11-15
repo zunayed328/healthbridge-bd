@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../core/services/inventory_service.dart';
 import '../../core/services/medicine_service.dart';
 import '../../shared/theme/app_colors.dart';
 
@@ -13,6 +14,7 @@ class MedicineFinderScreen extends StatefulWidget {
 class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
   final _searchController = TextEditingController();
   final _medicineService = MedicineService();
+  final _inventoryService = InventoryService();
   List<MedicineModel> _medicines = [];
   bool _isLoading = false;
   String? _error;
@@ -220,95 +222,221 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
   }
 
   Widget _buildMedicineCard(MedicineModel medicine) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: medicine.requiresPrescription
-                  ? AppColors.warningLight
-                  : AppColors.primaryLight,
-              borderRadius: BorderRadius.circular(12),
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () => _showAvailability(medicine),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: medicine.requiresPrescription
+                    ? AppColors.warningLight
+                    : AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.medication,
+                color: medicine.requiresPrescription
+                    ? AppColors.warning
+                    : AppColors.primary,
+              ),
             ),
-            child: Icon(
-              Icons.medication,
-              color: medicine.requiresPrescription
-                  ? AppColors.warning
-                  : AppColors.primary,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  medicine.brandName,
-                  style: GoogleFonts.poppins(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                Text(
-                  '${medicine.genericName} • ${medicine.strength ?? ""}',
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                if (medicine.manufacturer != null)
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    medicine.manufacturer!,
+                    medicine.brandName,
                     style: GoogleFonts.poppins(
-                      fontSize: 11,
-                      color: AppColors.textHint,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    '${medicine.genericName} • ${medicine.strength ?? ""}',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  if (medicine.manufacturer != null)
+                    Text(
+                      medicine.manufacturer!,
+                      style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        color: AppColors.textHint,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (medicine.mrp != null)
+                  Text(
+                    '৳${medicine.mrp!.toStringAsFixed(2)}',
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                if (medicine.requiresPrescription)
+                  Container(
+                    margin: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.warningLight,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'Rx',
+                      style: GoogleFonts.poppins(
+                        fontSize: 10,
+                        color: AppColors.warning,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
               ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAvailability(MedicineModel medicine) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _AvailabilitySheet(
+        medicine: medicine,
+        inventoryService: _inventoryService,
+      ),
+    );
+  }
+}
+
+class _AvailabilitySheet extends StatefulWidget {
+  final MedicineModel medicine;
+  final InventoryService inventoryService;
+
+  const _AvailabilitySheet({
+    required this.medicine,
+    required this.inventoryService,
+  });
+
+  @override
+  State<_AvailabilitySheet> createState() => _AvailabilitySheetState();
+}
+
+class _AvailabilitySheetState extends State<_AvailabilitySheet> {
+  late Future<List<MedicineAvailability>> _availability;
+
+  @override
+  void initState() {
+    super.initState();
+    _availability =
+        widget.inventoryService.getMedicineAvailability(widget.medicine.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: FutureBuilder<List<MedicineAvailability>>(
+          future: _availability,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const SizedBox(
+                height: 220,
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            if (snapshot.hasError) {
+              return _message(
+                'লোড করা যায়নি / Could not load availability',
+                snapshot.error.toString(),
+              );
+            }
+            final pharmacies = snapshot.data ?? const [];
+            if (pharmacies.isEmpty) {
+              return _message(
+                'কোনো ফার্মেসি পাওয়া যায়নি / No pharmacies found',
+                'No stock records were returned for this medicine.',
+              );
+            }
+            return _buildList(pharmacies);
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildList(List<MedicineAvailability> pharmacies) {
+    return ListView(
+      shrinkWrap: true,
+      children: [
+        Text(
+          'স্টক পাওয়া যায় এমন ফার্মেসি / Pharmacy availability',
+          style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        const Chip(
+          label: Text('নমুনা ডেটা · Sample data'),
+          visualDensity: VisualDensity.compact,
+        ),
+        ...pharmacies.map(
+          (pharmacy) => ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              pharmacy.stockStatus == StockStatus.inStock
+                  ? Icons.check_circle
+                  : Icons.remove_circle_outline,
+              color: pharmacy.stockStatus == StockStatus.inStock
+                  ? AppColors.success
+                  : AppColors.textSecondary,
+            ),
+            title: Text(pharmacy.pharmacyName),
+            subtitle: Text(
+              '${pharmacy.stockStatusLabel} / ${pharmacy.stockStatus}'
+              '${pharmacy.distanceKm == null ? '' : ' • ${pharmacy.distanceKm!.toStringAsFixed(1)} km'}',
+            ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              if (medicine.mrp != null)
-                Text(
-                  '৳${medicine.mrp!.toStringAsFixed(2)}',
-                  style: GoogleFonts.poppins(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primary,
-                  ),
-                ),
-              if (medicine.requiresPrescription)
-                Container(
-                  margin: const EdgeInsets.only(top: 4),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.warningLight,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    'Rx',
-                    style: GoogleFonts.poppins(
-                      fontSize: 10,
-                      color: AppColors.warning,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-            ],
+        ),
+      ],
+    );
+  }
+
+  Widget _message(String title, String detail) {
+    return SizedBox(
+      height: 220,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(title, textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          Text(
+            detail,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.textSecondary),
           ),
         ],
       ),

@@ -8,6 +8,7 @@ from app.api.v1.inventory import router as inventory_router
 from app.api.v1.passport import router as passport_router
 from app.api.v1.ml import router as ml_router
 from app.api.v1.admin import router as admin_router
+from app.api.v1.webhooks import router as webhooks_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -36,6 +37,7 @@ app.include_router(inventory_router, prefix="/api/v1")
 app.include_router(passport_router, prefix="/api/v1")
 app.include_router(ml_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
+app.include_router(webhooks_router, prefix="/api/v1")
 
 
 @app.on_event("startup")
