@@ -28,7 +28,7 @@ This metric must be minimized above all others.
 ### Evaluation Files
 - baseline_results.json → TF-IDF baseline results
 - banglabert_results.json → BanglaBERT fine-tuning results
-- federated_results.json → Flower FedAvg simulation results
+- federated_results_synthetic_demo.json → Flower FedAvg synthetic demo results
 
 ### Next Steps
 1. Expand dataset to 500+ examples
@@ -47,11 +47,11 @@ TF-IDF baseline is indicative only because the evaluation set contains
 just 10 synthetic examples.
 
 ### Federated Learning Task 10 Result
+- Synthetic demo (DS-1, 100 synthetic examples). Not real clinical data. Metrics are NOT real-world model accuracy.
 - Framework: Flower (flwr) 1.8.0
 - Clients: 3 simulated Non-IID healthcare nodes
 - Communication rounds: 5
-- Final FedAvg accuracy: 85.0%
-- Final FedAvg Macro F1: 0.8381
+- Previous headline metrics are superseded and must not be presented as real-world accuracy.
 
 This is a local simulation, not a deployment across real hospitals. Raw
 text remains in each simulated client partition, but differential privacy

@@ -86,7 +86,7 @@ async def get_admin_stats(db: AsyncSession = Depends(get_db)):
         Path(__file__).resolve().parents[4]
         / "ml"
         / "evaluation"
-        / "federated_results.json"
+        / "federated_results_synthetic_demo.json"
     )
     federated_results = {}
     try:
@@ -105,7 +105,10 @@ async def get_admin_stats(db: AsyncSession = Depends(get_db)):
         final_fedavg_macro_f1=federated_results.get("final_fedavg_macro_f1"),
         rounds=federated_results.get("communication_rounds"),
         simulated_nodes=federated_results.get("num_clients", 3),
-        source="offline simulation results file, not a live network",
+        source=(
+            "Sample data — Synthetic demo (DS-1, 100 synthetic examples). "
+            "Not real clinical data. Metrics are NOT real-world model accuracy."
+        ),
     )
 
 

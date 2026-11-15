@@ -170,11 +170,11 @@ function Dashboard({ token, onUnauthorized }) {
 
       <section style={{ ...cardStyle, marginBottom: 24 }}>
         <h2 style={{ marginTop: 0 }}>Federated Learning Monitor</h2>
-        <p style={{ color: '#64748b' }}>Offline simulation results (ml/evaluation/federated_results.json) - not a live network</p>
+        <p style={{ color: '#64748b' }}>Sample data — Synthetic demo (DS-1, 100 synthetic examples). Not real clinical data. Metrics are NOT real-world model accuracy.</p>
         <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center' }}>
           <ShieldCheck color="#7c3aed" />
-          <strong>Accuracy: {formatPercent(stats.final_fedavg_accuracy)}</strong>
-          <strong>Macro F1: {formatPercent(stats.final_fedavg_macro_f1)}</strong>
+          <strong>Sample data · Accuracy: {formatPercent(stats.final_fedavg_accuracy)}</strong>
+          <strong>Sample data · Macro F1: {formatPercent(stats.final_fedavg_macro_f1)}</strong>
           <span>{stats.rounds ?? '—'} rounds · {stats.simulated_nodes} simulated nodes</span>
         </div>
       </section>

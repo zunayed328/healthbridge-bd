@@ -194,9 +194,17 @@ for round_number in range(1, 6):
     )
 
 print("\n[4] Saving Federated Learning Results...")
-output_path = Path(__file__).parent.parent / "evaluation" / "federated_results.json"
+output_path = (
+    Path(__file__).parent.parent
+    / "evaluation"
+    / "federated_results_synthetic_demo.json"
+)
 final_metrics = history_fedavg[-1]
 evaluation = {
+    "label": (
+        "Synthetic demo (DS-1, 100 synthetic examples). "
+        "Not real clinical data. Metrics are NOT real-world model accuracy."
+    ),
     "framework": "Flower (flwr)",
     "strategy": "FedAvg",
     "num_clients": 3,
@@ -215,7 +223,8 @@ evaluation = {
     ),
     "limitations": [
         "This is a local simulation, not a deployment across real hospitals.",
-        "The dataset contains 100 synthetic examples.",
+        "Synthetic demo (DS-1, 100 synthetic examples). Not real clinical data.",
+        "Metrics are NOT real-world model accuracy.",
         "TF-IDF features are used as a federated baseline, not BanglaBERT.",
         "Differential privacy and secure aggregation are not implemented.",
     ],
