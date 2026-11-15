@@ -13,6 +13,8 @@ class PharmacyResponse(BaseModel):
     phone: Optional[str]
     is_active: bool
     is_verified: bool
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     distance_km: Optional[float] = None
 
     model_config = {"from_attributes": True}

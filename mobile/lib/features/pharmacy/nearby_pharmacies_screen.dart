@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import '../../core/services/pharmacy_service.dart';
 import '../../shared/theme/app_colors.dart';
 import 'pharmacy_inventory_screen.dart';
@@ -88,6 +90,19 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
               ],
             ),
           ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(12, 10, 12, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Chip(
+                label: Text(
+                  'নমুনা ডেটা · Sample data',
+                  style: TextStyle(fontSize: 11),
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ),
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
@@ -95,14 +110,72 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
                     ? _buildError()
                     : _pharmacies.isEmpty
                         ? _buildEmpty()
-                        : ListView.builder(
+                        : ListView(
                             padding: const EdgeInsets.all(12),
-                            itemCount: _pharmacies.length,
-                            itemBuilder: (_, index) =>
-                                _buildPharmacyCard(_pharmacies[index]),
+                            children: [
+                              _buildMap(),
+                              const SizedBox(height: 12),
+                              ..._pharmacies.map(_buildPharmacyCard),
+                            ],
                           ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildMap() {
+    final mappedPharmacies = _pharmacies
+        .where((pharmacy) =>
+            pharmacy.latitude != null && pharmacy.longitude != null)
+        .toList();
+    final center = mappedPharmacies.isEmpty
+        ? const LatLng(_lat, _lng)
+        : LatLng(
+            mappedPharmacies.first.latitude!,
+            mappedPharmacies.first.longitude!,
+          );
+
+    return SizedBox(
+      height: 240,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: FlutterMap(
+          options: MapOptions(
+            initialCenter: center,
+            initialZoom: 12.5,
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.healthbridge.bd',
+            ),
+            const RichAttributionWidget(
+              attributions: [
+                TextSourceAttribution('OpenStreetMap contributors'),
+              ],
+            ),
+            MarkerLayer(
+              markers: mappedPharmacies
+                  .map(
+                    (pharmacy) => Marker(
+                      point: LatLng(
+                        pharmacy.latitude!,
+                        pharmacy.longitude!,
+                      ),
+                      width: 42,
+                      height: 42,
+                      child: const Icon(
+                        Icons.location_on,
+                        color: AppColors.danger,
+                        size: 36,
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -10,6 +10,8 @@ class PharmacyModel {
   final String? phone;
   final bool isActive;
   final bool isVerified;
+  final double? latitude;
+  final double? longitude;
   final double? distanceKm;
 
   PharmacyModel({
@@ -20,6 +22,8 @@ class PharmacyModel {
     this.phone,
     required this.isActive,
     required this.isVerified,
+    this.latitude,
+    this.longitude,
     this.distanceKm,
   });
 
@@ -33,6 +37,8 @@ class PharmacyModel {
       phone: json['phone']?.toString(),
       isActive: json['is_active'] as bool? ?? false,
       isVerified: json['is_verified'] as bool? ?? false,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
       distanceKm: distanceValue is num ? distanceValue.toDouble() : null,
     );
   }

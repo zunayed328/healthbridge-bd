@@ -27,6 +27,8 @@ async def find_nearby_pharmacies(
             phone,
             is_active,
             is_verified,
+            latitude,
+            longitude,
             ST_Distance(
                 location::geography,
                 ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography
