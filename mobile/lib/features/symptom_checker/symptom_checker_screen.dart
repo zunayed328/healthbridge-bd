@@ -61,7 +61,8 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Symptom Checker', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Symptom Checker',
+            style: TextStyle(fontWeight: FontWeight.bold)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -120,15 +121,19 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('🩺 Describe Your Symptoms', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const Text('🩺 Describe Your Symptoms',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
-              const Text('আপনার সমস্যা বাংলায় বা ইংরেজিতে লিখুন', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+              const Text('আপনার সমস্যা বাংলায় বা ইংরেজিতে লিখুন',
+                  style:
+                      TextStyle(fontSize: 12, color: AppColors.textSecondary)),
               const SizedBox(height: 12),
               TextField(
                 controller: _symptomsController,
                 maxLines: 4,
                 decoration: const InputDecoration(
-                  hintText: 'Example: বুকে ব্যথা হচ্ছে, শ্বাস নিতে কষ্ট হচ্ছে...',
+                  hintText:
+                      'Example: বুকে ব্যথা হচ্ছে, শ্বাস নিতে কষ্ট হচ্ছে...',
                 ),
               ),
             ],
@@ -144,7 +149,8 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
             label: Text('+ $symptom'),
             onPressed: () {
               final current = _symptomsController.text;
-              _symptomsController.text = current.isEmpty ? symptom : '$current, $symptom';
+              _symptomsController.text =
+                  current.isEmpty ? symptom : '$current, $symptom';
             },
           );
         }).toList(),
@@ -156,7 +162,11 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
         child: ElevatedButton.icon(
           onPressed: _isAnalyzing ? null : _analyzeSymptoms,
           icon: _isAnalyzing
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white))
               : const Icon(Icons.search),
           label: Text(_isAnalyzing ? 'Analyzing...' : 'Check Symptoms'),
         ),
@@ -172,20 +182,40 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(result.statusLabel, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color)),
+            Text(result.statusLabel,
+                style: TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.bold, color: color)),
             const SizedBox(height: 12),
-            _resultRow('Triage Category', result.triageCategory),
-            _resultRow('Recommended Specialty', result.recommendedSpecialty),
-            if (result.redFlags.isNotEmpty) _resultRow('Red Flags', result.redFlags.join(', ')),
-            _resultRow('Action', result.action),
+            _resultRow('ট্রায়াজ স্তর / Triage level',
+                _triageLevel(result.triageCategory)),
+            _resultRow('প্রস্তাবিত বিশেষজ্ঞ / Recommended specialty',
+                result.recommendedSpecialty),
+            if (result.redFlags.isNotEmpty)
+              _resultRow(
+                  'জরুরি সতর্কতা / Red flags', result.redFlags.join(', ')),
+            _resultRow('পরবর্তী পদক্ষেপ / Action', result.action),
             const SizedBox(height: 8),
-            Text('Model confidence: ${(result.confidence * 100).toStringAsFixed(1)}%', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-            const SizedBox(height: 8),
-            Text(result.disclaimer, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+            Text(result.disclaimer,
+                style: const TextStyle(
+                    fontSize: 11, color: AppColors.textSecondary)),
           ],
         ),
       ),
     );
+  }
+
+  String _triageLevel(String category) {
+    switch (category) {
+      case 'emergency':
+        return 'জরুরি / Emergency';
+      case 'urgent':
+      case 'routine':
+        return 'ডাক্তার দেখান / See a doctor';
+      case 'self_care':
+        return 'নিজের যত্ন / Self-care';
+      default:
+        return 'ডাক্তার দেখান / See a doctor';
+    }
   }
 
   Widget _resultRow(String label, String value) => Padding(
@@ -194,7 +224,9 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
           text: TextSpan(
             style: const TextStyle(fontSize: 13, color: AppColors.textPrimary),
             children: [
-              TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.bold)),
+              TextSpan(
+                  text: '$label: ',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
               TextSpan(text: value),
             ],
           ),
@@ -207,7 +239,8 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
           padding: EdgeInsets.all(16),
           child: Text(
             '🚨 Emergency Signs — Call 999\nChest pain, breathing difficulty, unconsciousness, seizures, or severe bleeding require immediate care.',
-            style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.dangerDark),
+            style: TextStyle(
+                fontWeight: FontWeight.bold, color: AppColors.dangerDark),
           ),
         ),
       );
