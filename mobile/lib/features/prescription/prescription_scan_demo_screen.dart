@@ -155,11 +155,7 @@ class _PrescriptionScanDemoScreenState
                   labelText: 'ওষুধ / Medicine',
                   border: InputBorder.none,
                 ),
-                onChanged: (_) {
-                  if (_confirmed[index]) {
-                    setState(() => _confirmed[index] = false);
-                  }
-                },
+                onChanged: (_) => setState(() => _confirmed[index] = false),
               ),
               subtitle: const Text('আগে যাচাই করে টিক দিন / Check before confirming'),
               controlAffinity: ListTileControlAffinity.leading,
