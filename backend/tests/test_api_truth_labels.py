@@ -4,13 +4,21 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.main import app
 from app.api.v1.medicines import search_medicines
 from app.api.v1.ml import triage_symptoms
 from app.api.v1.pharmacies import find_nearby_pharmacies
 from app.schemas.triage import TriageRequest
+
+
+def test_admin_stats_requires_login():
+    response = TestClient(app).get("/api/v1/admin/stats")
+
+    assert response.status_code == 401
 
 
 class _ScalarResult:

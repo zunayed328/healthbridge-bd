@@ -2,6 +2,17 @@
 
 Use the local demo environment and clearly identify all records and metrics as **Sample data**. This script demonstrates software behavior; it does not demonstrate clinical approval or real institutional integration.
 
+## Before the demo
+
+- Start Docker Desktop.
+- Confirm the Postgres and Redis containers are healthy.
+- Start the API and confirm `http://localhost:8000/docs` loads.
+- Open the Flutter app and the admin page at `http://localhost:3000`.
+
+## Demo admin login
+
+Create the administrator account locally before the demo by using the project's local admin setup process. Never write the administrator password in this file, source code, environment files, or any other tracked file.
+
 ## 1. Medicine Finder — 45 seconds
 
 **Click:** Open the Flutter app and choose **Medicine Finder**. Search for a seeded medicine and select it.
@@ -60,7 +71,7 @@ Use the local demo environment and clearly identify all records and metrics as *
 
 ## 8. Admin dashboard — 45 seconds
 
-**Click:** Open the Next.js admin at `http://localhost:5000`, sign in with the local demo administrator, and show the report metrics and federated monitor.
+**Click:** Open the Next.js admin at `http://localhost:3000`, sign in with the local demo administrator, and show the report metrics and federated monitor.
 
 **Say:** “The admin routes require authentication and an admin role. Dashboard figures are explicitly labelled Sample data.”
 

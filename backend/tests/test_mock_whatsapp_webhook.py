@@ -71,6 +71,12 @@ async def test_unknown_medicine_returns_not_found():
 
 
 @pytest.mark.anyio
+async def test_text_over_200_characters_is_rejected():
+    with pytest.raises(ValueError):
+        MockWhatsAppRequest(from_="ignored", text="x" * 201)
+
+
+@pytest.mark.anyio
 async def test_empty_text_returns_bilingual_help():
     db = AsyncMock()
 
