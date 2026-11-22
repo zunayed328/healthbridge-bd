@@ -35,7 +35,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Mohammad Zunayed',
+              'নমুনা ব্যবহারকারী · Sample data',
               style: GoogleFonts.poppins(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,

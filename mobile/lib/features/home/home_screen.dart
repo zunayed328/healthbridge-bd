@@ -8,6 +8,8 @@ import '../medicine_finder/medicine_finder_screen.dart';
 import '../prescription/prescription_scan_demo_screen.dart';
 import '../scanner/medicine_scanner_screen.dart';
 import '../symptom_checker/symptom_checker_screen.dart';
+import '../notifications/notifications_screen.dart';
+import '../appointments/appointments_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -127,7 +129,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const Spacer(),
         GestureDetector(
-          onTap: _showComingSoon,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const NotificationsScreen(),
+            ),
+          ),
           child: const Icon(
             Icons.notifications_none_outlined,
             color: AppColors.textPrimary,
@@ -136,7 +142,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(width: 12),
         GestureDetector(
-          onTap: _showComingSoon,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => const AppointmentsScreen(),
+            ),
+          ),
           child: const CircleAvatar(
             radius: 16,
             backgroundColor: AppColors.primaryLight,
@@ -201,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Row(
                 children: [
                   Text(
-                    'Mohammad Zunayed',
+                    'স্বাগতম',
                     style: GoogleFonts.poppins(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -661,20 +671,20 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildDoctorSection() {
     const doctors = [
       {
-        'name': 'Dr. Aminul Islam',
-        'specialty': 'Cardiologist',
-        'hospital': 'Dhaka Medical College',
-        'experience': '15 years',
+        'name': 'ডা. নমুনা ইসলাম',
+        'specialty': 'সাধারণ',
+        'hospital': 'নমুনা মেডিকেল',
+        'experience': '১২ বছর',
         'rating': 4.8,
         'fee': 800,
         'available': true,
         'icon': '🫀',
       },
       {
-        'name': 'Dr. Fatema Begum',
-        'specialty': 'Gynecologist',
-        'hospital': 'Square Hospital',
-        'experience': '12 years',
+        'name': 'ডা. নমুনা বেগম',
+        'specialty': 'সাধারণ স্ত্রীরোগ',
+        'hospital': 'নমুনা হাসপাতাল',
+        'experience': '১০ বছর',
         'rating': 4.9,
         'fee': 1000,
         'available': true,
@@ -718,7 +728,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             GestureDetector(
-              onTap: _showComingSoon,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const DoctorScreen()),
+              ),
               child: Text(
                 'সব দেখুন',
                 style: GoogleFonts.poppins(
@@ -800,7 +812,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        'Available',
+                        'উপলব্ধ',
                         style: GoogleFonts.poppins(
                           fontSize: 8,
                           color: AppColors.success,

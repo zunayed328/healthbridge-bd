@@ -12,6 +12,11 @@ from app.main import app
 from app.api.v1.medicines import search_medicines
 from app.api.v1.ml import triage_symptoms
 from app.api.v1.pharmacies import find_nearby_pharmacies
+from app.api.v1.demo import (
+    AppointmentCreate,
+    create_demo_appointment,
+    list_demo_doctors,
+)
 from app.schemas.triage import TriageRequest
 
 
@@ -123,3 +128,26 @@ async def test_nearby_pharmacies_response_has_data_label():
 
     assert response.data_label == "Sample data"
     assert response.pharmacies[0].latitude == 23.8103
+
+
+@pytest.mark.anyio
+async def test_demo_doctors_have_sample_label():
+    response = await list_demo_doctors()
+
+    assert response.data_label == "নমুনা ডেটা · Sample data"
+    assert response.doctors
+
+
+@pytest.mark.anyio
+async def test_demo_appointment_creation_has_sample_label():
+    response = await create_demo_appointment(
+        AppointmentCreate(
+            doctor_id="demo-doc-1",
+            date="2026-11-23",
+            time="10:30 AM",
+            consultation_type="ভিডিও",
+        )
+    )
+
+    assert response.status == "upcoming"
+    assert response.data_label == "নমুনা ডেটা · Sample data"
