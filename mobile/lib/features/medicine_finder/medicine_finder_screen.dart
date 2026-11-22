@@ -322,29 +322,29 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    TextButton(
-                      onPressed: () async {
-                        final total = medicine.mrp?.toInt() ?? 0;
-                        await DemoService().createOrder(
-                          items: [
-                            {
-                              'name': medicine.brandName,
-                              'quantity': 1,
-                            }
-                          ],
-                          total: total,
-                        );
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                                'ডেমো অর্ডার তৈরি হয়েছে · Demo payment. No real money is charged.'),
-                          ),
-                        );
-                      },
-                      child: const Text('অর্ডার'),
-                    ),
                   ),
+                ElevatedButton(
+                  onPressed: () async {
+                    final total = medicine.mrp?.toInt() ?? 0;
+                    await DemoService().createOrder(
+                      items: [
+                        {
+                          'name': medicine.brandName,
+                          'quantity': 1,
+                        }
+                      ],
+                      total: total,
+                    );
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                            'ডেমো অর্ডার তৈরি হয়েছে · Demo payment. No real money is charged.'),
+                      ),
+                    );
+                  },
+                  child: const Text('অর্ডার'),
+                ),
               ],
             ),
           ],

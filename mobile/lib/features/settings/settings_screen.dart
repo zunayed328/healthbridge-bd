@@ -86,7 +86,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final next = TextEditingController();
     await showDialog<void>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('পাসওয়ার্ড পরিবর্তন'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -105,20 +105,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('বাতিল')),
           ElevatedButton(
             onPressed: () async {
               try {
                 await _auth.changePassword(current.text, next.text);
-                if (!context.mounted) return;
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
+                if (!dialogContext.mounted) return;
+                Navigator.pop(dialogContext);
+                ScaffoldMessenger.of(dialogContext).showSnackBar(
                   const SnackBar(content: Text('পাসওয়ার্ড পরিবর্তিত হয়েছে')),
                 );
               } catch (_) {
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
+                if (!dialogContext.mounted) return;
+                ScaffoldMessenger.of(dialogContext).showSnackBar(
                   const SnackBar(
                       content: Text('পাসওয়ার্ড পরিবর্তন করা যায়নি')),
                 );
@@ -141,8 +141,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading)
+    if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     if (_error != null) {
       return Scaffold(
         appBar: AppBar(title: const Text('প্রোফাইল ও সেটিংস')),

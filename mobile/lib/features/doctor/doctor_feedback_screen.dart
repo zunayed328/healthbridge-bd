@@ -54,14 +54,16 @@ class _DoctorFeedbackScreenState extends State<DoctorFeedbackScreen> {
                   ? null
                   : () async {
                       setState(() => _saving = true);
+                      final navigator = Navigator.of(context);
+                      final messenger = ScaffoldMessenger.of(context);
                       try {
                         await DemoService().createFeedback(
                             widget.appointmentId, _rating, _comment.text);
                         if (!mounted) return;
-                        Navigator.pop(context);
+                        navigator.pop();
                       } catch (_) {
                         if (!mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        messenger.showSnackBar(
                           const SnackBar(content: Text('মতামত সংরক্ষণ হয়নি')),
                         );
                       } finally {
