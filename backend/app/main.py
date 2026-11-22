@@ -27,7 +27,7 @@ app.add_middleware(
         if origin.strip()
     ],
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
@@ -49,12 +49,14 @@ async def startup_event():
     from app.core.medicine_seeder import seed_medicines
     from app.core.pharmacy_seeder import seed_pharmacies
     from app.core.inventory_seeder import seed_inventory
+    from app.core.design_seeder import seed_design_batch2
 
     async with AsyncSessionLocal() as db:
         await seed_roles(db)
         await seed_medicines(db)
         await seed_pharmacies(db)
         await seed_inventory(db)
+        await seed_design_batch2(db)
 
 
 @app.get("/")

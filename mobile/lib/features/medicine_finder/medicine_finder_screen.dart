@@ -3,6 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/services/inventory_service.dart';
 import '../../core/services/medicine_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../orders/orders_screen.dart';
+import '../../core/services/demo_service.dart';
 
 class MedicineFinderScreen extends StatefulWidget {
   const MedicineFinderScreen({super.key});
@@ -63,6 +65,14 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
         ),
         backgroundColor: Colors.white,
         elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.receipt_long),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const OrdersScreen()),
+            ),
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -311,6 +321,28 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
                         color: AppColors.warning,
                         fontWeight: FontWeight.w600,
                       ),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        final total = medicine.mrp?.toInt() ?? 0;
+                        await DemoService().createOrder(
+                          items: [
+                            {
+                              'name': medicine.brandName,
+                              'quantity': 1,
+                            }
+                          ],
+                          total: total,
+                        );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                                'ডেমো অর্ডার তৈরি হয়েছে · Demo payment. No real money is charged.'),
+                          ),
+                        );
+                      },
+                      child: const Text('অর্ডার'),
                     ),
                   ),
               ],

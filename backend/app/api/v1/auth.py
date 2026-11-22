@@ -10,8 +10,28 @@ from app.core.security import (
 )
 from app.models.user import User, Role
 from app.schemas.user import UserCreate, UserResponse, Token, LoginRequest
+from app.core.dependencies import get_current_user
+from app.core.config import settings
+from pydantic import BaseModel
+import secrets
+import time
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+_demo_otps: dict[str, tuple[str, float]] = {}
+
+
+class OtpSendRequest(BaseModel):
+    email: str
+
+
+class OtpVerifyRequest(BaseModel):
+    email: str
+    code: str
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str
+    new_password: str
 
 
 @router.post("/register", response_model=UserResponse, status_code=201)
@@ -72,6 +92,39 @@ async def login(
 
 @router.get("/me", response_model=UserResponse)
 async def get_me(
+    current_user: User = Depends(get_current_user),
+):
+    return current_user
+
+
+@router.post("/otp/send")
+async def send_demo_otp(payload: OtpSendRequest):
+    code = f"{secrets.randbelow(1000000):06d}"
+    _demo_otps[payload.email.lower()] = (code, time.time() + 300)
+    if settings.DEBUG:
+        return {"message": "Demo OTP sent", "demo_code": code, "data_label": "Demo OTP"}
+    return {"message": "Demo OTP sent", "data_label": "Demo OTP"}
+
+
+@router.post("/otp/verify")
+async def verify_demo_otp(payload: OtpVerifyRequest):
+    entry = _demo_otps.get(payload.email.lower())
+    if entry is None or entry[1] < time.time() or not secrets.compare_digest(entry[0], payload.code):
+        raise HTTPException(status_code=400, detail="Invalid or expired demo OTP")
+    _demo_otps.pop(payload.email.lower(), None)
+    return {"verified": True, "data_label": "Demo OTP"}
+
+
+@router.post("/password/change")
+async def change_password(
+    payload: PasswordChangeRequest,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return {"message": "Firebase auth integration coming soon"}
+    if not current_user.password_hash or not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    if len(payload.new_password) < 8:
+        raise HTTPException(status_code=400, detail="New password must be at least 8 characters")
+    current_user.password_hash = get_password_hash(payload.new_password)
+    await db.commit()
+    return {"changed": True}

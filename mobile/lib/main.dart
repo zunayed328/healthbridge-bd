@@ -53,11 +53,18 @@ class _StartupScreenState extends State<StartupScreen> {
   Future<void> _checkAuthentication() async {
     final token = await AuthService().getToken();
     if (!mounted) return;
-    setState(() {
-      _destination = token != null && token.isNotEmpty
-          ? const MainNavigation()
-          : const LoginScreen();
-    });
+    if (token != null && token.isNotEmpty) {
+      try {
+        final me = await AuthService().getMe();
+        final role = me['role'] is Map
+            ? (me['role']['name']?.toString() ?? 'patient')
+            : 'patient';
+        if (!mounted) return;
+        setState(() => _destination = MainNavigation(role: role));
+        return;
+      } catch (_) {}
+    }
+    setState(() => _destination = const LoginScreen());
   }
 
   @override
@@ -81,7 +88,8 @@ class SplashScreen extends StatelessWidget {
 }
 
 class MainNavigation extends StatefulWidget {
-  const MainNavigation({super.key});
+  final String role;
+  const MainNavigation({super.key, this.role = 'patient'});
 
   @override
   State<MainNavigation> createState() => _MainNavigationState();

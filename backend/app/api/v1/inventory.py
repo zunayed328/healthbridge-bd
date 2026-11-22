@@ -17,6 +17,8 @@ from app.core.database import get_db
 from app.models.inventory_event import InventoryEvent
 from app.models.medicine import MedicineCatalog, PharmacyInventory
 from app.models.pharmacy import Pharmacy
+from app.core.dependencies import get_current_user
+from app.models.user import User
 from app.schemas.inventory import (
     InventoryEventResponse,
     InventoryItemResponse,
@@ -229,7 +231,10 @@ async def update_pharmacy_inventory(
     pharmacy_id: UUID,
     update: InventoryUpdateRequest,
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
+    if not current_user.role or current_user.role.name not in ("pharmacy", "admin"):
+        raise HTTPException(status_code=403, detail="Pharmacy owner privileges required")
     pharmacy = (
         await db.execute(select(Pharmacy).where(Pharmacy.id == pharmacy_id))
     ).scalar_one_or_none()

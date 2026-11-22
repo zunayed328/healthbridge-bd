@@ -25,6 +25,7 @@ class UserResponse(BaseModel):
     phone_number: Optional[str] = None
     is_active: bool
     is_verified: bool
+    role: Optional[RoleResponse] = None
 
     model_config = {"from_attributes": True}
 

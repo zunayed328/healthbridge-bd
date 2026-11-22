@@ -5,6 +5,19 @@ from app.models.pharmacy import Pharmacy
 from app.models.medicine import MedicineCatalog, PharmacyInventory
 from app.models.suspicious_report import SuspiciousReport
 from app.models.inventory_event import InventoryEvent
+from app.models.design_batch2 import (
+    DemoDoctor,
+    UserProfile,
+    UserSetting,
+    Appointment,
+    DemoNotification,
+    HealthRecord,
+    MedicineOrder,
+    SosAlert,
+    SosResponse,
+    BloodRequest,
+    DoctorFeedback,
+)
 
 __all__ = [
     "Base",

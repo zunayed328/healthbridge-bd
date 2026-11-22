@@ -154,4 +154,102 @@ class DemoService {
     });
     return Map<String, dynamic>.from(response.data as Map);
   }
+
+  Future<Map<String, dynamic>> getProfile() async {
+    final response = await _dio.get('/demo/profile');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> updateProfile(
+      Map<String, dynamic> payload) async {
+    final response = await _dio.put('/demo/profile', data: payload);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getSettings() async {
+    final response = await _dio.get('/demo/settings');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> updateSettings({
+    required String language,
+    required bool notificationsEnabled,
+  }) async {
+    final response = await _dio.put('/demo/settings', data: {
+      'language': language,
+      'notifications_enabled': notificationsEnabled,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> getRecords({String? type}) async {
+    final response = await _dio.get('/demo/records',
+        queryParameters: type == null ? null : {'record_type': type});
+    final items = response.data['records'] as List<dynamic>? ?? [];
+    return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> createRecord(
+      Map<String, dynamic> payload) async {
+    final response = await _dio.post('/demo/records', data: payload);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<void> updateRecord(String id, Map<String, dynamic> payload) async {
+    await _dio.patch('/demo/records/$id', data: payload);
+  }
+
+  Future<void> deleteRecord(String id) async {
+    await _dio.delete('/demo/records/$id');
+  }
+
+  Future<Map<String, dynamic>> createOrder({
+    required List<Map<String, dynamic>> items,
+    required int total,
+  }) async {
+    final response =
+        await _dio.post('/demo/orders', data: {'items': items, 'total': total});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> getOrders() async {
+    final response = await _dio.get('/demo/orders');
+    final items = response.data['orders'] as List<dynamic>? ?? [];
+    return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> createSos(String message) async {
+    final response = await _dio.post('/demo/sos', data: {'message': message});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> getSos() async {
+    final response = await _dio.get('/demo/sos');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> createBlood(
+      String bloodGroup, String location, String urgency) async {
+    final response = await _dio.post('/demo/blood', data: {
+      'blood_group': bloodGroup,
+      'location': location,
+      'urgency': urgency,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> getBlood() async {
+    final response = await _dio.get('/demo/blood');
+    final items = response.data['requests'] as List<dynamic>? ?? [];
+    return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  Future<void> createFeedback(
+      String appointmentId, int rating, String comment) async {
+    await _dio.post('/demo/feedback', data: {
+      'appointment_id': appointmentId,
+      'rating': rating,
+      'comment': comment,
+    });
+  }
 }

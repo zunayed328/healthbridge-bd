@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/pharmacy_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../doctor/doctor_screen.dart';
@@ -10,6 +9,7 @@ import '../scanner/medicine_scanner_screen.dart';
 import '../symptom_checker/symptom_checker_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../appointments/appointments_screen.dart';
+import '../sos/sos_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -459,30 +459,9 @@ class _HomeScreenState extends State<HomeScreen> {
         'label': 'জরুরি SOS',
         'color': AppColors.danger,
         'bg': AppColors.dangerLight,
-        'onTap': () async {
-          await showDialog<void>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: const Text('জরুরি SOS'),
-              content: const Text('Call emergency services now?'),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: () async {
-                    Navigator.of(dialogContext).pop();
-                    await launchUrl(
-                      Uri(scheme: 'tel', path: '999'),
-                    );
-                  },
-                  child: const Text('Call 999'),
-                ),
-              ],
+        'onTap': () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SosScreen()),
             ),
-          );
-        },
       },
       {
         'icon': Icons.qr_code_scanner,

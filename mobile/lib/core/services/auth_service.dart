@@ -81,4 +81,28 @@ class AuthService {
     await preferences.remove(_tokenKey);
     _api.clearAuthToken();
   }
+
+  Future<Map<String, dynamic>> getMe() async {
+    final response = await _api.dio.get(ApiConstants.me);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> sendDemoOtp(String email) async {
+    final response =
+        await _api.dio.post('/auth/otp/send', data: {'email': email});
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<void> verifyDemoOtp(String email, String code) async {
+    await _api.dio
+        .post('/auth/otp/verify', data: {'email': email, 'code': code});
+  }
+
+  Future<void> changePassword(
+      String currentPassword, String newPassword) async {
+    await _api.dio.post('/auth/password/change', data: {
+      'current_password': currentPassword,
+      'new_password': newPassword,
+    });
+  }
 }

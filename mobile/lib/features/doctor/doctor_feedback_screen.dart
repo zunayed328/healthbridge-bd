@@ -1,0 +1,78 @@
+import 'package:flutter/material.dart';
+import '../../core/services/demo_service.dart';
+
+class DoctorFeedbackScreen extends StatefulWidget {
+  final String appointmentId;
+  const DoctorFeedbackScreen({super.key, required this.appointmentId});
+
+  @override
+  State<DoctorFeedbackScreen> createState() => _DoctorFeedbackScreenState();
+}
+
+class _DoctorFeedbackScreenState extends State<DoctorFeedbackScreen> {
+  final _comment = TextEditingController();
+  int _rating = 5;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('ডাক্তারের মতামত')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('নমুনা ডেটা · Sample data'),
+            const SizedBox(height: 12),
+            Row(
+              children: List.generate(
+                5,
+                (index) => IconButton(
+                  onPressed: () => setState(() => _rating = index + 1),
+                  icon: Icon(
+                    index < _rating ? Icons.star : Icons.star_border,
+                    color: Colors.amber,
+                  ),
+                ),
+              ),
+            ),
+            TextField(
+              controller: _comment,
+              maxLines: 4,
+              decoration: const InputDecoration(labelText: 'মতামত'),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _saving
+                  ? null
+                  : () async {
+                      setState(() => _saving = true);
+                      try {
+                        await DemoService().createFeedback(
+                            widget.appointmentId, _rating, _comment.text);
+                        if (!mounted) return;
+                        Navigator.pop(context);
+                      } catch (_) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('মতামত সংরক্ষণ হয়নি')),
+                        );
+                      } finally {
+                        if (mounted) setState(() => _saving = false);
+                      }
+                    },
+              child: const Text('সংরক্ষণ করুন'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

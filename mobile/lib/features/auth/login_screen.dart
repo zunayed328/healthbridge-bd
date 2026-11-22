@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../core/services/auth_service.dart';
 import 'otp_demo_screen.dart';
 import 'register_screen.dart';
 
@@ -14,19 +15,36 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _phoneController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _authService = AuthService();
   String _selectedRole = 'রোগী';
 
   @override
   void dispose() {
     _phoneController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
-  void _sendOtp() {
+  Future<void> _sendOtp() async {
     if (!_formKey.currentState!.validate()) return;
+    try {
+      await _authService.login(
+        email: _phoneController.text.trim(),
+        password: _passwordController.text,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+      return;
+    }
+    if (!mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => const OtpDemoScreen(),
+        builder: (_) => OtpDemoScreen(email: _phoneController.text.trim()),
       ),
     );
   }
@@ -339,8 +357,7 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 12),
           TextFormField(
             controller: _phoneController,
-            keyboardType: TextInputType.phone,
-            maxLength: 10,
+            keyboardType: TextInputType.emailAddress,
             style: _bengaliStyle(fontSize: 16, color: AppColors.textPrimary),
             decoration: InputDecoration(
               counterText: '',
@@ -372,14 +389,25 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               suffixIcon: const Icon(Icons.dialpad_outlined,
                   color: AppColors.textSecondary),
-              hintText: '01X-XXXX-XXXX',
+              hintText: 'email@example.com',
               hintStyle: _bengaliStyle(color: AppColors.textHint),
             ),
             validator: (value) {
-              final phone = value?.replaceAll(RegExp(r'\D'), '') ?? '';
-              if (phone.length != 10) return '১০ সংখ্যার মোবাইল নম্বর দিন';
+              final email = value?.trim() ?? '';
+              if (!email.contains('@')) return 'সঠিক ইমেইল দিন';
               return null;
             },
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _passwordController,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'পাসওয়ার্ড / Password',
+              prefixIcon: Icon(Icons.lock_outline),
+            ),
+            validator: (value) =>
+                (value == null || value.isEmpty) ? 'পাসওয়ার্ড দিন' : null,
           ),
           const SizedBox(height: 5),
           Row(

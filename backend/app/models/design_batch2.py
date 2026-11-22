@@ -1,0 +1,121 @@
+import uuid
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+from app.models.base import Base, TimestampMixin
+
+
+class DemoDoctor(Base, TimestampMixin):
+    __tablename__ = "demo_doctors"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    specialty: Mapped[str] = mapped_column(String(100), nullable=False)
+    hospital: Mapped[str] = mapped_column(String(255), nullable=False)
+    experience_years: Mapped[int] = mapped_column(Integer, nullable=False)
+    rating: Mapped[int] = mapped_column(Integer, default=48)
+    fee: Mapped[int] = mapped_column(Integer, nullable=False)
+    distance_km: Mapped[int] = mapped_column(Integer, nullable=False)
+    available: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class UserProfile(Base, TimestampMixin):
+    __tablename__ = "user_profiles"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), unique=True, nullable=False)
+    name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    dob: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    gender: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    blood_group: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    allergies: Mapped[str | None] = mapped_column(Text, nullable=True)
+    chronic_conditions: Mapped[str | None] = mapped_column(Text, nullable=True)
+    emergency_contact: Mapped[str | None] = mapped_column(String(30), nullable=True)
+
+
+class UserSetting(Base, TimestampMixin):
+    __tablename__ = "user_settings"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), unique=True, nullable=False)
+    language: Mapped[str] = mapped_column(String(10), default="bn")
+    notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Appointment(Base, TimestampMixin):
+    __tablename__ = "design_appointments"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    doctor_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("demo_doctors.id"), nullable=False)
+    date: Mapped[str] = mapped_column(String(20), nullable=False)
+    time: Mapped[str] = mapped_column(String(20), nullable=False)
+    consultation_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    fee: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="upcoming")
+
+
+class DemoNotification(Base, TimestampMixin):
+    __tablename__ = "design_notifications"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(String(30), nullable=False)
+    time_label: Mapped[str] = mapped_column(String(30), nullable=False)
+
+
+class HealthRecord(Base, TimestampMixin):
+    __tablename__ = "health_records"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    record_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    morning: Mapped[bool] = mapped_column(Boolean, default=False)
+    noon: Mapped[bool] = mapped_column(Boolean, default=False)
+    night: Mapped[bool] = mapped_column(Boolean, default=False)
+    record_date: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+
+class MedicineOrder(Base, TimestampMixin):
+    __tablename__ = "medicine_orders"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    items: Mapped[str] = mapped_column(Text, nullable=False)
+    total: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="placed")
+    demo_payment_notice: Mapped[str] = mapped_column(String(255), default="Demo payment. No real money is charged.")
+
+
+class SosAlert(Base, TimestampMixin):
+    __tablename__ = "sos_alerts"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    latitude: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    longitude: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(30), default="open")
+
+
+class SosResponse(Base, TimestampMixin):
+    __tablename__ = "sos_responses"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    alert_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("sos_alerts.id"), nullable=False)
+    pharmacy_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacies.id"), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="accepted")
+
+
+class BloodRequest(Base, TimestampMixin):
+    __tablename__ = "blood_requests"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    blood_group: Mapped[str] = mapped_column(String(10), nullable=False)
+    location: Mapped[str] = mapped_column(String(255), nullable=False)
+    urgency: Mapped[str] = mapped_column(String(30), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="open")
+
+
+class DoctorFeedback(Base, TimestampMixin):
+    __tablename__ = "doctor_feedback"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    appointment_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("design_appointments.id"), nullable=False)
+    rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)

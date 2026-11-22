@@ -1,27 +1,64 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../main.dart';
+import '../../core/services/auth_service.dart';
 import '../../shared/theme/app_colors.dart';
 
 class OtpDemoScreen extends StatefulWidget {
-  const OtpDemoScreen({super.key});
+  final String email;
+  const OtpDemoScreen({super.key, this.email = 'demo@healthbridge.local'});
 
   @override
   State<OtpDemoScreen> createState() => _OtpDemoScreenState();
 }
 
 class _OtpDemoScreenState extends State<OtpDemoScreen> {
-  final _controllers = List.generate(
-    6,
-    (index) => TextEditingController(
-      text: '123456'.substring(index, index + 1),
-    ),
-  );
+  final _controllers = List.generate(6, (_) => TextEditingController());
   final _focusNodes = List.generate(6, (_) => FocusNode());
+  final _auth = AuthService();
+  String? _demoCode;
+  int _seconds = 30;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _send();
+  }
+
+  Future<void> _send() async {
+    try {
+      final response = await _auth.sendDemoOtp(widget.email);
+      if (!mounted) return;
+      setState(() {
+        _demoCode = response['demo_code']?.toString();
+        _seconds = 30;
+      });
+      _timer?.cancel();
+      _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
+        if (_seconds <= 0) {
+          timer.cancel();
+          return;
+        }
+        setState(() => _seconds--);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('ডেমো OTP পাঠানো যায়নি')),
+      );
+    }
+  }
 
   @override
   void dispose() {
+    _timer?.cancel();
     for (final controller in _controllers) {
       controller.dispose();
     }
@@ -31,34 +68,41 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
     super.dispose();
   }
 
-  void _verify() {
+  Future<void> _verify() async {
     final code = _controllers.map((controller) => controller.text).join();
-    if (code != '123456') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ডেমো OTP কোডটি ১২৩৪৫৬ দিন')),
+    try {
+      await _auth.verifyDemoOtp(widget.email, code);
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const MainNavigation()),
+        (route) => false,
       );
-      return;
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('ডেমো OTP সঠিক নয়')),
+      );
     }
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const MainNavigation()),
-      (route) => false,
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text('OTP যাচাই', style: _bengaliStyle(fontSize: 18))),
+      appBar:
+          AppBar(title: Text('OTP যাচাই', style: _bengaliStyle(fontSize: 18))),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             children: [
-              const Icon(Icons.mark_email_read_outlined, size: 56, color: AppColors.primary),
+              const Icon(Icons.mark_email_read_outlined,
+                  size: 56, color: AppColors.primary),
               const SizedBox(height: 20),
               Text(
-                'ডেমো মোড — OTP কোড: ১২৩৪৫৬',
+                _demoCode == null
+                    ? 'ডেমো OTP প্রস্তুত হচ্ছে'
+                    : 'ডেমো মোড — OTP কোড: $_demoCode',
                 textAlign: TextAlign.center,
                 style: _bengaliStyle(
                   fontSize: 17,
@@ -67,6 +111,13 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
                 ),
               ),
               const SizedBox(height: 28),
+              TextButton(
+                onPressed: _seconds == 0 ? _send : null,
+                child: Text(_seconds == 0
+                    ? 'OTP আবার পাঠান'
+                    : 'আবার পাঠান: $_seconds সেকেন্ড'),
+              ),
+              const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -79,8 +130,11 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
                         textAlign: TextAlign.center,
                         maxLength: 1,
                         keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                        style: _bengaliStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly
+                        ],
+                        style: _bengaliStyle(
+                            fontSize: 20, fontWeight: FontWeight.w700),
                         decoration: const InputDecoration(counterText: ''),
                         onChanged: (value) {
                           if (value.isNotEmpty && index < 5) {

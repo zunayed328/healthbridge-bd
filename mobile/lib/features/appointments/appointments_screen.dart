@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../doctor/doctor_feedback_screen.dart';
 
 class AppointmentsScreen extends StatefulWidget {
   const AppointmentsScreen({super.key});
@@ -124,7 +125,17 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                     },
                     child: const Text('বাতিল'),
                   )
-                : null,
+                : status == 'completed'
+                    ? TextButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                DoctorFeedbackScreen(appointmentId: item.id),
+                          ),
+                        ),
+                        child: const Text('মতামত'),
+                      )
+                    : null,
           ),
         );
       },

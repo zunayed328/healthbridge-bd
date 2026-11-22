@@ -14,8 +14,10 @@ from app.api.v1.ml import triage_symptoms
 from app.api.v1.pharmacies import find_nearby_pharmacies
 from app.api.v1.demo import (
     AppointmentCreate,
-    create_demo_appointment,
-    list_demo_doctors,
+    create_appointment,
+    create_order,
+    doctors,
+    list_records,
 )
 from app.schemas.triage import TriageRequest
 
@@ -132,22 +134,77 @@ async def test_nearby_pharmacies_response_has_data_label():
 
 @pytest.mark.anyio
 async def test_demo_doctors_have_sample_label():
-    response = await list_demo_doctors()
+    db = AsyncMock()
+    db.execute.return_value = _ScalarResult(values=[
+        SimpleNamespace(
+            id="demo-doc-1",
+            name="নমুনা ডাক্তার",
+            specialty="সাধারণ",
+            hospital="নমুনা হাসপাতাল",
+            experience_years=10,
+            rating=48,
+            fee=800,
+            distance_km=12,
+            available=True,
+        )
+    ])
+    response = await doctors(db)
 
-    assert response.data_label == "নমুনা ডেটা · Sample data"
-    assert response.doctors
+    assert response["data_label"] == "নমুনা ডেটা · Sample data"
+    assert response["doctors"]
 
 
 @pytest.mark.anyio
 async def test_demo_appointment_creation_has_sample_label():
-    response = await create_demo_appointment(
+    doctor = SimpleNamespace(
+        id="11111111-1111-1111-1111-111111111111",
+        name="নমুনা ডাক্তার",
+        specialty="সাধারণ",
+        fee=800,
+    )
+    db = AsyncMock()
+    db.get.return_value = doctor
+    user = SimpleNamespace(id="22222222-2222-2222-2222-222222222222")
+
+    response = await create_appointment(
         AppointmentCreate(
-            doctor_id="demo-doc-1",
+            doctor_id="11111111-1111-1111-1111-111111111111",
             date="2026-11-23",
             time="10:30 AM",
             consultation_type="ভিডিও",
-        )
+        ),
+        user,
+        db,
     )
 
-    assert response.status == "upcoming"
-    assert response.data_label == "নমুনা ডেটা · Sample data"
+    assert response["status"] == "upcoming"
+    assert response["data_label"] == "নমুনা ডেটা · Sample data"
+
+
+@pytest.mark.anyio
+async def test_user_records_are_filtered_by_owner():
+    db = AsyncMock()
+    db.execute.return_value = _ScalarResult(values=[])
+    user_a = SimpleNamespace(id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+
+    response = await list_records(None, user_a, db)
+
+    assert response["records"] == []
+    assert db.execute.await_count == 1
+
+
+@pytest.mark.anyio
+async def test_demo_order_creation_requires_no_real_payment():
+    db = AsyncMock()
+    user = SimpleNamespace(id="bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
+
+    from app.api.v1.demo import OrderCreate
+
+    response = await create_order(
+        OrderCreate(items=[{"name": "নমুনা ওষুধ", "quantity": 1}], total=10),
+        user,
+        db,
+    )
+
+    assert response["status"] == "placed"
+    assert response["notice"] == "Demo payment. No real money is charged."
