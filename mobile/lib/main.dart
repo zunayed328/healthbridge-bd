@@ -8,9 +8,6 @@ import 'features/medicine_finder/medicine_finder_screen.dart';
 import 'features/doctor/doctor_screen.dart';
 import 'features/health_records/health_records_screen.dart';
 import 'features/settings/settings_screen.dart';
-import 'features/scanner/medicine_scanner_screen.dart';
-import 'features/pharmacy/nearby_pharmacies_screen.dart';
-import 'features/symptom_checker/symptom_checker_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -89,7 +86,13 @@ class SplashScreen extends StatelessWidget {
 
 class MainNavigation extends StatefulWidget {
   final String role;
-  const MainNavigation({super.key, this.role = 'patient'});
+  final List<Widget>? screens;
+
+  const MainNavigation({
+    super.key,
+    this.role = 'patient',
+    this.screens,
+  }) : assert(screens == null || screens.length == 5);
 
   @override
   State<MainNavigation> createState() => _MainNavigationState();
@@ -98,23 +101,20 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = const [
-    HomeScreen(),
-    DoctorScreen(),
-    MedicineFinderScreen(),
-    HealthRecordsScreen(),
-    SettingsScreen(),
-    MedicineScannerScreen(),
-    NearbyPharmaciesScreen(),
-    SymptomCheckerScreen(),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final screens = widget.screens ??
+        const [
+          HomeScreen(),
+          DoctorScreen(),
+          MedicineFinderScreen(),
+          HealthRecordsScreen(),
+          SettingsScreen(),
+        ];
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
-        children: _screens,
+        children: screens,
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
@@ -144,21 +144,6 @@ class _MainNavigationState extends State<MainNavigation> {
             icon: Icon(Icons.person_outline),
             activeIcon: Icon(Icons.person),
             label: 'Profile',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.qr_code_scanner_outlined),
-            activeIcon: Icon(Icons.qr_code_scanner),
-            label: 'Scanner',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.local_pharmacy_outlined),
-            activeIcon: Icon(Icons.local_pharmacy),
-            label: 'Pharmacy',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.health_and_safety_outlined),
-            activeIcon: Icon(Icons.health_and_safety),
-            label: 'Symptoms',
           ),
         ],
       ),

@@ -4,14 +4,16 @@ import '../../shared/theme/app_colors.dart';
 import 'doctor_booking_screen.dart';
 
 class DoctorScreen extends StatefulWidget {
-  const DoctorScreen({super.key});
+  final DemoService? service;
+
+  const DoctorScreen({super.key, this.service});
 
   @override
   State<DoctorScreen> createState() => _DoctorScreenState();
 }
 
 class _DoctorScreenState extends State<DoctorScreen> {
-  final DemoService _service = DemoService();
+  late final DemoService _service = widget.service ?? DemoService();
   final TextEditingController _searchController = TextEditingController();
   List<DemoDoctor> _doctors = [];
   bool _loading = true;

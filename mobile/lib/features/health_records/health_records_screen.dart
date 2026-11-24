@@ -4,14 +4,16 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
 
 class HealthRecordsScreen extends StatefulWidget {
-  const HealthRecordsScreen({super.key});
+  final DemoService? service;
+
+  const HealthRecordsScreen({super.key, this.service});
 
   @override
   State<HealthRecordsScreen> createState() => _HealthRecordsScreenState();
 }
 
 class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
-  final _service = DemoService();
+  late final DemoService _service = widget.service ?? DemoService();
   List<Map<String, dynamic>> _records = [];
   bool _loading = true;
   String? _error;

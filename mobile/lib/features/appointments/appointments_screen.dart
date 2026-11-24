@@ -4,7 +4,9 @@ import '../../shared/theme/app_colors.dart';
 import '../doctor/doctor_feedback_screen.dart';
 
 class AppointmentsScreen extends StatefulWidget {
-  const AppointmentsScreen({super.key});
+  final DemoService? service;
+
+  const AppointmentsScreen({super.key, this.service});
 
   @override
   State<AppointmentsScreen> createState() => _AppointmentsScreenState();
@@ -13,7 +15,7 @@ class AppointmentsScreen extends StatefulWidget {
 class _AppointmentsScreenState extends State<AppointmentsScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
-  final DemoService _service = DemoService();
+  late final DemoService _service = widget.service ?? DemoService();
   List<DemoAppointment> _appointments = [];
   bool _loading = true;
   String? _error;

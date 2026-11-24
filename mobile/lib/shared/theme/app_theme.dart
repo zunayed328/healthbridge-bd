@@ -3,6 +3,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
 class AppTheme {
+  static const double cardRadius = 16;
+  static const double controlRadius = 12;
+
   static ThemeData get lightTheme => ThemeData(
         useMaterial3: true,
         fontFamily: GoogleFonts.notoSansBengali().fontFamily,
@@ -26,7 +29,7 @@ class AppTheme {
           color: AppColors.card,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(cardRadius),
             side: const BorderSide(
               color: AppColors.border,
               width: 1,
@@ -39,7 +42,7 @@ class AppTheme {
             foregroundColor: Colors.white,
             elevation: 0,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(controlRadius),
             ),
             minimumSize: const Size(double.infinity, 52),
             textStyle: GoogleFonts.poppins(
@@ -52,15 +55,15 @@ class AppTheme {
           filled: true,
           fillColor: Colors.white,
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(controlRadius),
             borderSide: const BorderSide(color: AppColors.border),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(controlRadius),
             borderSide: const BorderSide(color: AppColors.border),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(controlRadius),
             borderSide: const BorderSide(
               color: AppColors.primary,
               width: 2,

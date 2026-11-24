@@ -12,19 +12,20 @@ import '../appointments/appointments_screen.dart';
 import '../sos/sos_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final PharmacyService? pharmacyService;
+
+  const HomeScreen({super.key, this.pharmacyService});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _pharmacyService = PharmacyService();
+  late final _pharmacyService = widget.pharmacyService ?? PharmacyService();
   List<PharmacyModel> _pharmacies = [];
   bool _isLoadingPharmacies = false;
   String? _pharmacyError;
   bool _showInfoBanner = true;
-  static const int _notificationCount = 0;
 
   @override
   void initState() {
@@ -81,8 +82,6 @@ class _HomeScreenState extends State<HomeScreen> {
               _buildQuickActionsHeader(),
               const SizedBox(height: 10),
               _buildQuickActions(),
-              const SizedBox(height: 24),
-              _buildDoctorSection(),
               const SizedBox(height: 24),
               _buildPharmacySectionHeader(),
               const SizedBox(height: 12),
@@ -235,7 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: Colors.white70, size: 14),
                   const SizedBox(width: 3),
                   Text(
-                    'Mirpur-1, Dhaka',
+                    'অবস্থান নমুনা · Sample location',
                     style: GoogleFonts.poppins(
                       fontSize: 11,
                       color: Colors.white70,
@@ -246,45 +245,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           const Spacer(),
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.notifications_outlined,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-              if (_notificationCount > 0)
-                Positioned(
-                  right: -3,
-                  top: -5,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: AppColors.danger,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Text(
-                      '$_notificationCount',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
         ],
       ),
     );
@@ -624,7 +584,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(width: 7),
             Text(
-              'রিয়েল-টাইম স্টক',
+              'নমুনা ডেটা · Sample data',
               style: GoogleFonts.poppins(
                 fontSize: 10,
                 color: AppColors.textSecondary,
@@ -644,251 +604,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildDoctorSection() {
-    const doctors = [
-      {
-        'name': 'ডা. নমুনা ইসলাম',
-        'specialty': 'সাধারণ',
-        'hospital': 'নমুনা মেডিকেল',
-        'experience': '১২ বছর',
-        'rating': 4.8,
-        'fee': 800,
-        'available': true,
-        'icon': '🫀',
-      },
-      {
-        'name': 'ডা. নমুনা বেগম',
-        'specialty': 'সাধারণ স্ত্রীরোগ',
-        'hospital': 'নমুনা হাসপাতাল',
-        'experience': '১০ বছর',
-        'rating': 4.9,
-        'fee': 1000,
-        'available': true,
-        'icon': '👩‍⚕️',
-      },
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                Text(
-                  'কাছের ডাক্তার',
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.warningLight,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Text(
-                    'Sample data',
-                    style: TextStyle(
-                      color: Color(0xFFE65100),
-                      fontSize: 9,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            GestureDetector(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const DoctorScreen()),
-              ),
-              child: Text(
-                'সব দেখুন',
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        ...doctors.map(_buildDoctorCard),
-      ],
-    );
-  }
-
-  Widget _buildDoctorCard(Map<String, Object> doctor) {
-    final name = doctor['name']! as String;
-    final initials = name
-        .replaceFirst('Dr. ', '')
-        .split(' ')
-        .where((part) => part.isNotEmpty)
-        .map((part) => part[0])
-        .take(2)
-        .join();
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 25,
-            backgroundColor: AppColors.primaryLight,
-            child: Text(
-              initials,
-              style: GoogleFonts.poppins(
-                color: AppColors.primaryDark,
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        doctor['name']! as String,
-                        style: GoogleFonts.poppins(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppColors.successLight,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        'উপলব্ধ',
-                        style: GoogleFonts.poppins(
-                          fontSize: 8,
-                          color: AppColors.success,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        doctor['specialty'] == 'Cardiologist'
-                            ? Icons.favorite
-                            : Icons.medical_services,
-                        size: 11,
-                        color: AppColors.primary,
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        doctor['specialty']! as String,
-                        style: GoogleFonts.poppins(
-                          fontSize: 9,
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  doctor['hospital']! as String,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
-                    fontSize: 10,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(Icons.star, size: 13, color: Color(0xFFFFB300)),
-                    const SizedBox(width: 2),
-                    Text(
-                      '${doctor['rating']}',
-                      style: GoogleFonts.poppins(
-                          fontSize: 10, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(width: 8),
-                    const Icon(Icons.payments_outlined,
-                        size: 12, color: AppColors.textSecondary),
-                    const SizedBox(width: 2),
-                    Text(
-                      '${_toBengaliNumerals(doctor['fee']! as int)}৳',
-                      style: GoogleFonts.poppins(
-                          fontSize: 10, color: AppColors.textSecondary),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      doctor['experience']! as String,
-                      style: GoogleFonts.poppins(
-                          fontSize: 10, color: AppColors.textSecondary),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            decoration: BoxDecoration(
-              color: AppColors.primaryDark,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Text(
-              'বুক',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -928,15 +643,6 @@ class _HomeScreenState extends State<HomeScreen> {
         itemBuilder: (context, index) => _buildPharmacyCard(_pharmacies[index]),
       ),
     );
-  }
-
-  String _toBengaliNumerals(int value) {
-    const digits = '০১২৩৪৫৬৭৮৯';
-    return value
-        .toString()
-        .split('')
-        .map((digit) => digits[int.parse(digit)])
-        .join();
   }
 
   Widget _buildPharmacyCard(PharmacyModel pharmacy) {

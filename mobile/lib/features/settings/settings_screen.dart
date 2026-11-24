@@ -4,15 +4,22 @@ import '../../core/services/auth_service.dart';
 import '../../shared/theme/app_colors.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  final DemoService? demoService;
+  final AuthService? authService;
+
+  const SettingsScreen({
+    super.key,
+    this.demoService,
+    this.authService,
+  });
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  final _demo = DemoService();
-  final _auth = AuthService();
+  late final _demo = widget.demoService ?? DemoService();
+  late final _auth = widget.authService ?? AuthService();
   final Map<String, TextEditingController> _controllers = {};
   bool _loading = true;
   bool _notifications = true;
