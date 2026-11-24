@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../core/services/demo_service.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../payments/payment_history_screen.dart';
+import 'edit_profile_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final DemoService? demoService;
@@ -18,9 +20,8 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late final _demo = widget.demoService ?? DemoService();
-  late final _auth = widget.authService ?? AuthService();
-  final Map<String, TextEditingController> _controllers = {};
+  late final DemoService _demo = widget.demoService ?? DemoService();
+  late final AuthService _auth = widget.authService ?? AuthService();
   bool _loading = true;
   bool _notifications = true;
   String _language = 'bn';
@@ -29,17 +30,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
-    for (final key in [
-      'name',
-      'dob',
-      'gender',
-      'blood_group',
-      'allergies',
-      'chronic_conditions',
-      'emergency_contact'
-    ]) {
-      _controllers[key] = TextEditingController();
-    }
     _load();
   }
 
@@ -49,43 +39,71 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _error = null;
     });
     try {
-      final profile = await _demo.getProfile();
       final settings = await _demo.getSettings();
       if (!mounted) return;
-      for (final entry in profile.entries) {
-        if (_controllers.containsKey(entry.key)) {
-          _controllers[entry.key]!.text = entry.value?.toString() ?? '';
-        }
-      }
       setState(() {
         _language = settings['language']?.toString() ?? 'bn';
         _notifications = settings['notifications_enabled'] as bool? ?? true;
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'প্রোফাইল লোড করা যায়নি');
+      setState(() => _error = 'সেটিংস লোড করা যায়নি');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _saveProfile() async {
+  Future<void> _saveSettings() async {
     try {
-      await _demo.updateProfile({
-        for (final entry in _controllers.entries) entry.key: entry.value.text,
-      });
       await _demo.updateSettings(
-          language: _language, notificationsEnabled: _notifications);
+        language: _language,
+        notificationsEnabled: _notifications,
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('সংরক্ষণ হয়েছে · Saved')),
+        const SnackBar(content: Text('সেটিংস সংরক্ষিত · Settings saved')),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('সংরক্ষণ করা যায়নি')),
+        const SnackBar(content: Text('সেটিংস সংরক্ষণ করা যায়নি')),
       );
     }
+  }
+
+  Future<void> _chooseLanguage() async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(
+              title: Text('ভাষা নির্বাচন / Choose language',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            for (final option in [
+              ('bn', 'বাংলা', 'Bengali'),
+              ('en', 'English', 'English'),
+            ])
+              ListTile(
+                leading: Icon(
+                  _language == option.$1
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                  color: AppColors.primary,
+                ),
+                title: Text('${option.$2} / ${option.$3}'),
+                onTap: () => Navigator.pop(context, option.$1),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    setState(() => _language = selected);
+    await _saveSettings();
   }
 
   Future<void> _changePassword() async {
@@ -99,21 +117,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
-                controller: current,
-                obscureText: true,
-                decoration:
-                    const InputDecoration(labelText: 'বর্তমান পাসওয়ার্ড')),
+              controller: current,
+              obscureText: true,
+              decoration:
+                  const InputDecoration(labelText: 'বর্তমান পাসওয়ার্ড'),
+            ),
             TextField(
-                controller: next,
-                obscureText: true,
-                decoration:
-                    const InputDecoration(labelText: 'নতুন পাসওয়ার্ড')),
+              controller: next,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'নতুন পাসওয়ার্ড'),
+            ),
           ],
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('বাতিল')),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('বাতিল'),
+          ),
           ElevatedButton(
             onPressed: () async {
               try {
@@ -136,14 +156,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    for (final controller in _controllers.values) {
-      controller.dispose();
-    }
-    super.dispose();
+    current.dispose();
+    next.dispose();
   }
 
   @override
@@ -167,36 +181,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text('নমুনা ডেটা · Sample data',
-              style: TextStyle(color: AppColors.textSecondary)),
-          const SizedBox(height: 12),
-          ..._controllers.entries.map((entry) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: TextField(
-                  controller: entry.value,
-                  decoration: InputDecoration(
-                    labelText: {
-                          'name': 'নাম / Name',
-                          'dob': 'জন্মতারিখ / DOB',
-                          'gender': 'লিঙ্গ / Gender',
-                          'blood_group': 'রক্তের গ্রুপ',
-                          'allergies': 'অ্যালার্জি',
-                          'chronic_conditions': 'দীর্ঘমেয়াদি অবস্থা',
-                          'emergency_contact': 'জরুরি যোগাযোগ',
-                        }[entry.key] ??
-                        entry.key,
-                  ),
+          const Chip(
+            avatar: Icon(Icons.science_outlined, size: 18),
+            label: Text('নমুনা ডেটা · Sample data'),
+          ),
+          Card(
+            child: ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: AppColors.primaryLight,
+                child: Icon(Icons.person_outline, color: AppColors.primary),
+              ),
+              title: const Text('প্রোফাইল সম্পাদনা / Edit profile'),
+              subtitle: const Text('আপনার প্রোফাইল তথ্য দেখুন ও সম্পাদনা করুন'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => EditProfileScreen(service: _demo),
                 ),
-              )),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'bn', label: Text('বাংলা')),
-              ButtonSegment(value: 'en', label: Text('English')),
-            ],
-            selected: {_language},
-            onSelectionChanged: (values) =>
-                setState(() => _language = values.first),
+              ),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.receipt_long, color: AppColors.primary),
+              title: const Text('পেমেন্ট ইতিহাস / Payment history'),
+              subtitle: const Text('DEMO · কোনো বাস্তব লেনদেন নয়'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => PaymentHistoryScreen(service: _demo),
+                ),
+              ),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading:
+                  const Icon(Icons.language_outlined, color: AppColors.primary),
+              title: const Text('ভাষা / Language'),
+              subtitle: Text(_language == 'bn' ? 'বাংলা' : 'English'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _chooseLanguage,
+            ),
           ),
           SwitchListTile(
             title: const Text('নোটিফিকেশন / Notifications'),
@@ -204,11 +230,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onChanged: (value) => setState(() => _notifications = value),
           ),
           ElevatedButton(
-              onPressed: _saveProfile, child: const Text('সংরক্ষণ করুন')),
+            onPressed: _saveSettings,
+            child: const Text('সেটিংস সংরক্ষণ করুন / Save settings'),
+          ),
           const SizedBox(height: 8),
           OutlinedButton(
-              onPressed: _changePassword,
-              child: const Text('পাসওয়ার্ড পরিবর্তন')),
+            onPressed: _changePassword,
+            child: const Text('পাসওয়ার্ড পরিবর্তন'),
+          ),
         ],
       ),
     );

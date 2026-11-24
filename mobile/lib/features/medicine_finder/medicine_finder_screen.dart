@@ -5,9 +5,19 @@ import '../../core/services/medicine_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../orders/orders_screen.dart';
 import '../../core/services/demo_service.dart';
+import 'medicine_details_screen.dart';
 
 class MedicineFinderScreen extends StatefulWidget {
-  const MedicineFinderScreen({super.key});
+  final MedicineService? medicineService;
+  final InventoryService? inventoryService;
+  final DemoService? demoService;
+
+  const MedicineFinderScreen({
+    super.key,
+    this.medicineService,
+    this.inventoryService,
+    this.demoService,
+  });
 
   @override
   State<MedicineFinderScreen> createState() => _MedicineFinderScreenState();
@@ -15,8 +25,9 @@ class MedicineFinderScreen extends StatefulWidget {
 
 class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
   final _searchController = TextEditingController();
-  final _medicineService = MedicineService();
-  final _inventoryService = InventoryService();
+  late final _medicineService = widget.medicineService ?? MedicineService();
+  late final _inventoryService = widget.inventoryService ?? InventoryService();
+  late final _demoService = widget.demoService ?? DemoService();
   List<MedicineModel> _medicines = [];
   bool _isLoading = false;
   String? _error;
@@ -57,7 +68,7 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(
-          'Medicine Finder',
+          'ওষুধ খুঁজুন / Medicine finder',
           style: GoogleFonts.poppins(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -164,6 +175,12 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
                 fontSize: 14,
                 color: AppColors.textSecondary,
               ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => _search(_searchController.text),
+              icon: const Icon(Icons.refresh),
+              label: const Text('আবার চেষ্টা করুন / Retry'),
             ),
           ],
         ),
@@ -323,27 +340,30 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
                       ),
                     ),
                   ),
-                ElevatedButton(
-                  onPressed: () async {
-                    final total = medicine.mrp?.toInt() ?? 0;
-                    await DemoService().createOrder(
-                      items: [
-                        {
-                          'name': medicine.brandName,
-                          'quantity': 1,
-                        }
-                      ],
-                      total: total,
-                    );
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                            'ডেমো অর্ডার তৈরি হয়েছে · Demo payment. No real money is charged.'),
-                      ),
-                    );
-                  },
-                  child: const Text('অর্ডার'),
+                SizedBox(
+                  width: 84,
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      final total = medicine.mrp?.toInt() ?? 0;
+                      await _demoService.createOrder(
+                        items: [
+                          {
+                            'name': medicine.brandName,
+                            'quantity': 1,
+                          }
+                        ],
+                        total: total,
+                      );
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                              'ডেমো অর্ডার তৈরি হয়েছে · Demo payment. No real money is charged.'),
+                        ),
+                      );
+                    },
+                    child: const Text('অর্ডার'),
+                  ),
                 ),
               ],
             ),
@@ -354,123 +374,12 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
   }
 
   Future<void> _showAvailability(MedicineModel medicine) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _AvailabilitySheet(
-        medicine: medicine,
-        inventoryService: _inventoryService,
-      ),
-    );
-  }
-}
-
-class _AvailabilitySheet extends StatefulWidget {
-  final MedicineModel medicine;
-  final InventoryService inventoryService;
-
-  const _AvailabilitySheet({
-    required this.medicine,
-    required this.inventoryService,
-  });
-
-  @override
-  State<_AvailabilitySheet> createState() => _AvailabilitySheetState();
-}
-
-class _AvailabilitySheetState extends State<_AvailabilitySheet> {
-  late Future<List<MedicineAvailability>> _availability;
-
-  @override
-  void initState() {
-    super.initState();
-    _availability =
-        widget.inventoryService.getMedicineAvailability(widget.medicine.id);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: FutureBuilder<List<MedicineAvailability>>(
-          future: _availability,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const SizedBox(
-                height: 220,
-                child: Center(child: CircularProgressIndicator()),
-              );
-            }
-            if (snapshot.hasError) {
-              return _message(
-                'লোড করা যায়নি / Could not load availability',
-                snapshot.error.toString(),
-              );
-            }
-            final pharmacies = snapshot.data ?? const [];
-            if (pharmacies.isEmpty) {
-              return _message(
-                'কোনো ফার্মেসি পাওয়া যায়নি / No pharmacies found',
-                'No stock records were returned for this medicine.',
-              );
-            }
-            return _buildList(pharmacies);
-          },
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MedicineDetailsScreen(
+          medicine: medicine,
+          inventoryService: _inventoryService,
         ),
-      ),
-    );
-  }
-
-  Widget _buildList(List<MedicineAvailability> pharmacies) {
-    return ListView(
-      shrinkWrap: true,
-      children: [
-        Text(
-          'স্টক পাওয়া যায় এমন ফার্মেসি / Pharmacy availability',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        const Chip(
-          label: Text('নমুনা ডেটা · Sample data'),
-          visualDensity: VisualDensity.compact,
-        ),
-        ...pharmacies.map(
-          (pharmacy) => ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(
-              pharmacy.stockStatus == StockStatus.inStock
-                  ? Icons.check_circle
-                  : Icons.remove_circle_outline,
-              color: pharmacy.stockStatus == StockStatus.inStock
-                  ? AppColors.success
-                  : AppColors.textSecondary,
-            ),
-            title: Text(pharmacy.pharmacyName),
-            subtitle: Text(
-              '${pharmacy.stockStatusLabel} / ${pharmacy.stockStatus}'
-              '${pharmacy.distanceKm == null ? '' : ' • ${pharmacy.distanceKm!.toStringAsFixed(1)} km'}',
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _message(String title, String detail) {
-    return SizedBox(
-      height: 220,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(title, textAlign: TextAlign.center),
-          const SizedBox(height: 8),
-          Text(
-            detail,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textSecondary),
-          ),
-        ],
       ),
     );
   }

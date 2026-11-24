@@ -615,12 +615,21 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if (_pharmacyError != null) {
-      return Text(
-        'Could not load pharmacies',
-        style: GoogleFonts.poppins(
-          color: AppColors.danger,
-          fontSize: 14,
-        ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'ফার্মেসির তথ্য লোড করা যায়নি',
+            style: GoogleFonts.poppins(
+              color: AppColors.danger,
+              fontSize: 14,
+            ),
+          ),
+          TextButton(
+            onPressed: _loadPharmacies,
+            child: const Text('আবার চেষ্টা করুন / Retry'),
+          ),
+        ],
       );
     }
 

@@ -6,7 +6,9 @@ import 'otp_demo_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final AuthService? authService;
+
+  const LoginScreen({super.key, this.authService});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -16,7 +18,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _authService = AuthService();
+  late final _authService = widget.authService ?? AuthService();
   String _selectedRole = 'রোগী';
 
   @override
@@ -276,7 +278,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildRoleHeading() {
     return Row(
       children: [
-        Text('আপনি কে?',
+        Text('আপনি কে? / Select role',
             style: _bengaliStyle(fontSize: 17, fontWeight: FontWeight.w700)),
         const SizedBox(width: 9),
         Container(
@@ -286,7 +288,7 @@ class _LoginScreenState extends State<LoginScreen> {
             borderRadius: BorderRadius.circular(10),
           ),
           child: Text(
-            'ভূমিকা নির্বাচন',
+            'ডেমো নির্বাচন',
             style: _bengaliStyle(fontSize: 10, color: AppColors.primaryDark),
           ),
         ),
@@ -344,14 +346,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   color: AppColors.primary, size: 20),
               const SizedBox(width: 8),
               Text(
-                'মোবাইল নম্বর দিয়ে প্রবেশ করুন',
+                'ইমেইল দিয়ে প্রবেশ করুন / Sign in with email',
                 style: _bengaliStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
             ],
           ),
           const SizedBox(height: 5),
           Text(
-            'আপনার ১০ ডিজিটের সক্রিয় ফোন নম্বরটি লিখুন। আমরা ৬ ডিজিটের কোড পাঠাব।',
+            'আপনার নিবন্ধিত ইমেইল ও পাসওয়ার্ড দিন। OTP একটি ডেমো কোড।',
             style: _bengaliStyle(fontSize: 11, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 12),
@@ -361,35 +363,9 @@ class _LoginScreenState extends State<LoginScreen> {
             style: _bengaliStyle(fontSize: 16, color: AppColors.textPrimary),
             decoration: InputDecoration(
               counterText: '',
-              prefixIcon: Padding(
-                padding: const EdgeInsets.only(left: 10, right: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('🇧🇩', style: TextStyle(fontSize: 17)),
-                    const SizedBox(width: 5),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      child: Text(
-                        '+৮৮০',
-                        style: _bengaliStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.primaryDark,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              suffixIcon: const Icon(Icons.dialpad_outlined,
+              prefixIcon: const Icon(Icons.email_outlined,
                   color: AppColors.textSecondary),
-              hintText: 'email@example.com',
+              hintText: 'নিবন্ধিত ইমেইল / email@example.com',
               hintStyle: _bengaliStyle(color: AppColors.textHint),
             ),
             validator: (value) {
@@ -416,7 +392,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   size: 14, color: AppColors.success),
               const SizedBox(width: 4),
               Text(
-                'নম্বরটি সম্পূর্ণ নিরাপদ থাকবে',
+                'OTP একটি ডেমো কোড',
                 style:
                     _bengaliStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
@@ -478,7 +454,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'Google দিয়ে এগিয়ে যান',
+                  'Google দিয়ে এগিয়ে যান · Demo preview',
                   style: _bengaliStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,

@@ -5,11 +5,13 @@ import '../../shared/theme/app_colors.dart';
 class PharmacyInventoryScreen extends StatefulWidget {
   final String pharmacyId;
   final String pharmacyName;
+  final InventoryService? inventoryService;
 
   const PharmacyInventoryScreen({
     super.key,
     required this.pharmacyId,
     required this.pharmacyName,
+    this.inventoryService,
   });
 
   @override
@@ -18,7 +20,7 @@ class PharmacyInventoryScreen extends StatefulWidget {
 }
 
 class _PharmacyInventoryScreenState extends State<PharmacyInventoryScreen> {
-  final _inventoryService = InventoryService();
+  late final _inventoryService = widget.inventoryService ?? InventoryService();
   PharmacyInventoryData? _data;
   bool _isLoading = true;
   String? _error;
@@ -90,7 +92,7 @@ class _PharmacyInventoryScreenState extends State<PharmacyInventoryScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Pharmacy Inventory',
+              'স্টক ড্যাশবোর্ড / Pharmacy stock',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             Text(
@@ -111,6 +113,13 @@ class _PharmacyInventoryScreenState extends State<PharmacyInventoryScreen> {
       ),
       body: Column(
         children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Chip(label: Text('নমুনা ডেটা · Sample data')),
+            ),
+          ),
           if (_data != null) _buildSummaryBar(),
           _buildFilterChips(),
           Expanded(

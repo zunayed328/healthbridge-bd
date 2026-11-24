@@ -157,25 +157,37 @@ class PharmacyInventoryData {
 }
 
 class MedicineAvailability {
+  final String pharmacyId;
   final String pharmacyName;
+  final String? pharmacyAddress;
   final String stockStatus;
   final String stockStatusLabel;
   final double? distanceKm;
+  final double? latitude;
+  final double? longitude;
 
   MedicineAvailability({
+    this.pharmacyId = '',
     required this.pharmacyName,
+    this.pharmacyAddress,
     required this.stockStatus,
     required this.stockStatusLabel,
     this.distanceKm,
+    this.latitude,
+    this.longitude,
   });
 
   factory MedicineAvailability.fromJson(Map<String, dynamic> json) {
     return MedicineAvailability(
+      pharmacyId: json['pharmacy_id']?.toString() ?? '',
       pharmacyName: json['pharmacy_name']?.toString() ?? 'Unknown pharmacy',
+      pharmacyAddress: json['pharmacy_address']?.toString(),
       stockStatus: json['stock_status']?.toString() ?? StockStatus.unknown,
       stockStatusLabel: json['stock_status_label']?.toString() ??
           StockStatus.getLabel(StockStatus.unknown),
       distanceKm: (json['distance_km'] as num?)?.toDouble(),
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
     );
   }
 }
@@ -235,5 +247,4 @@ class InventoryService {
       );
     }
   }
-
 }

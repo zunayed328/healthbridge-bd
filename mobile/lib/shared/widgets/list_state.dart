@@ -24,15 +24,30 @@ class ListStateView extends StatelessWidget {
     if (loading) return const Center(child: CircularProgressIndicator());
     if (error != null) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
-            const SizedBox(height: 8),
-            Text(error!, textAlign: TextAlign.center),
-            TextButton(
-                onPressed: onRetry, child: const Text('আবার চেষ্টা করুন')),
-          ],
+        child: Card(
+          margin: const EdgeInsets.all(16),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.cloud_off_outlined,
+                    size: 42, color: AppColors.danger),
+                const SizedBox(height: 8),
+                Text(error!, textAlign: TextAlign.center),
+                const SizedBox(height: 4),
+                const Text(
+                  'সংযোগ পরীক্ষা করে আবার চেষ্টা করুন',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+                TextButton(
+                  onPressed: onRetry,
+                  child: const Text('আবার চেষ্টা করুন / Retry'),
+                ),
+              ],
+            ),
+          ),
         ),
       );
     }

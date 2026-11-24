@@ -72,6 +72,10 @@ class OrderCreate(BaseModel):
     total: int
 
 
+class DemoPaymentCreate(BaseModel):
+    appointment_id: uuid.UUID
+
+
 class SosCreate(BaseModel):
     latitude: str | None = None
     longitude: str | None = None
@@ -142,6 +146,23 @@ async def cancel_appointment(appointment_id: str, current_user: User = Depends(g
     item.status = "cancelled"
     await db.commit()
     return {"id": str(item.id), "status": item.status}
+
+
+@router.post("/payments/demo")
+async def create_demo_payment(
+    payload: DemoPaymentCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    appointment = await db.get(Appointment, payload.appointment_id)
+    if appointment is None or appointment.user_id != current_user.id:
+        raise HTTPException(404, "Appointment not found")
+    return {
+        "payment_id": f"demo-{appointment.id}",
+        "status": "demo_complete",
+        "notice": "Demo payment. No real money is charged.",
+        "data_label": "নমুনা ডেটা · Sample data",
+    }
 
 
 @router.get("/notifications")
@@ -238,7 +259,7 @@ async def create_order(payload: OrderCreate, current_user: User = Depends(get_cu
 @router.get("/orders")
 async def list_orders(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(MedicineOrder).where(MedicineOrder.user_id == current_user.id).order_by(MedicineOrder.created_at.desc()))
-    return {"data_label": "নমুনা ডেটা · Sample data", "orders": [{"id": str(r.id), "items": json.loads(r.items), "total": r.total, "status": r.status, "notice": r.demo_payment_notice} for r in result.scalars().all()] }
+    return {"data_label": "নমুনা ডেটা · Sample data", "orders": [{"id": str(r.id), "items": json.loads(r.items), "total": r.total, "status": r.status, "notice": r.demo_payment_notice, "created_at": r.created_at.isoformat() if r.created_at else None} for r in result.scalars().all()] }
 
 
 @router.post("/sos")

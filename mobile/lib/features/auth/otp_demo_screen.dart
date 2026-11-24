@@ -8,7 +8,13 @@ import '../../shared/theme/app_colors.dart';
 
 class OtpDemoScreen extends StatefulWidget {
   final String email;
-  const OtpDemoScreen({super.key, this.email = 'demo@healthbridge.local'});
+  final AuthService? authService;
+
+  const OtpDemoScreen({
+    super.key,
+    this.email = 'demo@healthbridge.local',
+    this.authService,
+  });
 
   @override
   State<OtpDemoScreen> createState() => _OtpDemoScreenState();
@@ -17,7 +23,7 @@ class OtpDemoScreen extends StatefulWidget {
 class _OtpDemoScreenState extends State<OtpDemoScreen> {
   final _controllers = List.generate(6, (_) => TextEditingController());
   final _focusNodes = List.generate(6, (_) => FocusNode());
-  final _auth = AuthService();
+  late final AuthService _auth = widget.authService ?? AuthService();
   String? _demoCode;
   int _seconds = 30;
   Timer? _timer;
@@ -101,8 +107,8 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
               const SizedBox(height: 20),
               Text(
                 _demoCode == null
-                    ? 'ডেমো OTP প্রস্তুত হচ্ছে'
-                    : 'ডেমো মোড — OTP কোড: $_demoCode',
+                    ? 'DEMO · OTP প্রস্তুত হচ্ছে'
+                    : 'DEMO code: $_demoCode',
                 textAlign: TextAlign.center,
                 style: _bengaliStyle(
                   fontSize: 17,

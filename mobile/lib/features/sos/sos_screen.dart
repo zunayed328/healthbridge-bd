@@ -7,14 +7,16 @@ import '../../shared/widgets/list_state.dart';
 import 'blood_request_screen.dart';
 
 class SosScreen extends StatefulWidget {
-  const SosScreen({super.key});
+  final DemoService? service;
+
+  const SosScreen({super.key, this.service});
 
   @override
   State<SosScreen> createState() => _SosScreenState();
 }
 
 class _SosScreenState extends State<SosScreen> {
-  final _service = DemoService();
+  late final DemoService _service = widget.service ?? DemoService();
   Timer? _timer;
   List<dynamic> _alerts = [];
   bool _loading = true;
@@ -69,28 +71,51 @@ class _SosScreenState extends State<SosScreen> {
       appBar: AppBar(title: const Text('জরুরি SOS')),
       body: Column(
         children: [
-          const SizedBox(height: 8),
-          ElevatedButton.icon(
-            onPressed: _createAlert,
-            style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.danger,
-                foregroundColor: Colors.white),
-            icon: const Icon(Icons.emergency),
-            label: const Text('SOS অ্যালার্ট পাঠান'),
-          ),
-          const SizedBox(height: 8),
-          ElevatedButton.icon(
-            onPressed: () async {
-              await launchUrl(Uri(scheme: 'tel', path: '999'));
-            },
-            icon: const Icon(Icons.phone),
-            label: const Text('Call 999'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const BloodRequestScreen()),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Chip(label: Text('নমুনা ডেটা · Sample data')),
             ),
-            child: const Text('রক্তের অনুরোধ'),
+          ),
+          Card(
+            margin: const EdgeInsets.all(16),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'জরুরি সহায়তা / Emergency help',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton.icon(
+                    onPressed: _createAlert,
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.danger,
+                        foregroundColor: Colors.white),
+                    icon: const Icon(Icons.emergency),
+                    label: const Text('SOS অ্যালার্ট পাঠান'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await launchUrl(Uri(scheme: 'tel', path: '999'));
+                    },
+                    icon: const Icon(Icons.phone),
+                    label: const Text('Call 999'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) => const BloodRequestScreen()),
+                    ),
+                    child: const Text('রক্তের অনুরোধ / Blood request'),
+                  ),
+                ],
+              ),
+            ),
           ),
           Expanded(
             child: ListStateView(

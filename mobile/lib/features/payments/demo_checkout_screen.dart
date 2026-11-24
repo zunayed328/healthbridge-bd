@@ -6,12 +6,14 @@ class DemoCheckoutScreen extends StatefulWidget {
   final String appointmentId;
   final int fee;
   final String doctorName;
+  final DemoService? service;
 
   const DemoCheckoutScreen({
     super.key,
     required this.appointmentId,
     required this.fee,
     required this.doctorName,
+    this.service,
   });
 
   @override
@@ -19,6 +21,7 @@ class DemoCheckoutScreen extends StatefulWidget {
 }
 
 class _DemoCheckoutScreenState extends State<DemoCheckoutScreen> {
+  late final DemoService _service = widget.service ?? DemoService();
   bool _paying = false;
 
   @override
@@ -30,12 +33,12 @@ class _DemoCheckoutScreenState extends State<DemoCheckoutScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Demo payment. No real money is charged.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.dangerDark,
-                fontWeight: FontWeight.bold,
+            const Card(
+              color: AppColors.warningLight,
+              child: ListTile(
+                leading: Icon(Icons.science_outlined, color: AppColors.warning),
+                title: Text('DEMO · কোনো বাস্তব অর্থ নেওয়া হবে না'),
+                subtitle: Text('Demo only · No real payment is processed.'),
               ),
             ),
             const SizedBox(height: 16),
@@ -50,6 +53,10 @@ class _DemoCheckoutScreenState extends State<DemoCheckoutScreen> {
                             fontWeight: FontWeight.bold, fontSize: 16)),
                     const SizedBox(height: 8),
                     const Text('নমুনা ডেটা · Sample data'),
+                    const SizedBox(height: 8),
+                    Text('Appointment: ${widget.appointmentId}',
+                        style: const TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary)),
                     const Divider(),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -85,7 +92,7 @@ class _DemoCheckoutScreenState extends State<DemoCheckoutScreen> {
   Future<void> _payDemo() async {
     setState(() => _paying = true);
     try {
-      final payment = await DemoService().createDemoPayment(
+      final payment = await _service.createDemoPayment(
         appointmentId: widget.appointmentId,
       );
       if (!mounted) return;
@@ -134,9 +141,11 @@ class DemoPaymentSuccessScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Demo payment. No real money is charged.',
+                'DEMO · No real money was charged.',
                 textAlign: TextAlign.center,
               ),
+              const SizedBox(height: 8),
+              const Chip(label: Text('DEMO appointment · নমুনা')),
               const SizedBox(height: 8),
               Text('Payment ID: $paymentId',
                   style: const TextStyle(

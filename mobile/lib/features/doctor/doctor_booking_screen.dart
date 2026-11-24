@@ -5,13 +5,16 @@ import '../payments/demo_checkout_screen.dart';
 
 class DoctorBookingScreen extends StatefulWidget {
   final DemoDoctor doctor;
-  const DoctorBookingScreen({super.key, required this.doctor});
+  final DemoService? service;
+
+  const DoctorBookingScreen({super.key, required this.doctor, this.service});
 
   @override
   State<DoctorBookingScreen> createState() => _DoctorBookingScreenState();
 }
 
 class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
+  late final DemoService _service = widget.service ?? DemoService();
   int _selectedDate = 0;
   String _selectedTime = '10:30 AM';
   String _consultationType = 'ভিডিও';
@@ -21,7 +24,7 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     return Scaffold(
-      appBar: AppBar(title: const Text('ডাক্তারের প্রোফাইল')),
+      appBar: AppBar(title: const Text('ডাক্তার ও বুকিং / Doctor & booking')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -36,18 +39,46 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
           ),
           const SizedBox(height: 12),
           Card(
-            child: ListTile(
-              leading: const CircleAvatar(
-                backgroundColor: AppColors.primaryLight,
-                child: Icon(Icons.person, color: AppColors.primary),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  const CircleAvatar(
+                    radius: 30,
+                    backgroundColor: AppColors.primaryLight,
+                    child:
+                        Icon(Icons.person, color: AppColors.primary, size: 32),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.doctor.name,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 16)),
+                        Text(widget.doctor.specialty,
+                            style: const TextStyle(color: AppColors.primary)),
+                        Text(widget.doctor.hospital,
+                            style: const TextStyle(
+                                color: AppColors.textSecondary, fontSize: 12)),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${widget.doctor.experienceYears} বছর · '
+                          '${widget.doctor.distanceKm} km · '
+                          '★ ${widget.doctor.rating}',
+                          style: const TextStyle(
+                              color: AppColors.textSecondary, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text('৳${widget.doctor.fee}',
+                      style: const TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.bold)),
+                ],
               ),
-              title: Text(widget.doctor.name,
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle:
-                  Text('${widget.doctor.specialty}\n${widget.doctor.hospital}'),
-              trailing: Text('৳${widget.doctor.fee}',
-                  style: const TextStyle(
-                      color: AppColors.primary, fontWeight: FontWeight.bold)),
             ),
           ),
           const SizedBox(height: 16),
@@ -116,7 +147,7 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                       final nowDate = now.add(Duration(days: _selectedDate));
                       final date =
                           '${nowDate.year}-${nowDate.month.toString().padLeft(2, '0')}-${nowDate.day.toString().padLeft(2, '0')}';
-                      final appointment = await DemoService().createAppointment(
+                      final appointment = await _service.createAppointment(
                         doctorId: widget.doctor.id,
                         date: date,
                         time: _selectedTime,
@@ -129,6 +160,7 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                             appointmentId: appointment.id,
                             fee: appointment.fee,
                             doctorName: appointment.doctorName,
+                            service: _service,
                           ),
                         ),
                       );

@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,10 +15,13 @@ from app.api.v1.ml import triage_symptoms
 from app.api.v1.pharmacies import find_nearby_pharmacies
 from app.api.v1.demo import (
     AppointmentCreate,
+    DemoPaymentCreate,
     create_appointment,
+    create_demo_payment,
     create_order,
     doctors,
     list_records,
+    list_orders,
 )
 from app.schemas.triage import TriageRequest
 
@@ -208,3 +212,66 @@ async def test_demo_order_creation_requires_no_real_payment():
 
     assert response["status"] == "placed"
     assert response["notice"] == "Demo payment. No real money is charged."
+
+
+@pytest.mark.anyio
+async def test_demo_payment_is_labeled_and_scoped_to_appointment_owner():
+    appointment_id = "11111111-1111-1111-1111-111111111111"
+    user_id = "22222222-2222-2222-2222-222222222222"
+    appointment = SimpleNamespace(id=appointment_id, user_id=user_id)
+    db = AsyncMock()
+    db.get.return_value = appointment
+
+    response = await create_demo_payment(
+        DemoPaymentCreate(appointment_id=appointment_id),
+        SimpleNamespace(id=user_id),
+        db,
+    )
+
+    assert response["payment_id"] == f"demo-{appointment_id}"
+    assert response["status"] == "demo_complete"
+    assert response["notice"] == "Demo payment. No real money is charged."
+    assert response["data_label"] == "নমুনা ডেটা · Sample data"
+    db.commit.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_demo_payment_cannot_use_another_users_appointment():
+    from fastapi import HTTPException
+
+    appointment_id = "11111111-1111-1111-1111-111111111111"
+    appointment = SimpleNamespace(
+        id=appointment_id,
+        user_id="33333333-3333-3333-3333-333333333333",
+    )
+    db = AsyncMock()
+    db.get.return_value = appointment
+
+    with pytest.raises(HTTPException) as error:
+        await create_demo_payment(
+            DemoPaymentCreate(appointment_id=appointment_id),
+            SimpleNamespace(id="22222222-2222-2222-2222-222222222222"),
+            db,
+        )
+
+    assert error.value.status_code == 404
+    db.commit.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_demo_order_history_includes_created_date():
+    created_at = datetime(2026, 11, 25, 1, 0, tzinfo=timezone.utc)
+    order = SimpleNamespace(
+        id="order-1",
+        items='[{"name":"Sample medicine","quantity":1}]',
+        total=12,
+        status="placed",
+        demo_payment_notice="Demo payment. No real money is charged.",
+        created_at=created_at,
+    )
+    db = AsyncMock()
+    db.execute.return_value = _ScalarResult(values=[order])
+
+    response = await list_orders(SimpleNamespace(id="user-1"), db)
+
+    assert response["orders"][0]["created_at"] == created_at.isoformat()
