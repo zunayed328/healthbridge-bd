@@ -8,6 +8,7 @@ import 'features/medicine_finder/medicine_finder_screen.dart';
 import 'features/doctor/doctor_screen.dart';
 import 'features/health_records/health_records_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/pharmacy/pharmacy_owner_home_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -104,13 +105,21 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   Widget build(BuildContext context) {
     final screens = widget.screens ??
-        const [
-          HomeScreen(),
-          DoctorScreen(),
-          MedicineFinderScreen(),
-          HealthRecordsScreen(),
-          SettingsScreen(),
-        ];
+        (widget.role == 'pharmacy'
+            ? const [
+                PharmacyOwnerHomeScreen(),
+                DoctorScreen(),
+                MedicineFinderScreen(),
+                HealthRecordsScreen(),
+                SettingsScreen(),
+              ]
+            : const [
+                HomeScreen(),
+                DoctorScreen(),
+                MedicineFinderScreen(),
+                HealthRecordsScreen(),
+                SettingsScreen(),
+              ]);
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,

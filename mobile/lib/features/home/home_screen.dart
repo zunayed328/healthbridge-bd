@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/services/pharmacy_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/list_state.dart';
 import '../doctor/doctor_screen.dart';
 import '../medicine_finder/medicine_finder_screen.dart';
 import '../prescription/prescription_scan_demo_screen.dart';
@@ -608,48 +609,23 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildPharmacyContent() {
-    if (_isLoadingPharmacies) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      );
-    }
-
-    if (_pharmacyError != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'ফার্মেসির তথ্য লোড করা যায়নি',
-            style: GoogleFonts.poppins(
-              color: AppColors.danger,
-              fontSize: 14,
-            ),
-          ),
-          TextButton(
-            onPressed: _loadPharmacies,
-            child: const Text('আবার চেষ্টা করুন / Retry'),
-          ),
-        ],
-      );
-    }
-
-    if (_pharmacies.isEmpty) {
-      return Text(
-        'No pharmacies found nearby',
-        style: GoogleFonts.poppins(
-          color: AppColors.textSecondary,
-          fontSize: 14,
+    return ListStateView(
+      loading: _isLoadingPharmacies,
+      error: _pharmacyError,
+      isEmpty: !_isLoadingPharmacies &&
+          _pharmacyError == null &&
+          _pharmacies.isEmpty,
+      onRetry: _loadPharmacies,
+      emptyMessage: 'No pharmacies found nearby',
+      child: SizedBox(
+        height: 42,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: _pharmacies.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (context, index) =>
+              _buildPharmacyCard(_pharmacies[index]),
         ),
-      );
-    }
-
-    return SizedBox(
-      height: 42,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: _pharmacies.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) => _buildPharmacyCard(_pharmacies[index]),
       ),
     );
   }

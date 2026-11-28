@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/services/inventory_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/list_state.dart';
 
 class PharmacyInventoryScreen extends StatefulWidget {
   final String pharmacyId;
@@ -123,13 +124,18 @@ class _PharmacyInventoryScreenState extends State<PharmacyInventoryScreen> {
           if (_data != null) _buildSummaryBar(),
           _buildFilterChips(),
           Expanded(
-            child: _isLoading
-                ? _buildLoading()
-                : _error != null
-                    ? _buildError()
-                    : _data == null || _data!.items.isEmpty
-                        ? _buildEmpty()
-                        : _buildInventoryList(),
+            child: ListStateView(
+              loading: _isLoading,
+              error: _error,
+              isEmpty: !_isLoading &&
+                  _error == null &&
+                  (_data == null || _data!.items.isEmpty),
+              onRetry: () => _loadInventory(filter: _activeFilter),
+              emptyMessage: 'No inventory data found',
+              child: _data == null
+                  ? const SizedBox.shrink()
+                  : _buildInventoryList(),
+            ),
           ),
         ],
       ),
@@ -214,54 +220,6 @@ class _PharmacyInventoryScreenState extends State<PharmacyInventoryScreen> {
             );
           }).toList(),
         ),
-      ),
-    );
-  }
-
-  Widget _buildLoading() {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          CircularProgressIndicator(),
-          SizedBox(height: 16),
-          Text('Loading inventory...'),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildError() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
-            const SizedBox(height: 16),
-            Text(
-              _error ?? 'Something went wrong',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              onPressed: () => _loadInventory(filter: _activeFilter),
-              icon: const Icon(Icons.refresh),
-              label: const Text('Try Again'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmpty() {
-    return const Center(
-      child: Text(
-        'No inventory data found',
-        style: TextStyle(color: AppColors.textSecondary),
       ),
     );
   }

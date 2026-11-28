@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../core/services/pharmacy_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/list_state.dart';
 import 'pharmacy_inventory_screen.dart';
 
 class NearbyPharmaciesScreen extends StatefulWidget {
@@ -104,20 +105,21 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
             ),
           ),
           Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _error != null
-                    ? _buildError()
-                    : _pharmacies.isEmpty
-                        ? _buildEmpty()
-                        : ListView(
-                            padding: const EdgeInsets.all(12),
-                            children: [
-                              _buildMap(),
-                              const SizedBox(height: 12),
-                              ..._pharmacies.map(_buildPharmacyCard),
-                            ],
-                          ),
+            child: ListStateView(
+              loading: _isLoading,
+              error: _error,
+              isEmpty: !_isLoading && _error == null && _pharmacies.isEmpty,
+              onRetry: _loadPharmacies,
+              emptyMessage: 'No pharmacies found nearby',
+              child: ListView(
+                padding: const EdgeInsets.all(12),
+                children: [
+                  _buildMap(),
+                  const SizedBox(height: 12),
+                  ..._pharmacies.map(_buildPharmacyCard),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -176,38 +178,6 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildError() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.error_outline, size: 48, color: AppColors.danger),
-          const SizedBox(height: 12),
-          Text(
-            _error ?? 'Could not load pharmacies',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 12),
-          ElevatedButton.icon(
-            onPressed: _loadPharmacies,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Try Again'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmpty() {
-    return const Center(
-      child: Text(
-        'No pharmacies found nearby',
-        style: TextStyle(color: AppColors.textSecondary),
       ),
     );
   }

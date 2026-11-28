@@ -11,12 +11,15 @@ import 'package:healthbridge_bd/features/auth/login_screen.dart';
 import 'package:healthbridge_bd/features/auth/otp_demo_screen.dart';
 import 'package:healthbridge_bd/features/doctor/doctor_screen.dart';
 import 'package:healthbridge_bd/features/doctor/doctor_booking_screen.dart';
+import 'package:healthbridge_bd/features/doctor/waiting_room_screen.dart';
+import 'package:healthbridge_bd/features/doctor/demo_video_call_screen.dart';
 import 'package:healthbridge_bd/features/health_records/health_records_screen.dart';
 import 'package:healthbridge_bd/features/home/home_screen.dart';
 import 'package:healthbridge_bd/features/medicine_finder/medicine_finder_screen.dart';
 import 'package:healthbridge_bd/features/payments/demo_checkout_screen.dart';
 import 'package:healthbridge_bd/features/payments/payment_history_screen.dart';
 import 'package:healthbridge_bd/features/pharmacy/pharmacy_inventory_screen.dart';
+import 'package:healthbridge_bd/features/pharmacy/pharmacy_owner_home_screen.dart';
 import 'package:healthbridge_bd/features/settings/edit_profile_screen.dart';
 import 'package:healthbridge_bd/features/settings/settings_screen.dart';
 import 'package:healthbridge_bd/features/sos/blood_request_screen.dart';
@@ -63,6 +66,92 @@ void main() {
 
     expect(find.text('আমার অ্যাপয়েন্টমেন্ট'), findsOneWidget);
     expect(find.text('Sample doctor'), findsOneWidget);
+  });
+
+  testWidgets('Appointments opens the waiting room for a booked appointment',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: AppointmentsScreen(service: _MockDemoService()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('অপেক্ষার কক্ষ'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('অপেক্ষার কক্ষ / Waiting room'), findsOneWidget);
+    expect(find.text('সারির অবস্থান / Queue position'), findsOneWidget);
+    expect(find.text('ডেমোতে লাইভ সারি যুক্ত নেই / Not connected'),
+        findsOneWidget);
+    expect(find.text('Sample doctor'), findsOneWidget);
+  });
+
+  testWidgets('Waiting room camera and sound controls render and toggle',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: WaitingRoomScreen(appointment: _sampleAppointment),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('ক্যামেরা ও শব্দ পরীক্ষা / Camera and sound test'),
+        findsOneWidget);
+    expect(find.byType(SwitchListTile), findsNWidgets(2));
+    await tester.tap(find.byType(SwitchListTile).first);
+    await tester.pumpAndSettle();
+    expect(find.text('বন্ধ / Off'), findsOneWidget);
+  });
+
+  testWidgets('Demo call shows the no-video label, timer, and call controls',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: DemoVideoCallScreen(appointment: _sampleAppointment),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Demo call, no real video'), findsOneWidget);
+    expect(find.text('00:01'), findsOneWidget);
+    expect(find.byKey(const ValueKey('mute-control')), findsOneWidget);
+    expect(find.byKey(const ValueKey('camera-control')), findsOneWidget);
+    expect(find.byKey(const ValueKey('end-call-control')), findsOneWidget);
+  });
+
+  testWidgets('Pharmacy owner home presents the demo stock entry',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const PharmacyOwnerHomeScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('ফার্মেসি হোম / Pharmacy home'), findsOneWidget);
+    expect(find.text('স্টক তালিকা / Browse stock'), findsOneWidget);
+    expect(find.textContaining('Sample data'), findsOneWidget);
+  });
+
+  testWidgets('Completed appointment opens feedback with a mocked service',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: AppointmentsScreen(service: _MockCompletedDemoService()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('সম্পন্ন'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('মতামত'));
+    await tester.pumpAndSettle();
+    expect(find.text('ডাক্তারের মতামত'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
   });
 
   testWidgets('Health records opens from the shared navigation',
@@ -407,6 +496,26 @@ class _MockDemoService extends DemoService {
 
   @override
   Future<List<Map<String, dynamic>>> getBlood() async => [];
+
+  @override
+  Future<void> createFeedback(
+      String appointmentId, int rating, String comment) async {}
+}
+
+class _MockCompletedDemoService extends _MockDemoService {
+  @override
+  Future<List<DemoAppointment>> getAppointments() async => [
+        DemoAppointment(
+          id: 'appointment-complete',
+          doctorName: 'Sample doctor',
+          specialty: 'General',
+          date: '2026-11-25',
+          time: '10:30 AM',
+          consultationType: 'Video',
+          fee: 500,
+          status: 'completed',
+        ),
+      ];
 }
 
 class _MockAuthService extends AuthService {

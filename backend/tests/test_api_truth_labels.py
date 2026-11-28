@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import sys
+import uuid
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -11,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.main import app
 from app.api.v1.medicines import search_medicines
+from app.api.v1.inventory import update_pharmacy_inventory
 from app.api.v1.ml import triage_symptoms
 from app.api.v1.pharmacies import find_nearby_pharmacies
 from app.api.v1.demo import (
@@ -24,10 +26,26 @@ from app.api.v1.demo import (
     list_orders,
 )
 from app.schemas.triage import TriageRequest
+from app.schemas.inventory import InventoryUpdateRequest, StockStatus
 
 
-def test_admin_stats_requires_login():
-    response = TestClient(app).get("/api/v1/admin/stats")
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/api/v1/admin/stats"),
+        ("GET", "/api/v1/admin/suspicious-reports"),
+        (
+            "POST",
+            "/api/v1/admin/reports/11111111-1111-1111-1111-111111111111/confirm",
+        ),
+        (
+            "POST",
+            "/api/v1/admin/reports/11111111-1111-1111-1111-111111111111/dismiss",
+        ),
+    ],
+)
+def test_admin_endpoints_require_login(method, path):
+    response = TestClient(app).request(method, path)
 
     assert response.status_code == 401
 
@@ -186,15 +204,46 @@ async def test_demo_appointment_creation_has_sample_label():
 
 
 @pytest.mark.anyio
-async def test_user_records_are_filtered_by_owner():
-    db = AsyncMock()
-    db.execute.return_value = _ScalarResult(values=[])
-    user_a = SimpleNamespace(id="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+async def test_user_a_reads_only_user_a_records_orders_appointments_and_sos():
+    from app.api.v1.demo import list_appointments, list_sos
 
-    response = await list_records(None, user_a, db)
+    user_a_id = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    user_a = SimpleNamespace(id=user_a_id)
+    for reader in (
+        lambda db: list_records(None, user_a, db),
+        lambda db: list_orders(user_a, db),
+        lambda db: list_appointments(user_a, db),
+        lambda db: list_sos(user_a, db),
+    ):
+        db = AsyncMock()
+        db.execute.return_value = _ScalarResult(values=[])
 
-    assert response["records"] == []
-    assert db.execute.await_count == 1
+        await reader(db)
+
+        statement = db.execute.await_args.args[0]
+        assert user_a_id in statement.compile().params.values()
+
+
+@pytest.mark.anyio
+async def test_patient_role_cannot_update_pharmacy_inventory():
+    from fastapi import HTTPException
+
+    pharmacy_id = uuid.uuid4()
+    request = InventoryUpdateRequest(
+        medicine_id=uuid.uuid4(),
+        stock_status=StockStatus.IN_STOCK,
+    )
+    patient = SimpleNamespace(role=SimpleNamespace(name="patient"))
+
+    with pytest.raises(HTTPException) as error:
+        await update_pharmacy_inventory(
+            pharmacy_id,
+            request,
+            AsyncMock(),
+            patient,
+        )
+
+    assert error.value.status_code == 403
 
 
 @pytest.mark.anyio

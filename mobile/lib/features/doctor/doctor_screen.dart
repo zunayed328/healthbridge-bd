@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/list_state.dart';
 import 'doctor_booking_screen.dart';
 
 class DoctorScreen extends StatefulWidget {
@@ -130,26 +131,18 @@ class _DoctorScreenState extends State<DoctorScreen> {
   }
 
   Widget _buildList() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_error!),
-            TextButton(onPressed: _load, child: const Text('আবার চেষ্টা করুন')),
-          ],
-        ),
-      );
-    }
     final doctors = _filtered;
-    if (doctors.isEmpty) {
-      return const Center(child: Text('কোন ডাক্তার পাওয়া যায়নি'));
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.all(12),
-      itemCount: doctors.length,
-      itemBuilder: (_, index) => _buildCard(doctors[index]),
+    return ListStateView(
+      loading: _loading,
+      error: _error,
+      isEmpty: !_loading && _error == null && doctors.isEmpty,
+      onRetry: _load,
+      emptyMessage: 'কোন ডাক্তার পাওয়া যায়নি',
+      child: ListView.builder(
+        padding: const EdgeInsets.all(12),
+        itemCount: doctors.length,
+        itemBuilder: (_, index) => _buildCard(doctors[index]),
+      ),
     );
   }
 

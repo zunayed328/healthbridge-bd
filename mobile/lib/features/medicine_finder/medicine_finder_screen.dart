@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/services/inventory_service.dart';
 import '../../core/services/medicine_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/list_state.dart';
 import '../orders/orders_screen.dart';
 import '../../core/services/demo_service.dart';
 import 'medicine_details_screen.dart';
@@ -151,42 +152,6 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
   }
 
   Widget _buildBody() {
-    if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      );
-    }
-
-    if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.error_outline,
-              size: 48,
-              color: AppColors.danger,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () => _search(_searchController.text),
-              icon: const Icon(Icons.refresh),
-              label: const Text('আবার চেষ্টা করুন / Retry'),
-            ),
-          ],
-        ),
-      );
-    }
-
     if (!_hasSearched) {
       return Center(
         child: Column(
@@ -218,33 +183,17 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
       );
     }
 
-    if (_medicines.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.search_off,
-              size: 64,
-              color: AppColors.textHint.withValues(alpha: 0.5),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No medicines found',
-              style: GoogleFonts.poppins(
-                fontSize: 16,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return ListView.separated(
-      itemCount: _medicines.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (context, index) => _buildMedicineCard(_medicines[index]),
+    return ListStateView(
+      loading: _isLoading,
+      error: _error,
+      isEmpty: !_isLoading && _error == null && _medicines.isEmpty,
+      onRetry: () => _search(_searchController.text),
+      emptyMessage: 'No medicines found',
+      child: ListView.separated(
+        itemCount: _medicines.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 8),
+        itemBuilder: (context, index) => _buildMedicineCard(_medicines[index]),
+      ),
     );
   }
 

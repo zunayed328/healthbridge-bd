@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/list_state.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -70,43 +71,33 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 .toList(),
           ),
           Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _error != null
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_error!),
-                            TextButton(
-                                onPressed: _load,
-                                child: const Text('আবার চেষ্টা করুন')),
-                          ],
-                        ),
-                      )
-                    : filtered.isEmpty
-                        ? const Center(child: Text('কোন নোটিফিকেশন নেই'))
-                        : ListView.builder(
-                            padding: const EdgeInsets.all(12),
-                            itemCount: filtered.length,
-                            itemBuilder: (_, index) {
-                              final item = filtered[index];
-                              return Card(
-                                child: ListTile(
-                                  leading: Icon(
-                                    item.category == 'appointment'
-                                        ? Icons.event_available
-                                        : Icons.health_and_safety,
-                                    color: AppColors.primary,
-                                  ),
-                                  title: Text(item.title),
-                                  subtitle: Text(
-                                      '${item.message}\n${item.timeLabel}'),
-                                  isThreeLine: true,
-                                ),
-                              );
-                            },
-                          ),
+            child: ListStateView(
+              loading: _loading,
+              error: _error,
+              isEmpty: !_loading && _error == null && filtered.isEmpty,
+              onRetry: _load,
+              emptyMessage: 'কোন নোটিফিকেশন নেই',
+              child: ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: filtered.length,
+                itemBuilder: (_, index) {
+                  final item = filtered[index];
+                  return Card(
+                    child: ListTile(
+                      leading: Icon(
+                        item.category == 'appointment'
+                            ? Icons.event_available
+                            : Icons.health_and_safety,
+                        color: AppColors.primary,
+                      ),
+                      title: Text(item.title),
+                      subtitle: Text('${item.message}\n${item.timeLabel}'),
+                      isThreeLine: true,
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
         ],
       ),

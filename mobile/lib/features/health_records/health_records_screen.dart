@@ -31,10 +31,10 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
     });
     try {
       final records = await _service.getRecords();
-      if (!mounted) return;
+      if (!context.mounted) return;
       setState(() => _records = records);
     } catch (_) {
-      if (!mounted) return;
+      if (!context.mounted) return;
       setState(() => _error = 'হেলথ রেকর্ড সার্ভার থেকে লোড করা যায়নি');
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -78,14 +78,21 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
                 child: const Text('বাতিল')),
             ElevatedButton(
               onPressed: () async {
-                await _service.createRecord({
-                  'record_type': type,
-                  'title': title.text,
-                  'details': details.text,
-                });
-                if (!dialogContext.mounted) return;
-                Navigator.pop(dialogContext);
-                await _load();
+                try {
+                  await _service.createRecord({
+                    'record_type': type,
+                    'title': title.text,
+                    'details': details.text,
+                  });
+                  if (!dialogContext.mounted) return;
+                  Navigator.pop(dialogContext);
+                  await _load();
+                } catch (_) {
+                  if (!dialogContext.mounted) return;
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    const SnackBar(content: Text('রেকর্ড সংরক্ষণ করা যায়নি')),
+                  );
+                }
               },
               child: const Text('সংরক্ষণ'),
             ),
@@ -140,8 +147,18 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
                               IconButton(
                                 icon: const Icon(Icons.delete_outline),
                                 onPressed: () async {
-                                  await _service.deleteRecord(id);
-                                  await _load();
+                                  try {
+                                    await _service.deleteRecord(id);
+                                    await _load();
+                                  } catch (_) {
+                                    if (!mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content:
+                                            Text('রেকর্ড মুছে ফেলা যায়নি'),
+                                      ),
+                                    );
+                                  }
                                 },
                               ),
                             ],
@@ -165,9 +182,23 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
                                       selected:
                                           record[period] as bool? ?? false,
                                       onSelected: (value) async {
-                                        await _service
-                                            .updateRecord(id, {period: value});
-                                        await _load();
+                                        try {
+                                          await _service.updateRecord(
+                                            id,
+                                            {period: value},
+                                          );
+                                          await _load();
+                                        } catch (_) {
+                                          if (!mounted) return;
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'রেকর্ড আপডেট করা যায়নি',
+                                              ),
+                                            ),
+                                          );
+                                        }
                                       },
                                     ),
                                   ),

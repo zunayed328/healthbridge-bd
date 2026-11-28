@@ -27,10 +27,10 @@
 | Language | Done | Bengali/English selection sheet persists the setting; full app localization is still incomplete. |
 | Health records | Done | User-owned records screen with add/delete and medicine reminders; user-entered data remains required. |
 | Notifications | Done | Appointment and health-alert filters backed by sample demo API. |
-| Waiting room | Missing | No waiting-room backend or screen. |
-| Video call | Missing | No video-call integration. |
+| Waiting room | Done | Appointment action opens a local demo waiting room with appointment details, camera/sound controls, and an explicitly unavailable live queue. |
+| Video call | Done | Local demo call has a timer and mute/camera/end controls; no real video is transmitted. |
 | Pharmacy stock dashboard | Done | Inventory summary and stock filters use the existing inventory API and retain its role checks. |
-| Offline/error states | Done | Shared retry panel identifies connection trouble and does not claim cached offline data exists. |
+| Offline/error states | Done | Shared retry panel identifies connection trouble, empty lists, and loading without claiming cached offline data exists; used on mobile list screens. |
 
 ## Batch 2 implementation status
 
@@ -43,7 +43,7 @@
 | Medicine orders | Done | PostgreSQL order history and demo checkout from medicine search. |
 | SOS | Done | Database SOS alerts, nearby sample pharmacy notifications and 5-second mobile polling. |
 | Blood requests | Done | Per-user PostgreSQL blood-request form and status list. |
-| Pharmacy owner | Partly | Existing role and inventory APIs remain; role-gated stock updates are enforced. |
+| Pharmacy owner | Done | Pharmacy role opens a role-specific demo home and can browse the existing sample stock flow; role-gated stock updates remain unchanged. |
 | Authorization | Done | User-owned profile, records, appointments, orders, SOS and blood data are filtered by current JWT user. |
 | Offline/error states | Done | Shared reusable loading, empty and server-error widget used on list surfaces. |
 
@@ -53,12 +53,12 @@
 |---|---|---|
 | Home | Done | Removed hardcoded doctor cards, fixed location and inactive notification badge; sample information is labeled. |
 | Find Doctor | Done | Kept API-backed search, specialty chips, sorting and booking; smoke-tested with a mocked service. |
-| Appointments | Done | Existing persisted appointment tabs and actions retained; smoke-tested with a mocked service. |
+| Appointments | Done | Persisted tabs retain cancel/feedback actions; upcoming appointments open the demo waiting room and completed appointments open feedback. |
 | Health records | Done | Existing user-owned records retained; smoke-tested with a mocked service. |
 | Settings / Profile | Done | Existing profile/settings persistence retained; smoke-tested with mocked services. |
 | Main navigation | Done | Shared five-tab navigation is Home, Doctors, Medicine, Records and Profile. |
 | Shared theme | Done | Shared palette, Bengali-first font, card styling and common theme radii are configured in `mobile/lib/shared/theme`. |
-| Other design screens | Existing status | Waiting room and video call remain unimplemented; no clinical or call-service integration was added. |
+| Other design screens | Existing status | Waiting room, feedback entry, video call, and pharmacy-owner home are demo-only; no clinical or video-call integration was added. |
 
 ## Batch 4 implementation status
 

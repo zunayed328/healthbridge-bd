@@ -3,7 +3,13 @@ import '../../core/services/demo_service.dart';
 
 class DoctorFeedbackScreen extends StatefulWidget {
   final String appointmentId;
-  const DoctorFeedbackScreen({super.key, required this.appointmentId});
+  final DemoService? service;
+
+  const DoctorFeedbackScreen({
+    super.key,
+    required this.appointmentId,
+    this.service,
+  });
 
   @override
   State<DoctorFeedbackScreen> createState() => _DoctorFeedbackScreenState();
@@ -11,6 +17,7 @@ class DoctorFeedbackScreen extends StatefulWidget {
 
 class _DoctorFeedbackScreenState extends State<DoctorFeedbackScreen> {
   final _comment = TextEditingController();
+  late final DemoService _service = widget.service ?? DemoService();
   int _rating = 5;
   bool _saving = false;
 
@@ -57,7 +64,7 @@ class _DoctorFeedbackScreenState extends State<DoctorFeedbackScreen> {
                       final navigator = Navigator.of(context);
                       final messenger = ScaffoldMessenger.of(context);
                       try {
-                        await DemoService().createFeedback(
+                        await _service.createFeedback(
                             widget.appointmentId, _rating, _comment.text);
                         if (!mounted) return;
                         navigator.pop();
