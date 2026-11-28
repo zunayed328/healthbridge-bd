@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/localization/app_strings.dart';
 import '../doctor/doctor_feedback_screen.dart';
 import '../doctor/waiting_room_screen.dart';
 
@@ -56,23 +57,23 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('আমার অ্যাপয়েন্টমেন্ট'),
+        title: Text(AppStrings.text(context, 'appointments.title')),
         bottom: TabBar(
           controller: _tabs,
-          tabs: const [
-            Tab(text: 'আসন্ন'),
-            Tab(text: 'সম্পন্ন'),
-            Tab(text: 'বাতিল'),
+          tabs: [
+            Tab(text: AppStrings.text(context, 'appointments.upcoming')),
+            Tab(text: AppStrings.text(context, 'appointments.completed')),
+            Tab(text: AppStrings.text(context, 'appointments.cancelled')),
           ],
         ),
       ),
       body: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.all(8),
+          Padding(
+            padding: const EdgeInsets.all(8),
             child: Text(
-              'নমুনা ডেটা · Sample data',
-              style: TextStyle(color: AppColors.textSecondary),
+              AppStrings.text(context, 'appointments.sample'),
+              style: const TextStyle(color: AppColors.textSecondary),
             ),
           ),
           Expanded(
@@ -106,7 +107,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
       error: null,
       isEmpty: appointments.isEmpty,
       onRetry: _load,
-      emptyMessage: 'কোন অ্যাপয়েন্টমেন্ট নেই',
+      emptyMessage: AppStrings.text(context, 'appointments.none'),
       child: ListView.builder(
         padding: const EdgeInsets.all(12),
         itemCount: appointments.length,
@@ -135,7 +136,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                           ),
                         ),
                         icon: const Icon(Icons.video_call_outlined),
-                        label: const Text('অপেক্ষার কক্ষ'),
+                        label: Text(AppStrings.text(
+                          context,
+                          'appointments.waiting_room',
+                        )),
                       ),
                       TextButton(
                         onPressed: () async {
@@ -150,7 +154,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                             );
                           }
                         },
-                        child: const Text('বাতিল'),
+                        child: Text(AppStrings.text(
+                          context,
+                          'appointments.cancel',
+                        )),
                       ),
                     ],
                   )
@@ -164,7 +171,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                               DoctorFeedbackScreen(appointmentId: item.id),
                         ),
                       ),
-                      child: const Text('মতামত'),
+                      child: Text(AppStrings.text(
+                        context,
+                        'appointments.feedback',
+                      )),
                     ),
                   ),
               ],

@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/localization/app_strings.dart';
 import 'blood_request_screen.dart';
 
 class SosScreen extends StatefulWidget {
@@ -68,14 +69,14 @@ class _SosScreenState extends State<SosScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('জরুরি SOS')),
+      appBar: AppBar(title: Text(AppStrings.text(context, 'sos.title'))),
       body: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Chip(label: Text('নমুনা ডেটা · Sample data')),
+              child: Chip(label: Text(AppStrings.text(context, 'sos.sample'))),
             ),
           ),
           Card(
@@ -96,7 +97,7 @@ class _SosScreenState extends State<SosScreen> {
                         backgroundColor: AppColors.danger,
                         foregroundColor: Colors.white),
                     icon: const Icon(Icons.emergency),
-                    label: const Text('SOS অ্যালার্ট পাঠান'),
+                    label: Text(AppStrings.text(context, 'sos.send')),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
@@ -104,14 +105,14 @@ class _SosScreenState extends State<SosScreen> {
                       await launchUrl(Uri(scheme: 'tel', path: '999'));
                     },
                     icon: const Icon(Icons.phone),
-                    label: const Text('Call 999'),
+                    label: Text(AppStrings.text(context, 'sos.call')),
                   ),
                   TextButton(
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute(
                           builder: (_) => const BloodRequestScreen()),
                     ),
-                    child: const Text('রক্তের অনুরোধ / Blood request'),
+                    child: Text(AppStrings.text(context, 'sos.blood')),
                   ),
                 ],
               ),
@@ -123,7 +124,7 @@ class _SosScreenState extends State<SosScreen> {
               error: _error,
               isEmpty: !_loading && _error == null && _alerts.isEmpty,
               onRetry: _load,
-              emptyMessage: 'কোন SOS অ্যালার্ট নেই',
+              emptyMessage: AppStrings.text(context, 'sos.none'),
               child: ListView.builder(
                 padding: const EdgeInsets.all(12),
                 itemCount: _alerts.length,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/localization/app_strings.dart';
 import 'doctor_booking_screen.dart';
 
 class DoctorScreen extends StatefulWidget {
@@ -19,10 +20,15 @@ class _DoctorScreenState extends State<DoctorScreen> {
   List<DemoDoctor> _doctors = [];
   bool _loading = true;
   String? _error;
-  String _specialty = 'সব';
-  String _sort = 'দূরত্ব';
+  String _specialty = 'all';
+  String _sort = 'distance';
 
-  static const _specialties = ['সব', 'সাধারণ', 'সাধারণ স্ত্রীরোগ', 'শিশু'];
+  static const _specialties = [
+    ('all', 'doctors.all', ''),
+    ('general', 'doctors.general', 'সাধারণ'),
+    ('womens_health', 'doctors.womens_health', 'সাধারণ স্ত্রীরোগ'),
+    ('pediatrics', 'doctors.pediatrics', 'শিশু'),
+  ];
 
   @override
   void initState() {
@@ -47,17 +53,33 @@ class _DoctorScreenState extends State<DoctorScreen> {
     }
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   List<DemoDoctor> get _filtered {
     final query = _searchController.text.toLowerCase();
     var result = _doctors.where((doctor) {
+      final selectedSpecialty =
+          _specialties.firstWhere((item) => item.$1 == _specialty);
+      final doctorSpecialty = _specialties.firstWhere(
+        (item) => item.$3 == doctor.specialty,
+        orElse: () => ('', '', ''),
+      );
       final specialtyMatch =
-          _specialty == 'সব' || doctor.specialty == _specialty;
+          _specialty == 'all' || doctor.specialty == selectedSpecialty.$3;
       final queryMatch = query.isEmpty ||
           doctor.name.toLowerCase().contains(query) ||
-          doctor.specialty.toLowerCase().contains(query);
+          doctor.specialty.toLowerCase().contains(query) ||
+          AppStrings.text(context, doctorSpecialty.$2)
+              .toLowerCase()
+              .contains(query) ||
+          doctor.hospital.toLowerCase().contains(query);
       return specialtyMatch && queryMatch;
     }).toList();
-    if (_sort == 'ফি') {
+    if (_sort == 'fee') {
       result.sort((a, b) => a.fee.compareTo(b.fee));
     } else {
       result.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
@@ -70,15 +92,21 @@ class _DoctorScreenState extends State<DoctorScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('ডাক্তার খুঁজুন'),
+        title: Text(AppStrings.text(context, 'doctors.title')),
         actions: [
           PopupMenuButton<String>(
             tooltip: 'Sort',
             initialValue: _sort,
             onSelected: (value) => setState(() => _sort = value),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'দূরত্ব', child: Text('দূরত্ব')),
-              PopupMenuItem(value: 'ফি', child: Text('ফি')),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'distance',
+                child: Text(AppStrings.text(context, 'doctors.distance')),
+              ),
+              PopupMenuItem(
+                value: 'fee',
+                child: Text(AppStrings.text(context, 'doctors.fee')),
+              ),
             ],
           ),
         ],
@@ -100,9 +128,9 @@ class _DoctorScreenState extends State<DoctorScreen> {
             child: TextField(
               controller: _searchController,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                hintText: 'ডাক্তার বা বিশেষজ্ঞতা খুঁজুন',
-                prefixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                hintText: AppStrings.text(context, 'doctors.search'),
+                prefixIcon: const Icon(Icons.search),
               ),
             ),
           ),
@@ -112,19 +140,26 @@ class _DoctorScreenState extends State<DoctorScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               children: _specialties.map((item) {
-                final selected = item == _specialty;
+                final selected = item.$1 == _specialty;
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(item),
+                    label: Text(AppStrings.text(context, item.$2)),
                     selected: selected,
-                    onSelected: (_) => setState(() => _specialty = item),
+                    onSelected: (_) => setState(() => _specialty = item.$1),
                   ),
                 );
               }).toList(),
             ),
           ),
-          Expanded(child: _buildList()),
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: _buildList(),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -137,7 +172,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
       error: _error,
       isEmpty: !_loading && _error == null && doctors.isEmpty,
       onRetry: _load,
-      emptyMessage: 'কোন ডাক্তার পাওয়া যায়নি',
+      emptyMessage: AppStrings.text(context, 'doctors.no_results'),
       child: ListView.builder(
         padding: const EdgeInsets.all(12),
         itemCount: doctors.length,
@@ -170,7 +205,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
                       style: const TextStyle(
                           fontSize: 12, color: AppColors.textSecondary)),
                   Text(
-                      '${doctor.experienceYears} বছর · ${doctor.distanceKm} km · ৳${doctor.fee}',
+                      '${doctor.experienceYears} · ${doctor.distanceKm} km · ৳${doctor.fee}',
                       style: const TextStyle(fontSize: 12)),
                 ],
               ),
@@ -180,7 +215,10 @@ class _DoctorScreenState extends State<DoctorScreen> {
                 MaterialPageRoute(
                     builder: (_) => DoctorBookingScreen(doctor: doctor)),
               ),
-              child: const Text('বুক'),
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(0, 52),
+              ),
+              child: Text(AppStrings.text(context, 'doctors.book')),
             ),
           ],
         ),

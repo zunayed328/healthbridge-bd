@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/localization/app_strings.dart';
 
 class OrdersScreen extends StatefulWidget {
   final DemoService? service;
@@ -43,7 +44,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('ওষুধ অর্ডার')),
+      appBar: AppBar(title: Text(AppStrings.text(context, 'orders.title'))),
       body: ListStateView(
         loading: _loading,
         error: _error,

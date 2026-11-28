@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/localization/app_strings.dart';
 
 class HealthRecordsScreen extends StatefulWidget {
   final DemoService? service;
@@ -35,7 +36,9 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
       setState(() => _records = records);
     } catch (_) {
       if (!context.mounted) return;
-      setState(() => _error = 'হেলথ রেকর্ড সার্ভার থেকে লোড করা যায়নি');
+      setState(
+        () => _error = AppStrings.text(context, 'records.load_failed'),
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -49,7 +52,7 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
       context: context,
       builder: (_) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('নতুন রেকর্ড'),
+          title: Text(AppStrings.text(context, 'records.add')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -106,17 +109,17 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('স্বাস্থ্য রেকর্ড'),
+        title: Text(AppStrings.text(context, 'records.title')),
         actions: [
           IconButton(onPressed: _addRecord, icon: const Icon(Icons.add)),
         ],
       ),
       body: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.all(8),
-            child: Text('নমুনা ডেটা · Sample data',
-                style: TextStyle(color: AppColors.textSecondary)),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text(AppStrings.text(context, 'records.sample'),
+                style: const TextStyle(color: AppColors.textSecondary)),
           ),
           Expanded(
             child: ListStateView(
@@ -124,7 +127,7 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
               error: _error,
               isEmpty: !_loading && _error == null && _records.isEmpty,
               onRetry: _load,
-              emptyMessage: 'কোন হেলথ রেকর্ড নেই',
+              emptyMessage: AppStrings.text(context, 'records.none'),
               child: ListView.builder(
                 padding: const EdgeInsets.all(12),
                 itemCount: _records.length,
@@ -147,15 +150,20 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
                               IconButton(
                                 icon: const Icon(Icons.delete_outline),
                                 onPressed: () async {
+                                  final messenger =
+                                      ScaffoldMessenger.of(context);
+                                  final errorMessage = AppStrings.text(
+                                    context,
+                                    'records.delete_failed',
+                                  );
                                   try {
                                     await _service.deleteRecord(id);
                                     await _load();
                                   } catch (_) {
                                     if (!mounted) return;
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content:
-                                            Text('রেকর্ড মুছে ফেলা যায়নি'),
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(errorMessage),
                                       ),
                                     );
                                   }
@@ -182,6 +190,12 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
                                       selected:
                                           record[period] as bool? ?? false,
                                       onSelected: (value) async {
+                                        final messenger =
+                                            ScaffoldMessenger.of(context);
+                                        final errorMessage = AppStrings.text(
+                                          context,
+                                          'records.update_failed',
+                                        );
                                         try {
                                           await _service.updateRecord(
                                             id,
@@ -190,12 +204,9 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
                                           await _load();
                                         } catch (_) {
                                           if (!mounted) return;
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            const SnackBar(
-                                              content: Text(
-                                                'রেকর্ড আপডেট করা যায়নি',
-                                              ),
+                                          messenger.showSnackBar(
+                                            SnackBar(
+                                              content: Text(errorMessage),
                                             ),
                                           );
                                         }

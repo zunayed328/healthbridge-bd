@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:healthbridge_bd/core/services/auth_service.dart';
 import 'package:healthbridge_bd/core/services/demo_service.dart';
 import 'package:healthbridge_bd/core/services/inventory_service.dart';
@@ -27,10 +28,16 @@ import 'package:healthbridge_bd/features/sos/sos_screen.dart';
 import 'package:healthbridge_bd/main.dart';
 import 'package:healthbridge_bd/shared/theme/app_theme.dart';
 import 'package:healthbridge_bd/shared/widgets/list_state.dart';
+import 'package:healthbridge_bd/shared/localization/app_locale_controller.dart';
 
 void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await appLocaleController.applyServerLanguage('bn');
   });
 
   testWidgets('Home opens with the shared five-tab navigation',
@@ -38,20 +45,78 @@ void main() {
     await _pumpMainNavigation(tester);
 
     expect(find.text('HEALTHBRIDGE BD'), findsOneWidget);
-    expect(find.text('Doctors'), findsOneWidget);
-    expect(find.text('Medicine'), findsOneWidget);
-    expect(find.text('Records'), findsOneWidget);
-    expect(find.text('Profile'), findsOneWidget);
+    expect(_navLabel('ডাক্তার'), findsOneWidget);
+    expect(_navLabel('ওষুধ'), findsOneWidget);
+    expect(_navLabel('রেকর্ড'), findsOneWidget);
+    expect(_navLabel('আরও'), findsOneWidget);
     expect(find.text('Scanner'), findsNothing);
   });
 
   testWidgets('Find Doctor opens from the shared navigation',
       (WidgetTester tester) async {
     await _pumpMainNavigation(tester);
-    await tester.tap(find.text('Doctors'));
+    await tester.tap(_navLabel('ডাক্তার'));
     await tester.pumpAndSettle();
 
     expect(find.text('ডাক্তার খুঁজুন'), findsOneWidget);
+  });
+
+  testWidgets('Home tiles show labels and Orders tile opens the order list',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    final service = _MockDemoService();
+    await tester.pumpWidget(
+      AppLocaleBuilder(
+        builder: (_) => MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: HomeScreen(
+            pharmacyService: _MockPharmacyService(),
+            demoService: service,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('ডাক্তার'), findsOneWidget);
+    expect(find.text('ওষুধ'), findsOneWidget);
+    expect(find.text('জরুরি SOS'), findsOneWidget);
+    expect(find.text('প্রেসক্রিপশন'), findsOneWidget);
+    expect(find.text('অর্ডার'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home.orders')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('home.orders')));
+    await tester.tap(find.byKey(const ValueKey('home.orders')));
+    await tester.pumpAndSettle();
+    expect(find.text('ওষুধ অর্ডার'), findsOneWidget);
+
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  });
+
+  testWidgets('Find Doctor search and specialty chips filter sample cards',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: DoctorScreen(service: _MockDoctorsDemoService()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sample general doctor'), findsOneWidget);
+    expect(find.text('Sample child doctor'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'General');
+    await tester.pumpAndSettle();
+    expect(find.text('Sample general doctor'), findsOneWidget);
+    expect(find.text('Sample child doctor'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.ensureVisible(find.text('শিশু'));
+    await tester.tap(find.text('শিশু'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sample child doctor'), findsOneWidget);
+    expect(find.text('Sample general doctor'), findsNothing);
   });
 
   testWidgets('Appointments screen builds with a mocked service',
@@ -157,7 +222,7 @@ void main() {
   testWidgets('Health records opens from the shared navigation',
       (WidgetTester tester) async {
     await _pumpMainNavigation(tester);
-    await tester.tap(find.text('Records'));
+    await tester.tap(_navLabel('রেকর্ড'));
     await tester.pumpAndSettle();
 
     expect(find.text('স্বাস্থ্য রেকর্ড'), findsOneWidget);
@@ -167,7 +232,7 @@ void main() {
   testWidgets('Settings opens from the shared navigation',
       (WidgetTester tester) async {
     await _pumpMainNavigation(tester);
-    await tester.tap(find.text('Profile'));
+    await tester.tap(_navLabel('আরও'));
     await tester.pumpAndSettle();
 
     expect(find.text('প্রোফাইল ও সেটিংস'), findsOneWidget);
@@ -301,21 +366,21 @@ void main() {
 
   testWidgets('Settings language picker presents both languages',
       (WidgetTester tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.lightTheme,
-        home: SettingsScreen(
-          demoService: _MockDemoService(),
-          authService: _MockAuthService(),
-        ),
-      ),
-    );
+    await _pumpMainNavigation(tester);
+    await tester.tap(_navLabel('আরও'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('ভাষা / Language'));
+    await tester.tap(find.text('ভাষা'));
     await tester.pumpAndSettle();
 
-    expect(find.text('বাংলা / Bengali'), findsOneWidget);
-    expect(find.text('English / English'), findsOneWidget);
+    expect(find.text('বাংলা'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
+    await tester.tap(find.text('English'));
+    await tester.pumpAndSettle();
+    expect(find.text('Profile & settings'), findsOneWidget);
+    await tester.tap(_navLabel('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome'), findsOneWidget);
+    expect(find.text('Orders'), findsOneWidget);
   });
 
   testWidgets('SOS keeps Call 999 and loads sample alerts',
@@ -334,16 +399,25 @@ void main() {
 
   testWidgets('Blood request form and empty state build with a mocked service',
       (WidgetTester tester) async {
+    final service = _MockDemoService();
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
-        home: BloodRequestScreen(service: _MockDemoService()),
+        home: BloodRequestScreen(service: service),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('রক্তের অনুরোধ'), findsOneWidget);
-    expect(find.text('কোনো অনুরোধ নেই / No requests'), findsOneWidget);
+    expect(find.text('রক্তের অনুরোধ'), findsWidgets);
+    expect(find.text('Sample data donor 1'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(2), 'Sample location');
+    await tester.enterText(find.byType(TextField).at(3), 'Sample hospital');
+    await tester.ensureVisible(find.byType(ElevatedButton).first);
+    await tester.tap(find.byType(ElevatedButton).first);
+    await tester.pumpAndSettle();
+    expect(service.createdBlood?['requester_name'], 'Sample user');
+    expect(service.createdBlood?['requester_phone'], 'Sample phone');
+    expect(service.createdBlood?['hospital'], 'Sample hospital');
   });
 
   testWidgets('Pharmacy stock dashboard builds with mocked inventory',
@@ -389,24 +463,34 @@ void main() {
 Future<void> _pumpMainNavigation(WidgetTester tester) async {
   final demoService = _MockDemoService();
   await tester.pumpWidget(
-    MaterialApp(
-      theme: AppTheme.lightTheme,
-      home: MainNavigation(
-        screens: [
-          HomeScreen(pharmacyService: _MockPharmacyService()),
-          DoctorScreen(service: demoService),
-          const MedicineFinderScreen(),
-          HealthRecordsScreen(service: demoService),
-          SettingsScreen(
-            demoService: demoService,
-            authService: _MockAuthService(),
-          ),
-        ],
+    AppLocaleBuilder(
+      builder: (_) => MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: MainNavigation(
+          screens: [
+            HomeScreen(
+              pharmacyService: _MockPharmacyService(),
+              demoService: demoService,
+            ),
+            DoctorScreen(service: demoService),
+            const MedicineFinderScreen(),
+            HealthRecordsScreen(service: demoService),
+            SettingsScreen(
+              demoService: demoService,
+              authService: _MockAuthService(),
+            ),
+          ],
+        ),
       ),
     ),
   );
   await tester.pumpAndSettle();
 }
+
+Finder _navLabel(String text) => find.descendant(
+      of: find.byType(BottomNavigationBar),
+      matching: find.text(text),
+    );
 
 class _MockPharmacyService extends PharmacyService {
   @override
@@ -419,6 +503,8 @@ class _MockPharmacyService extends PharmacyService {
 }
 
 class _MockDemoService extends DemoService {
+  Map<String, dynamic>? createdBlood;
+
   @override
   Future<List<DemoDoctor>> getDoctors() async => [];
 
@@ -447,6 +533,9 @@ class _MockDemoService extends DemoService {
         'language': 'bn',
         'notifications_enabled': true,
       };
+
+  @override
+  Future<void> setLanguage(String language) async {}
 
   @override
   Future<List<Map<String, dynamic>>> getOrders() async => [
@@ -498,8 +587,74 @@ class _MockDemoService extends DemoService {
   Future<List<Map<String, dynamic>>> getBlood() async => [];
 
   @override
+  Future<Map<String, dynamic>> getBloodContact() async =>
+      {'name': 'Sample user', 'phone': 'Sample phone'};
+
+  @override
+  Future<Map<String, dynamic>> createBlood(
+    String bloodGroup,
+    String location,
+    String urgency, {
+    required String requesterName,
+    required String requesterPhone,
+    required String hospital,
+    required int unitsNeeded,
+  }) async {
+    createdBlood = {
+      'blood_group': bloodGroup,
+      'location': location,
+      'urgency': urgency,
+      'requester_name': requesterName,
+      'requester_phone': requesterPhone,
+      'hospital': hospital,
+      'units_needed': unitsNeeded,
+    };
+    return {'id': 'sample-request', 'status': 'open'};
+  }
+
+  @override
+  Future<Map<String, dynamic>> acceptBlood(
+    String requestId, {
+    required String donorName,
+    required String donorPhone,
+  }) async =>
+      {'id': requestId, 'status': 'accepted'};
+
+  @override
+  Future<Map<String, dynamic>> fulfillBlood(String requestId) async =>
+      {'id': requestId, 'status': 'fulfilled'};
+
+  @override
   Future<void> createFeedback(
       String appointmentId, int rating, String comment) async {}
+}
+
+class _MockDoctorsDemoService extends _MockDemoService {
+  @override
+  Future<List<DemoDoctor>> getDoctors() async => [
+        DemoDoctor(
+          id: 'doctor-general',
+          name: 'Sample general doctor',
+          specialty: 'সাধারণ',
+          hospital: 'Sample hospital',
+          experienceYears: 5,
+          rating: 4.5,
+          fee: 500,
+          distanceKm: 1.2,
+          available: true,
+        ),
+        DemoDoctor(
+          id: 'doctor-child',
+          name: 'Sample child doctor',
+          specialty: 'শিশু',
+          hospital: 'Sample clinic',
+          experienceYears: 5,
+          rating: 4.5,
+          fee: 600,
+          distanceKm: 2.2,
+          available: true,
+        ),
+      ];
 }
 
 class _MockCompletedDemoService extends _MockDemoService {

@@ -182,6 +182,27 @@ class DemoService {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
+  Future<void> setLanguage(String language) async {
+    final settings = await getSettings();
+    await updateSettings(
+      language: language,
+      notificationsEnabled: settings['notifications_enabled'] as bool? ?? true,
+    );
+  }
+
+  Future<Map<String, dynamic>> getBloodContact() async {
+    final profile = await _dio.get('/demo/profile');
+    final user = await _dio.get('/auth/me');
+    final profileData = Map<String, dynamic>.from(profile.data as Map);
+    final userData = Map<String, dynamic>.from(user.data as Map);
+    return {
+      'name': profileData['name']?.toString() ??
+          userData['full_name']?.toString() ??
+          '',
+      'phone': userData['phone_number']?.toString() ?? '',
+    };
+  }
+
   Future<List<Map<String, dynamic>>> getRecords({String? type}) async {
     final response = await _dio.get('/demo/records',
         queryParameters: type == null ? null : {'record_type': type});
@@ -229,11 +250,22 @@ class DemoService {
   }
 
   Future<Map<String, dynamic>> createBlood(
-      String bloodGroup, String location, String urgency) async {
+    String bloodGroup,
+    String location,
+    String urgency, {
+    required String requesterName,
+    required String requesterPhone,
+    required String hospital,
+    required int unitsNeeded,
+  }) async {
     final response = await _dio.post('/demo/blood', data: {
       'blood_group': bloodGroup,
       'location': location,
       'urgency': urgency,
+      'requester_name': requesterName,
+      'requester_phone': requesterPhone,
+      'hospital': hospital,
+      'units_needed': unitsNeeded,
     });
     return Map<String, dynamic>.from(response.data as Map);
   }
@@ -242,6 +274,23 @@ class DemoService {
     final response = await _dio.get('/demo/blood');
     final items = response.data['requests'] as List<dynamic>? ?? [];
     return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> acceptBlood(
+    String requestId, {
+    required String donorName,
+    required String donorPhone,
+  }) async {
+    final response = await _dio.post(
+      '/demo/blood/$requestId/accept',
+      data: {'donor_name': donorName, 'donor_phone': donorPhone},
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> fulfillBlood(String requestId) async {
+    final response = await _dio.post('/demo/blood/$requestId/fulfill');
+    return Map<String, dynamic>.from(response.data as Map);
   }
 
   Future<void> createFeedback(

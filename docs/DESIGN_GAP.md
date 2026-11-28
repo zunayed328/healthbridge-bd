@@ -4,14 +4,14 @@
 |---|---|---|
 | Login | Done | Uses demo/auth flow; removed unverified compliance claims. |
 | OTP | Done | Six-digit OTP layout is explicitly demo-only and uses the existing auth API. |
-| Home | Done | Bengali-first layout, generic greeting, demo health notice and 6 services. Removed fixed doctor profiles, hardcoded address and notification count; pharmacy/location labels identify sample data. |
+| Home | Done | Bengali-first layout, generic greeting, demo health notice and 11 labeled services in a centered, constrained grid; Orders, payments, records, blood requests and appointments are reachable. |
 | Medicine search+map | Done | Search results open a detail view with nearby pharmacy availability and an OpenStreetMap view when coordinates are supplied. |
 | Medicine details | Done | Dedicated information/availability tabs show catalog fields and MRP; advice directs users to a doctor or pharmacist. |
 | Scanner | Done | Existing scanner uses honest catalog/risk labels. |
 | Scan result | Done | Existing result labels avoid genuine/percentage claims. |
 | Prescription scan | Mock | Demo confirmation screen exists; no clinical extraction backend. |
 | Symptom checker | Done | Triage-only, no diagnosis or disease percentage. |
-| Find doctor | Done | PostgreSQL-backed sample doctor API, specialty chips, fee/distance sorting and booking; marked sample data. |
+| Find doctor | Done | PostgreSQL-backed sample doctor API, functional search and specialty chips, fee/distance sorting and booking; marked sample data. |
 | Doctor profile+booking | Done | Profile summary, date strip, time slots and consultation chips retain the existing persisted booking flow. |
 | Appointments | Done | Persisted upcoming/cancelled records, tabs and cancel action isolated by user. |
 | Doctor feedback | Done | Rating/comment endpoint and mobile feedback screen persist per user. |
@@ -20,11 +20,11 @@
 | Payment history | Done | Groups authenticated demo orders and appointments by month; summary and retry/refund labels state DEMO and no money is moved. |
 | Medicine order | Done | Existing order history and demo order API are available from Medicine search. |
 | SOS | Done | Existing home SOS keeps the Call 999 action; no fake alert counts. |
-| Blood request | Done | Existing user-owned request API and screen; layout includes sample list, request form and retryable error state. |
+| Blood request | Done | Requester profile contact is editable; hospital and units are captured. Donor acceptance stores the authenticated donor and exposes contact details only to request participants. |
 | Profile | Done | Settings links to a separate profile editor and payment history. |
 | Edit profile | Done | Dedicated profile form includes a privacy notice and explicit consent before save. |
 | Settings | Done | Settings persist language and notifications; password changes use the existing auth API. Profile fields are edited on the separate profile screen. |
-| Language | Done | Bengali/English selection sheet persists the setting; full app localization is still incomplete. |
+| Language | Done | Home toggle and Settings picker share one Bengali/English locale state, persist locally and update backend settings; main navigation and requested screen labels update immediately. |
 | Health records | Done | User-owned records screen with add/delete and medicine reminders; user-entered data remains required. |
 | Notifications | Done | Appointment and health-alert filters backed by sample demo API. |
 | Waiting room | Done | Appointment action opens a local demo waiting room with appointment details, camera/sound controls, and an explicitly unavailable live queue. |
@@ -56,7 +56,7 @@
 | Appointments | Done | Persisted tabs retain cancel/feedback actions; upcoming appointments open the demo waiting room and completed appointments open feedback. |
 | Health records | Done | Existing user-owned records retained; smoke-tested with a mocked service. |
 | Settings / Profile | Done | Existing profile/settings persistence retained; smoke-tested with mocked services. |
-| Main navigation | Done | Shared five-tab navigation is Home, Doctors, Medicine, Records and Profile. |
+| Main navigation | Done | Shared five-tab navigation is Home, Doctors, Medicine, Records and More; More links to Orders, payments, appointments, notifications, blood requests, SOS and role-appropriate pharmacy stock. |
 | Shared theme | Done | Shared palette, Bengali-first font, card styling and common theme radii are configured in `mobile/lib/shared/theme`. |
 | Other design screens | Existing status | Waiting room, feedback entry, video call, and pharmacy-owner home are demo-only; no clinical or video-call integration was added. |
 

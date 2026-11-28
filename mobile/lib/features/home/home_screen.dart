@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../core/services/demo_service.dart';
 import '../../core/services/pharmacy_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/localization/app_locale_controller.dart';
+import '../../shared/localization/app_strings.dart';
 import '../doctor/doctor_screen.dart';
 import '../medicine_finder/medicine_finder_screen.dart';
 import '../prescription/prescription_scan_demo_screen.dart';
@@ -11,11 +14,16 @@ import '../symptom_checker/symptom_checker_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../appointments/appointments_screen.dart';
 import '../sos/sos_screen.dart';
+import '../orders/orders_screen.dart';
+import '../payments/payment_history_screen.dart';
+import '../health_records/health_records_screen.dart';
+import '../sos/blood_request_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final PharmacyService? pharmacyService;
+  final DemoService? demoService;
 
-  const HomeScreen({super.key, this.pharmacyService});
+  const HomeScreen({super.key, this.pharmacyService, this.demoService});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -23,10 +31,28 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late final _pharmacyService = widget.pharmacyService ?? PharmacyService();
+  late final _demoService = widget.demoService ?? DemoService();
   List<PharmacyModel> _pharmacies = [];
   bool _isLoadingPharmacies = false;
   String? _pharmacyError;
   bool _showInfoBanner = true;
+
+  Future<void> _toggleLanguage() async {
+    final nextLanguage = appLocaleController.languageCode == 'bn' ? 'en' : 'bn';
+    try {
+      await appLocaleController.setLanguage(
+        nextLanguage,
+        service: _demoService,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('ভাষা এই ডিভাইসে সংরক্ষিত; সার্ভার আপডেট হয়নি'),
+        ),
+      );
+    }
+  }
 
   @override
   void initState() {
@@ -119,7 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             Text(
-              'Home',
+              AppStrings.text(context, 'home.title'),
               style: GoogleFonts.poppins(
                 fontSize: 11,
                 color: AppColors.textSecondary,
@@ -156,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(width: 10),
         GestureDetector(
-          onTap: _showComingSoon,
+          onTap: _toggleLanguage,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
             decoration: BoxDecoration(
@@ -165,7 +191,7 @@ class _HomeScreenState extends State<HomeScreen> {
               border: Border.all(color: AppColors.border),
             ),
             child: Text(
-              'বাং|EN',
+              appLocaleController.languageCode == 'bn' ? 'BN | EN' : 'EN | BN',
               style: GoogleFonts.poppins(
                 fontSize: 9,
                 fontWeight: FontWeight.w600,
@@ -211,7 +237,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Row(
                 children: [
                   Text(
-                    'স্বাগতম',
+                    AppStrings.text(context, 'home.greeting'),
                     style: GoogleFonts.poppins(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -333,7 +359,7 @@ class _HomeScreenState extends State<HomeScreen> {
         readOnly: true,
         onTap: _showComingSoon,
         decoration: InputDecoration(
-          hintText: 'ডাক্তার বা ওষুধ খুঁজুন...',
+          hintText: AppStrings.text(context, 'home.search'),
           hintStyle: GoogleFonts.poppins(
             color: AppColors.textHint,
             fontSize: 14,
@@ -371,7 +397,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: AppColors.primary, size: 18),
             const SizedBox(width: 7),
             Text(
-              'দ্রুত সেবা',
+              AppStrings.text(context, 'home.quick_services'),
               style: GoogleFonts.poppins(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
@@ -381,7 +407,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         Text(
-          '৬টি সার্ভিস',
+          AppStrings.text(context, 'home.count'),
           style: GoogleFonts.poppins(
             fontSize: 12,
             color: AppColors.textSecondary,
@@ -392,171 +418,146 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildQuickActions() {
-    final actions = [
-      {
-        'icon': Icons.medical_services,
-        'label': 'ডাক্তার',
-        'color': AppColors.primary,
-        'bg': AppColors.primaryLight,
-        'onTap': () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const DoctorScreen(),
-              ),
-            ),
-      },
-      {
-        'icon': Icons.medication,
-        'label': 'ওষুধ',
-        'color': AppColors.purple,
-        'bg': const Color(0xFFF3E5F5),
-        'onTap': () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const MedicineFinderScreen(),
-              ),
-            ),
-      },
-      {
-        'icon': Icons.emergency,
-        'label': 'জরুরি SOS',
-        'color': AppColors.danger,
-        'bg': AppColors.dangerLight,
-        'onTap': () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const SosScreen()),
-            ),
-      },
-      {
-        'icon': Icons.qr_code_scanner,
-        'label': 'Scan',
-        'color': AppColors.teal,
-        'bg': const Color(0xFFE0F2F1),
-        'onTap': () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const MedicineScannerScreen(),
-              ),
-            ),
-      },
-      {
-        'icon': Icons.receipt_long_outlined,
-        'label': 'Prescription',
-        'color': AppColors.success,
-        'bg': AppColors.successLight,
-        'onTap': () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => const PrescriptionScanDemoScreen(),
-            ),
-          );
-        },
-      },
-      {
-        'icon': Icons.smart_toy_outlined,
-        'label': 'AI চেক',
-        'color': AppColors.teal,
-        'bg': const Color(0xFFE0F2F1),
-        'onTap': () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const SymptomCheckerScreen(),
-              ),
-            ),
-      },
+    final actions = <({
+      String label,
+      IconData icon,
+      Color color,
+      Color background,
+      Widget page
+    })>[
+      (
+        label: 'home.doctors',
+        icon: Icons.medical_services,
+        color: AppColors.primary,
+        background: AppColors.primaryLight,
+        page: const DoctorScreen()
+      ),
+      (
+        label: 'home.medicine',
+        icon: Icons.medication,
+        color: AppColors.purple,
+        background: const Color(0xFFF3E5F5),
+        page: const MedicineFinderScreen()
+      ),
+      (
+        label: 'home.sos',
+        icon: Icons.emergency,
+        color: AppColors.danger,
+        background: AppColors.dangerLight,
+        page: const SosScreen()
+      ),
+      (
+        label: 'home.scan',
+        icon: Icons.qr_code_scanner,
+        color: AppColors.teal,
+        background: const Color(0xFFE0F2F1),
+        page: const MedicineScannerScreen()
+      ),
+      (
+        label: 'home.prescription',
+        icon: Icons.receipt_long_outlined,
+        color: AppColors.success,
+        background: AppColors.successLight,
+        page: const PrescriptionScanDemoScreen()
+      ),
+      (
+        label: 'home.symptoms',
+        icon: Icons.smart_toy_outlined,
+        color: AppColors.teal,
+        background: const Color(0xFFE0F2F1),
+        page: const SymptomCheckerScreen()
+      ),
+      (
+        label: 'home.orders',
+        icon: Icons.shopping_bag_outlined,
+        color: AppColors.primary,
+        background: AppColors.primaryLight,
+        page: OrdersScreen(service: _demoService)
+      ),
+      (
+        label: 'home.payments',
+        icon: Icons.receipt_long,
+        color: AppColors.purple,
+        background: const Color(0xFFF3E5F5),
+        page: PaymentHistoryScreen(service: _demoService)
+      ),
+      (
+        label: 'home.records',
+        icon: Icons.folder_outlined,
+        color: AppColors.teal,
+        background: const Color(0xFFE0F2F1),
+        page: HealthRecordsScreen(service: _demoService)
+      ),
+      (
+        label: 'home.blood',
+        icon: Icons.bloodtype_outlined,
+        color: AppColors.danger,
+        background: AppColors.dangerLight,
+        page: BloodRequestScreen(service: _demoService)
+      ),
+      (
+        label: 'home.appointments',
+        icon: Icons.event_note_outlined,
+        color: AppColors.primary,
+        background: AppColors.primaryLight,
+        page: AppointmentsScreen(service: _demoService)
+      ),
     ];
 
-    return GridView.count(
-      crossAxisCount: 3,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 8,
-      crossAxisSpacing: 8,
-      childAspectRatio: 0.98,
-      padding: EdgeInsets.zero,
-      children: actions.map((action) {
-        return GestureDetector(
-          onTap: action['onTap'] as VoidCallback,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.06),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          itemCount: actions.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            mainAxisExtent: 112,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+          ),
+          itemBuilder: (context, index) {
+            final action = actions[index];
+            return Card(
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: ValueKey(action.label),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => action.page),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: action['bg'] as Color,
-                        shape: BoxShape.circle,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      CircleAvatar(
+                        radius: 22,
+                        backgroundColor: action.background,
+                        child: Icon(action.icon, color: action.color, size: 22),
                       ),
-                      child: Icon(
-                        action['icon'] as IconData,
-                        color: action['color'] as Color,
-                        size: 20,
+                      const SizedBox(height: 7),
+                      Text(
+                        AppStrings.text(context, action.label),
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      action['label'] as String,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(
-                        fontSize: 10,
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-              if (action['label'] == 'জরুরি SOS')
-                Positioned(
-                  right: 7,
-                  top: 7,
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(
-                      color: AppColors.danger,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              if (action['label'] == 'AI চেক')
-                Positioned(
-                  right: 6,
-                  top: 5,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.warning,
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    child: const Text(
-                      'New',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 7,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        );
-      }).toList(),
+            );
+          },
+        ),
+      ),
     );
   }
 

@@ -3,7 +3,7 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -90,6 +90,15 @@ class BloodCreate(BaseModel):
     blood_group: str
     location: str
     urgency: str
+    requester_name: str | None = None
+    requester_phone: str | None = None
+    hospital: str | None = None
+    units_needed: int = Field(default=1, ge=1, le=20)
+
+
+class BloodAccept(BaseModel):
+    donor_name: str | None = None
+    donor_phone: str | None = None
 
 
 class FeedbackCreate(BaseModel):
@@ -301,17 +310,137 @@ async def accept_sos(alert_id: str, payload: SosAccept, current_user: User = Dep
 
 @router.post("/blood")
 async def create_blood(payload: BloodCreate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    item = BloodRequest(user_id=current_user.id, blood_group=payload.blood_group, location=payload.location, urgency=payload.urgency)
+    profile_result = await db.execute(
+        select(UserProfile).where(UserProfile.user_id == current_user.id)
+    )
+    profile = profile_result.scalar_one_or_none()
+    item = BloodRequest(
+        user_id=current_user.id,
+        blood_group=payload.blood_group,
+        location=payload.location,
+        urgency=payload.urgency,
+        requester_name=(
+            payload.requester_name
+            or (profile.name if profile else None)
+            or current_user.full_name
+        ),
+        requester_phone=(
+            payload.requester_phone
+            or current_user.phone_number
+            or (profile.emergency_contact if profile else None)
+        ),
+        hospital=payload.hospital,
+        units_needed=payload.units_needed,
+        status="open",
+    )
     db.add(item)
     await db.commit()
     await db.refresh(item)
-    return {"id": str(item.id), "status": item.status, "blood_group": item.blood_group}
+    return {
+        **_blood_request_payload(item, current_user.id),
+        "data_label": "নমুনা ডেটা · Sample data",
+    }
+
+
+def _blood_request_payload(item: BloodRequest, current_user_id: uuid.UUID) -> dict:
+    is_requester = str(item.user_id) == str(current_user_id)
+    is_donor = (
+        item.donor_user_id is not None
+        and str(item.donor_user_id) == str(current_user_id)
+    )
+    is_participant = is_requester or is_donor
+    response = {
+        "id": str(item.id),
+        "blood_group": item.blood_group,
+        "location": item.location,
+        "urgency": item.urgency,
+        "hospital": item.hospital,
+        "units_needed": item.units_needed,
+        "status": item.status,
+        "requester_name": item.requester_name,
+        "is_requester": is_requester,
+        "is_donor": is_donor,
+        "can_accept": item.status == "open" and not is_requester,
+        "data_label": "নমুনা ডেটা · Sample data",
+    }
+    if is_requester:
+        response["requester_phone"] = item.requester_phone
+        if item.status == "accepted":
+            response["donor_name"] = item.donor_name
+            response["donor_phone"] = item.donor_phone
+    elif is_donor:
+        response["requester_phone"] = item.requester_phone
+        response["donor_name"] = item.donor_name
+        response["donor_phone"] = item.donor_phone
+    return response
 
 
 @router.get("/blood")
 async def list_blood(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(BloodRequest).where(BloodRequest.user_id == current_user.id).order_by(BloodRequest.created_at.desc()))
-    return {"data_label": "নমুনা ডেটা · Sample data", "requests": [{"id": str(r.id), "blood_group": r.blood_group, "location": r.location, "urgency": r.urgency, "status": r.status} for r in result.scalars().all()] }
+    result = await db.execute(
+        select(BloodRequest).order_by(BloodRequest.created_at.desc())
+    )
+    return {
+        "data_label": "নমুনা ডেটা · Sample data",
+        "requests": [
+            _blood_request_payload(request, current_user.id)
+            for request in result.scalars().all()
+        ],
+    }
+
+
+@router.post("/blood/{request_id}/accept")
+async def accept_blood_request(
+    request_id: str,
+    payload: BloodAccept,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        request_uuid = uuid.UUID(request_id)
+    except ValueError as error:
+        raise HTTPException(400, "Invalid request UUID") from error
+
+    item = await db.get(BloodRequest, request_uuid)
+    if item is None:
+        raise HTTPException(404, "Blood request not found")
+    if str(item.user_id) == str(current_user.id):
+        raise HTTPException(409, "Request owner cannot accept their own request")
+    if item.status != "open":
+        raise HTTPException(409, "Blood request is no longer open")
+
+    donor_name = (payload.donor_name or current_user.full_name or "").strip()
+    donor_phone = (payload.donor_phone or current_user.phone_number or "").strip()
+    if not donor_name or not donor_phone:
+        raise HTTPException(400, "Donor name and phone are required")
+
+    item.donor_user_id = current_user.id
+    item.donor_name = donor_name
+    item.donor_phone = donor_phone
+    item.status = "accepted"
+    await db.commit()
+    return _blood_request_payload(item, current_user.id)
+
+
+@router.post("/blood/{request_id}/fulfill")
+async def fulfill_blood_request(
+    request_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        request_uuid = uuid.UUID(request_id)
+    except ValueError as error:
+        raise HTTPException(400, "Invalid request UUID") from error
+
+    item = await db.get(BloodRequest, request_uuid)
+    if item is None or str(item.user_id) != str(current_user.id):
+        raise HTTPException(404, "Blood request not found")
+    if item.status != "accepted":
+        raise HTTPException(409, "Only accepted requests can be fulfilled")
+    item.status = "fulfilled"
+    await db.commit()
+    return _blood_request_payload(item, current_user.id)
 
 
 @router.post("/feedback")

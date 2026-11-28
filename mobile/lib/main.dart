@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core/services/auth_service.dart';
 import 'shared/theme/app_theme.dart';
+import 'shared/localization/app_locale_controller.dart';
+import 'shared/localization/app_strings.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/medicine_finder/medicine_finder_screen.dart';
@@ -23,11 +25,29 @@ class HealthBridgeApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'HealthBridge BD',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      home: const StartupScreen(),
+    return AppLocaleBuilder(
+      builder: (context) => MaterialApp(
+        title: 'HealthBridge BD',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        locale: Locale(appLocaleController.languageCode),
+        supportedLocales: const [Locale('bn'), Locale('en')],
+        home: const StartupScreen(),
+      ),
+    );
+  }
+}
+
+class AppLocaleBuilder extends StatelessWidget {
+  final WidgetBuilder builder;
+
+  const AppLocaleBuilder({super.key, required this.builder});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: appLocaleController,
+      builder: (context, _) => builder(context),
     );
   }
 }
@@ -45,6 +65,7 @@ class _StartupScreenState extends State<StartupScreen> {
   @override
   void initState() {
     super.initState();
+    appLocaleController.loadLocal();
     _checkAuthentication();
   }
 
@@ -105,21 +126,15 @@ class _MainNavigationState extends State<MainNavigation> {
   @override
   Widget build(BuildContext context) {
     final screens = widget.screens ??
-        (widget.role == 'pharmacy'
-            ? const [
-                PharmacyOwnerHomeScreen(),
-                DoctorScreen(),
-                MedicineFinderScreen(),
-                HealthRecordsScreen(),
-                SettingsScreen(),
-              ]
-            : const [
-                HomeScreen(),
-                DoctorScreen(),
-                MedicineFinderScreen(),
-                HealthRecordsScreen(),
-                SettingsScreen(),
-              ]);
+        [
+          widget.role == 'pharmacy'
+              ? const PharmacyOwnerHomeScreen()
+              : const HomeScreen(),
+          const DoctorScreen(),
+          const MedicineFinderScreen(),
+          const HealthRecordsScreen(),
+          SettingsScreen(role: widget.role),
+        ];
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
@@ -128,31 +143,31 @@ class _MainNavigationState extends State<MainNavigation> {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),
-        items: const [
+        items: [
           BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            activeIcon: Icon(Icons.home),
-            label: 'Home',
+            icon: const Icon(Icons.home_outlined),
+            activeIcon: const Icon(Icons.home),
+            label: AppStrings.text(context, 'nav.home'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.medical_services_outlined),
-            activeIcon: Icon(Icons.medical_services),
-            label: 'Doctors',
+            icon: const Icon(Icons.medical_services_outlined),
+            activeIcon: const Icon(Icons.medical_services),
+            label: AppStrings.text(context, 'nav.doctors'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.medication_outlined),
-            activeIcon: Icon(Icons.medication),
-            label: 'Medicine',
+            icon: const Icon(Icons.medication_outlined),
+            activeIcon: const Icon(Icons.medication),
+            label: AppStrings.text(context, 'nav.medicine'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.folder_outlined),
-            activeIcon: Icon(Icons.folder),
-            label: 'Records',
+            icon: const Icon(Icons.folder_outlined),
+            activeIcon: const Icon(Icons.folder),
+            label: AppStrings.text(context, 'nav.records'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline),
-            activeIcon: Icon(Icons.person),
-            label: 'Profile',
+            icon: const Icon(Icons.person_outline),
+            activeIcon: const Icon(Icons.person),
+            label: AppStrings.text(context, 'nav.more'),
           ),
         ],
       ),

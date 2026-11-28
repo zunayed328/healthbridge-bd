@@ -110,6 +110,15 @@ class BloodRequest(Base, TimestampMixin):
     location: Mapped[str] = mapped_column(String(255), nullable=False)
     urgency: Mapped[str] = mapped_column(String(30), nullable=False)
     status: Mapped[str] = mapped_column(String(30), default="open")
+    requester_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    requester_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    hospital: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    units_needed: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    donor_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
+    )
+    donor_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    donor_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
 
 
 class DoctorFeedback(Base, TimestampMixin):

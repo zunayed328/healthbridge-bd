@@ -2,17 +2,27 @@ import 'package:flutter/material.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/localization/app_locale_controller.dart';
+import '../../shared/localization/app_strings.dart';
 import '../payments/payment_history_screen.dart';
+import '../appointments/appointments_screen.dart';
+import '../notifications/notifications_screen.dart';
+import '../orders/orders_screen.dart';
+import '../sos/blood_request_screen.dart';
+import '../sos/sos_screen.dart';
+import '../pharmacy/nearby_pharmacies_screen.dart';
 import 'edit_profile_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final DemoService? demoService;
   final AuthService? authService;
+  final String role;
 
   const SettingsScreen({
     super.key,
     this.demoService,
     this.authService,
+    this.role = 'patient',
   });
 
   @override
@@ -22,9 +32,9 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late final DemoService _demo = widget.demoService ?? DemoService();
   late final AuthService _auth = widget.authService ?? AuthService();
+  final _locale = appLocaleController;
   bool _loading = true;
   bool _notifications = true;
-  String _language = 'bn';
   String? _error;
 
   @override
@@ -41,8 +51,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final settings = await _demo.getSettings();
       if (!mounted) return;
+      await _locale.applyServerLanguage(
+        settings['language']?.toString() ?? 'bn',
+      );
+      if (!mounted) return;
       setState(() {
-        _language = settings['language']?.toString() ?? 'bn';
         _notifications = settings['notifications_enabled'] as bool? ?? true;
       });
     } catch (_) {
@@ -56,7 +69,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _saveSettings() async {
     try {
       await _demo.updateSettings(
-        language: _language,
+        language: _locale.languageCode,
         notificationsEnabled: _notifications,
       );
       if (!mounted) return;
@@ -79,22 +92,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const ListTile(
-              title: Text('ভাষা নির্বাচন / Choose language',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+            ListTile(
+              title: Text(
+                AppStrings.text(context, 'settings.language'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
             for (final option in [
-              ('bn', 'বাংলা', 'Bengali'),
-              ('en', 'English', 'English'),
+              ('bn', 'বাংলা'),
+              ('en', 'English'),
             ])
               ListTile(
                 leading: Icon(
-                  _language == option.$1
+                  _locale.languageCode == option.$1
                       ? Icons.radio_button_checked
                       : Icons.radio_button_off,
                   color: AppColors.primary,
                 ),
-                title: Text('${option.$2} / ${option.$3}'),
+                title: Text(option.$2),
                 onTap: () => Navigator.pop(context, option.$1),
               ),
           ],
@@ -102,8 +117,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (selected == null || !mounted) return;
-    setState(() => _language = selected);
-    await _saveSettings();
+    try {
+      await _locale.setLanguage(selected, service: _demo);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _locale.languageCode == 'en'
+                ? 'Language saved locally; server update failed.'
+                : 'ভাষা এই ডিভাইসে সংরক্ষিত; সার্ভার আপডেট হয়নি',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _changePassword() async {
@@ -167,7 +194,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     if (_error != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('প্রোফাইল ও সেটিংস')),
+        appBar: AppBar(
+          title: Text(AppStrings.text(context, 'settings.title')),
+        ),
         body: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(_error!),
@@ -177,7 +206,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('প্রোফাইল ও সেটিংস')),
+      appBar: AppBar(title: Text(AppStrings.text(context, 'settings.title'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -191,7 +220,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 backgroundColor: AppColors.primaryLight,
                 child: Icon(Icons.person_outline, color: AppColors.primary),
               ),
-              title: const Text('প্রোফাইল সম্পাদনা / Edit profile'),
+              title: Text(AppStrings.text(context, 'settings.edit_profile')),
               subtitle: const Text('আপনার প্রোফাইল তথ্য দেখুন ও সম্পাদনা করুন'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
@@ -204,7 +233,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Card(
             child: ListTile(
               leading: const Icon(Icons.receipt_long, color: AppColors.primary),
-              title: const Text('পেমেন্ট ইতিহাস / Payment history'),
+              title: Text(AppStrings.text(context, 'settings.payment_history')),
               subtitle: const Text('DEMO · কোনো বাস্তব লেনদেন নয়'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
@@ -218,27 +247,92 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: ListTile(
               leading:
                   const Icon(Icons.language_outlined, color: AppColors.primary),
-              title: const Text('ভাষা / Language'),
-              subtitle: Text(_language == 'bn' ? 'বাংলা' : 'English'),
+              title: Text(AppStrings.text(context, 'settings.language')),
+              subtitle:
+                  Text(_locale.languageCode == 'bn' ? 'বাংলা' : 'English'),
               trailing: const Icon(Icons.chevron_right),
               onTap: _chooseLanguage,
             ),
           ),
           SwitchListTile(
-            title: const Text('নোটিফিকেশন / Notifications'),
+            title: Text(AppStrings.text(context, 'settings.notifications')),
             value: _notifications,
             onChanged: (value) => setState(() => _notifications = value),
           ),
           ElevatedButton(
             onPressed: _saveSettings,
-            child: const Text('সেটিংস সংরক্ষণ করুন / Save settings'),
+            child: Text(AppStrings.text(context, 'settings.save')),
           ),
           const SizedBox(height: 8),
           OutlinedButton(
             onPressed: _changePassword,
-            child: const Text('পাসওয়ার্ড পরিবর্তন'),
+            child: Text(
+              _locale.languageCode == 'bn'
+                  ? 'পাসওয়ার্ড পরিবর্তন'
+                  : 'Change password',
+            ),
           ),
+          const Divider(height: 32),
+          Text(
+            AppStrings.text(context, 'more.title'),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          _moreEntry(
+            context,
+            AppStrings.text(context, 'settings.orders'),
+            Icons.shopping_bag_outlined,
+            const OrdersScreen(),
+          ),
+          _moreEntry(
+            context,
+            AppStrings.text(context, 'appointments.title'),
+            Icons.event_note_outlined,
+            AppointmentsScreen(service: _demo),
+          ),
+          _moreEntry(
+            context,
+            AppStrings.text(context, 'settings.notifications_page'),
+            Icons.notifications_none_outlined,
+            const NotificationsScreen(),
+          ),
+          _moreEntry(
+            context,
+            AppStrings.text(context, 'settings.blood'),
+            Icons.bloodtype_outlined,
+            BloodRequestScreen(service: _demo),
+          ),
+          _moreEntry(
+            context,
+            AppStrings.text(context, 'settings.sos'),
+            Icons.emergency_outlined,
+            SosScreen(service: _demo),
+          ),
+          if (widget.role == 'pharmacy')
+            _moreEntry(
+              context,
+              AppStrings.text(context, 'settings.pharmacy_stock'),
+              Icons.inventory_2_outlined,
+              const NearbyPharmaciesScreen(),
+            ),
         ],
+      ),
+    );
+  }
+
+  Widget _moreEntry(
+    BuildContext context,
+    String title,
+    IconData icon,
+    Widget screen,
+  ) {
+    return Card(
+      child: ListTile(
+        leading: Icon(icon, color: AppColors.primary),
+        title: Text(title),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => screen),
+        ),
       ),
     );
   }

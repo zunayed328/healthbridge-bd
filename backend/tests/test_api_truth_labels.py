@@ -324,3 +324,126 @@ async def test_demo_order_history_includes_created_date():
     response = await list_orders(SimpleNamespace(id="user-1"), db)
 
     assert response["orders"][0]["created_at"] == created_at.isoformat()
+
+
+@pytest.mark.anyio
+async def test_doctor_seeder_adds_sample_entries_when_empty():
+    from unittest.mock import MagicMock
+    from app.core.design_seeder import seed_design_batch2
+
+    empty_result = SimpleNamespace(
+        scalars=lambda: SimpleNamespace(first=lambda: None),
+    )
+    db = MagicMock()
+    db.execute = AsyncMock(side_effect=[empty_result, empty_result])
+    db.commit = AsyncMock()
+
+    await seed_design_batch2(db)
+
+    seeded_doctors = db.add_all.call_args_list[0].args[0]
+    assert len(seeded_doctors) == 3
+    assert all(doctor.name and doctor.specialty and doctor.fee > 0 for doctor in seeded_doctors)
+
+
+@pytest.mark.anyio
+async def test_blood_request_hides_contact_from_non_participants():
+    from app.api.v1.demo import list_blood
+
+    requester_id = uuid.uuid4()
+    donor_id = uuid.uuid4()
+    request = SimpleNamespace(
+        id=uuid.uuid4(),
+        user_id=requester_id,
+        blood_group="A+",
+        location="Sample location",
+        urgency="Urgent",
+        hospital="Sample hospital",
+        units_needed=2,
+        status="accepted",
+        requester_name="Sample requester",
+        requester_phone="requester sample phone",
+        donor_user_id=donor_id,
+        donor_name="Sample donor",
+        donor_phone="donor sample phone",
+    )
+    db = AsyncMock()
+    db.execute.return_value = _ScalarResult(values=[request])
+
+    response = await list_blood(SimpleNamespace(id=uuid.uuid4()), db)
+
+    assert "requester_phone" not in response["requests"][0]
+    assert "donor_phone" not in response["requests"][0]
+    assert response["data_label"] == "নমুনা ডেটা · Sample data"
+
+
+@pytest.mark.anyio
+async def test_blood_requester_sees_accepted_donor_contact():
+    from app.api.v1.demo import list_blood
+
+    requester_id = uuid.uuid4()
+    request = SimpleNamespace(
+        id=uuid.uuid4(),
+        user_id=requester_id,
+        blood_group="A+",
+        location="Sample location",
+        urgency="Urgent",
+        hospital="Sample hospital",
+        units_needed=1,
+        status="accepted",
+        requester_name="Sample requester",
+        requester_phone="requester sample phone",
+        donor_user_id=uuid.uuid4(),
+        donor_name="Sample donor",
+        donor_phone="donor sample phone",
+    )
+    db = AsyncMock()
+    db.execute.return_value = _ScalarResult(values=[request])
+
+    response = await list_blood(SimpleNamespace(id=requester_id), db)
+
+    assert response["requests"][0]["requester_phone"] == "requester sample phone"
+    assert response["requests"][0]["donor_name"] == "Sample donor"
+    assert response["requests"][0]["donor_phone"] == "donor sample phone"
+
+
+@pytest.mark.anyio
+async def test_blood_donor_accept_sets_donor_and_accepted_status():
+    from app.api.v1.demo import BloodAccept, accept_blood_request
+
+    request_id = uuid.uuid4()
+    request = SimpleNamespace(
+        id=request_id,
+        user_id=uuid.uuid4(),
+        blood_group="B+",
+        location="Sample location",
+        urgency="Normal",
+        hospital="Sample hospital",
+        units_needed=1,
+        status="open",
+        requester_name="Sample requester",
+        requester_phone="requester sample phone",
+        donor_user_id=None,
+        donor_name=None,
+        donor_phone=None,
+    )
+    donor_id = uuid.uuid4()
+    donor = SimpleNamespace(
+        id=donor_id,
+        full_name="Sample data donor",
+        phone_number="donor sample phone",
+    )
+    db = AsyncMock()
+    db.get.return_value = request
+
+    response = await accept_blood_request(
+        str(request_id),
+        BloodAccept(),
+        donor,
+        db,
+    )
+
+    assert request.status == "accepted"
+    assert request.donor_user_id == donor_id
+    assert response["is_donor"] is True
+    assert response["requester_phone"] == "requester sample phone"
+    db.commit.assert_awaited_once()
