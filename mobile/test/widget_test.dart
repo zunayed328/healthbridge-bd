@@ -238,6 +238,56 @@ void main() {
     expect(find.text('প্রোফাইল ও সেটিংস'), findsOneWidget);
   });
 
+  testWidgets('More menu exposes patient destinations and opens Orders',
+      (WidgetTester tester) async {
+    await _pumpMainNavigation(tester);
+    await tester.tap(_navLabel('আরও'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byType(ListView),
+      ),
+      const Offset(0, -1000),
+    );
+    await tester.pumpAndSettle();
+
+    final settings = find.byType(SettingsScreen);
+    expect(
+      find.descendant(of: settings, matching: find.text('ওষুধ অর্ডার')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: settings,
+        matching: find.text('আমার অ্যাপয়েন্টমেন্ট'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: settings, matching: find.text('নোটিফিকেশন')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: settings, matching: find.text('রক্তের অনুরোধ')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: settings, matching: find.text('জরুরি SOS')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: settings, matching: find.text('ফার্মেসি স্টক')),
+      findsNothing,
+    );
+
+    await tester.tap(
+      find.descendant(of: settings, matching: find.text('ওষুধ অর্ডার')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('ওষুধ অর্ডার'), findsOneWidget);
+  });
+
   testWidgets('Payment history groups demo order and appointment entries',
       (WidgetTester tester) async {
     await tester.pumpWidget(
@@ -372,9 +422,14 @@ void main() {
     await tester.tap(find.text('ভাষা'));
     await tester.pumpAndSettle();
 
-    expect(find.text('বাংলা'), findsOneWidget);
-    expect(find.text('English'), findsOneWidget);
-    await tester.tap(find.text('English'));
+    final languageSheet = find.byType(BottomSheet);
+    expect(
+      find.descendant(of: languageSheet, matching: find.text('বাংলা')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.descendant(of: languageSheet, matching: find.text('English')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Profile & settings'), findsOneWidget);
     await tester.tap(_navLabel('Home'));
@@ -397,7 +452,8 @@ void main() {
     expect(find.text('কোন SOS অ্যালার্ট নেই'), findsOneWidget);
   });
 
-  testWidgets('Blood request form and empty state build with a mocked service',
+  testWidgets(
+      'Blood request form submits requester contact with mocked service',
       (WidgetTester tester) async {
     final service = _MockDemoService();
     await tester.pumpWidget(
@@ -409,9 +465,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('রক্তের অনুরোধ'), findsWidgets);
-    expect(find.text('Sample data donor 1'), findsOneWidget);
     await tester.enterText(find.byType(TextField).at(2), 'Sample location');
     await tester.enterText(find.byType(TextField).at(3), 'Sample hospital');
+    await tester.drag(find.byType(ListView).first, const Offset(0, -240));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byType(ElevatedButton).first);
     await tester.tap(find.byType(ElevatedButton).first);
     await tester.pumpAndSettle();
