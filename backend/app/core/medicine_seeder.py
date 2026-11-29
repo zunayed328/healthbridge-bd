@@ -112,9 +112,9 @@ async def seed_medicines(db: AsyncSession) -> None:
                 is_active=True,
             )
             db.add(medicine)
-            print(f"Added medicine: {med_data['brand_name']}")
+            print(f"Sample data: added medicine {med_data['brand_name']}")
         else:
-            print(f"Medicine exists: {med_data['brand_name']}")
+            print(f"Sample data: medicine exists {med_data['brand_name']}")
     await db.commit()
     print(f"Medicine seeding complete! {len(SAMPLE_MEDICINES)} medicines processed.")
 

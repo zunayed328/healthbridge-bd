@@ -89,4 +89,8 @@ async def seed_inventory(db: AsyncSession) -> None:
         inserted += 1
 
     await db.commit()
-    logger.info("Inventory seeding complete: inserted=%s skipped=%s", inserted, skipped)
+    logger.info(
+        "Sample data inventory seeding complete: inserted=%s skipped=%s",
+        inserted,
+        skipped,
+    )

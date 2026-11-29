@@ -1,0 +1,10 @@
+.env
+.env.*
+venv/
+**/venv/
+tests/
+scratch_make_admin.py
+.pytest_cache/
+**/__pycache__/
+**/*.py[cod]
+.git/

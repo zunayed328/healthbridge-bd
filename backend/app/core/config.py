@@ -9,12 +9,10 @@ class Settings(BaseSettings):
     DATABASE_URL: str
     DATABASE_SYNC_URL: str
     REDIS_URL: str = "redis://localhost:6379/0"
+    SEED_DEMO_DATA: bool = False
 
     FIREBASE_PROJECT_ID: str = ""
     FIREBASE_CREDENTIALS_PATH: str = ""
-
-    FIRST_ADMIN_EMAIL: str = ""
-    FIRST_ADMIN_PASSWORD: str = ""
 
     ALLOWED_ORIGINS: List[str] = ["http://localhost:3000"]
     CORS_ORIGINS: str = "http://localhost:3000"
@@ -22,6 +20,7 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         case_sensitive = True
+        extra = "ignore"
 
 
 settings = Settings()

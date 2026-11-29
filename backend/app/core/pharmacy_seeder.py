@@ -17,7 +17,7 @@ SAMPLE_PHARMACIES = [
         "latitude": 23.7280,
         "longitude": 90.3980,
         "is_active": True,
-        "is_verified": True,
+        "is_verified": False,
     },
     {
         "name": "Square Pharmacy Dhanmondi",
@@ -28,7 +28,7 @@ SAMPLE_PHARMACIES = [
         "latitude": 23.7461,
         "longitude": 90.3742,
         "is_active": True,
-        "is_verified": True,
+        "is_verified": False,
     },
     {
         "name": "Popular Pharmacy Gulshan",
@@ -50,7 +50,7 @@ SAMPLE_PHARMACIES = [
         "latitude": 23.8072,
         "longitude": 90.3694,
         "is_active": True,
-        "is_verified": True,
+        "is_verified": False,
     },
     {
         "name": "Lazz Pharma Uttara",
@@ -61,7 +61,7 @@ SAMPLE_PHARMACIES = [
         "latitude": 23.8759,
         "longitude": 90.3795,
         "is_active": True,
-        "is_verified": True,
+        "is_verified": False,
     },
 ]
 
@@ -88,9 +88,9 @@ async def seed_pharmacies(db: AsyncSession) -> None:
                 location=location,
             )
             db.add(pharmacy)
-            print(f"Added pharmacy: {pharmacy_data['name']}")
+            print(f"Sample data: added pharmacy {pharmacy_data['name']}")
         else:
-            print(f"Pharmacy exists: {pharmacy_data['name']}")
+            print(f"Sample data: pharmacy exists {pharmacy_data['name']}")
     await db.commit()
     print(
         f"Pharmacy seeding complete! "

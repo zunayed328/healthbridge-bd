@@ -3,7 +3,7 @@ import sys
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -48,6 +48,64 @@ def test_admin_endpoints_require_login(method, path):
     response = TestClient(app).request(method, path)
 
     assert response.status_code == 401
+
+
+def test_health_returns_only_ok_status():
+    response = TestClient(app).get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+@pytest.mark.anyio
+async def test_production_startup_skips_demo_seeders(monkeypatch):
+    from app import main
+    from app.core import database, design_seeder, inventory_seeder
+    from app.core import medicine_seeder, pharmacy_seeder, seeder
+
+    db = AsyncMock()
+    session = AsyncMock()
+    session.__aenter__.return_value = db
+    monkeypatch.setattr(database, "AsyncSessionLocal", lambda: session)
+    monkeypatch.setattr(main.settings, "SEED_DEMO_DATA", False)
+
+    seed_roles = AsyncMock()
+    demo_seeders = [
+        AsyncMock(),
+        AsyncMock(),
+        AsyncMock(),
+        AsyncMock(),
+    ]
+    monkeypatch.setattr(seeder, "seed_roles", seed_roles)
+    monkeypatch.setattr(medicine_seeder, "seed_medicines", demo_seeders[0])
+    monkeypatch.setattr(pharmacy_seeder, "seed_pharmacies", demo_seeders[1])
+    monkeypatch.setattr(inventory_seeder, "seed_inventory", demo_seeders[2])
+    monkeypatch.setattr(design_seeder, "seed_design_batch2", demo_seeders[3])
+
+    await main.startup_event()
+
+    seed_roles.assert_awaited_once_with(db)
+    for seed_demo_data in demo_seeders:
+        seed_demo_data.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_role_seeder_creates_roles_without_users():
+    from app.core.seeder import seed_roles
+    from app.models.user import Role, User
+
+    db = AsyncMock()
+    db.add = Mock()
+    db.execute = AsyncMock(
+        return_value=SimpleNamespace(scalar_one_or_none=lambda: None)
+    )
+
+    await seed_roles(db)
+
+    created = [call.args[0] for call in db.add.call_args_list]
+    assert len(created) == 4
+    assert all(isinstance(item, Role) for item in created)
+    assert not any(isinstance(item, User) for item in created)
 
 
 class _ScalarResult:

@@ -12,7 +12,7 @@ DEFAULT_ROLES = [
     },
     {
         "name": "doctor",
-        "description": "Verified medical doctor",
+        "description": "Doctor account",
     },
     {
         "name": "pharmacy",

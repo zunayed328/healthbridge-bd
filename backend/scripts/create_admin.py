@@ -35,7 +35,7 @@ async def create_or_promote_admin() -> None:
                 email=email,
                 password_hash=get_password_hash(password),
                 is_active=True,
-                is_verified=True,
+                is_verified=False,
                 role_id=admin_role.id,
             )
         )

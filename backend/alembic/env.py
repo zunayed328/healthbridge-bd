@@ -15,11 +15,17 @@ from app.models.pharmacy import Pharmacy
 from app.models.medicine import MedicineCatalog, PharmacyInventory
 from app.models.inventory_event import InventoryEvent
 from app.models.design_batch2 import *
+from app.core.config import settings
 
 config = context.config
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
+
+config.set_main_option(
+    "sqlalchemy.url",
+    settings.DATABASE_SYNC_URL.replace("%", "%%"),
+)
 
 target_metadata = Base.metadata
 

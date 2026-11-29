@@ -46,17 +46,19 @@ app.include_router(demo_router, prefix="/api/v1")
 async def startup_event():
     from app.core.database import AsyncSessionLocal
     from app.core.seeder import seed_roles
-    from app.core.medicine_seeder import seed_medicines
-    from app.core.pharmacy_seeder import seed_pharmacies
-    from app.core.inventory_seeder import seed_inventory
-    from app.core.design_seeder import seed_design_batch2
 
     async with AsyncSessionLocal() as db:
         await seed_roles(db)
-        await seed_medicines(db)
-        await seed_pharmacies(db)
-        await seed_inventory(db)
-        await seed_design_batch2(db)
+        if settings.SEED_DEMO_DATA:
+            from app.core.medicine_seeder import seed_medicines
+            from app.core.pharmacy_seeder import seed_pharmacies
+            from app.core.inventory_seeder import seed_inventory
+            from app.core.design_seeder import seed_design_batch2
+
+            await seed_medicines(db)
+            await seed_pharmacies(db)
+            await seed_inventory(db)
+            await seed_design_batch2(db)
 
 
 @app.get("/")
@@ -71,7 +73,4 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    return {
-        "status": "healthy",
-        "version": settings.APP_VERSION,
-    }
+    return {"status": "ok"}
