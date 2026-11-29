@@ -11,7 +11,6 @@ from app.core.security import (
 from app.models.user import User, Role
 from app.schemas.user import UserCreate, UserResponse, Token, LoginRequest
 from app.core.dependencies import get_current_user
-from app.core.config import settings
 from pydantic import BaseModel
 import secrets
 import time
@@ -63,11 +62,20 @@ async def register(
         is_active=True,
         is_verified=False,
         role_id=patient_role.id if patient_role else None,
+        role=patient_role,
     )
     db.add(new_user)
     await db.commit()
     await db.refresh(new_user)
-    return new_user
+    return UserResponse(
+        id=new_user.id,
+        email=new_user.email,
+        full_name=new_user.full_name,
+        phone_number=new_user.phone_number,
+        is_active=new_user.is_active,
+        is_verified=new_user.is_verified,
+        role=patient_role,
+    )
 
 
 @router.post("/login", response_model=Token)
@@ -101,9 +109,11 @@ async def get_me(
 async def send_demo_otp(payload: OtpSendRequest):
     code = f"{secrets.randbelow(1000000):06d}"
     _demo_otps[payload.email.lower()] = (code, time.time() + 300)
-    if settings.DEBUG:
-        return {"message": "Demo OTP sent", "demo_code": code, "data_label": "Demo OTP"}
-    return {"message": "Demo OTP sent", "data_label": "Demo OTP"}
+    return {
+        "message": "Demo OTP sent",
+        "demo_code": code,
+        "data_label": "Demo OTP",
+    }
 
 
 @router.post("/otp/verify")

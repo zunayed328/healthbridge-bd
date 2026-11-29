@@ -76,19 +76,35 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
 
   Future<void> _verify() async {
     final code = _controllers.map((controller) => controller.text).join();
+    late final Map<String, dynamic> user;
+    try {
+      user = await _auth.getMe();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('লগইন সেশন যাচাই করা যায়নি')),
+      );
+      return;
+    }
     try {
       await _auth.verifyDemoOtp(widget.email, code);
-      if (!mounted) return;
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute<void>(builder: (_) => const MainNavigation()),
-        (route) => false,
-      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('ডেমো OTP সঠিক নয়')),
       );
+      return;
     }
+    if (!mounted) return;
+    final role = user['role'] is Map
+        ? (user['role']['name']?.toString() ?? 'patient')
+        : 'patient';
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(
+        builder: (_) => MainNavigation(role: role),
+      ),
+      (route) => false,
+    );
   }
 
   @override

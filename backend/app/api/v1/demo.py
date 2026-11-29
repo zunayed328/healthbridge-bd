@@ -17,6 +17,7 @@ from app.models.design_batch2 import (
     DoctorFeedback,
     HealthRecord,
     MedicineOrder,
+    NotificationRead,
     SosAlert,
     SosResponse,
     UserProfile,
@@ -24,6 +25,7 @@ from app.models.design_batch2 import (
 )
 from app.models.pharmacy import Pharmacy
 from app.models.user import User
+from app.schemas.notifications import NotificationReadResponse
 
 
 router = APIRouter(prefix="/demo", tags=["Persistent Demo"])
@@ -178,7 +180,60 @@ async def create_demo_payment(
 async def notifications(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(DemoNotification).where((DemoNotification.user_id.is_(None)) | (DemoNotification.user_id == current_user.id)).order_by(DemoNotification.created_at.desc()))
     rows = result.scalars().all()
-    return {"data_label": "নমুনা ডেটা · Sample data", "notifications": [{"id": str(r.id), "title": r.title, "message": r.message, "category": r.category, "time_label": r.time_label} for r in rows]}
+    read_result = await db.execute(
+        select(NotificationRead.notification_id).where(
+            NotificationRead.user_id == current_user.id
+        )
+    )
+    read_ids = set(read_result.scalars().all())
+    return {
+        "data_label": "নমুনা ডেটা · Sample data",
+        "notifications": [
+            {
+                "id": str(row.id),
+                "title": row.title,
+                "message": row.message,
+                "category": row.category,
+                "time_label": row.time_label,
+                "is_read": row.id in read_ids,
+            }
+            for row in rows
+        ],
+    }
+
+
+@router.post(
+    "/notifications/{notification_id}/read",
+    response_model=NotificationReadResponse,
+)
+async def mark_notification_read(
+    notification_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    notification = await db.get(DemoNotification, notification_id)
+    if notification is None or (
+        notification.user_id is not None
+        and notification.user_id != current_user.id
+    ):
+        raise HTTPException(404, "Notification not found")
+
+    read_result = await db.execute(
+        select(NotificationRead).where(
+            NotificationRead.user_id == current_user.id,
+            NotificationRead.notification_id == notification.id,
+        )
+    )
+    read_state = read_result.scalar_one_or_none()
+    if read_state is None:
+        db.add(
+            NotificationRead(
+                user_id=current_user.id,
+                notification_id=notification.id,
+            )
+        )
+        await db.commit()
+    return {"id": notification.id, "is_read": True}
 
 
 @router.get("/profile")

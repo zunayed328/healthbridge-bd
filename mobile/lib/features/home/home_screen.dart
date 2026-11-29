@@ -18,6 +18,7 @@ import '../orders/orders_screen.dart';
 import '../payments/payment_history_screen.dart';
 import '../health_records/health_records_screen.dart';
 import '../sos/blood_request_screen.dart';
+import '../pharmacy/nearby_pharmacies_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final PharmacyService? pharmacyService;
@@ -304,28 +305,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'এলাকাভিত্তিক রোগ সতর্কতা ভবিষ্যতে এখানে দেখা যাবে। এটি একটি নমুনা প্রদর্শনী।',
+                  'নমুনা সতর্কতা · Sample notice',
                   style: GoogleFonts.poppins(
                     fontSize: 10,
                     color: AppColors.textSecondary,
                   ),
                 ),
               ],
-            ),
-          ),
-          GestureDetector(
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('এই ফিচারটি শীঘ্রই আসছে')),
-              );
-            },
-            child: Text(
-              'বিস্তারিত →',
-              style: GoogleFonts.poppins(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFFE65100),
-              ),
             ),
           ),
           IconButton(
@@ -357,7 +343,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: TextField(
         readOnly: true,
-        onTap: _showComingSoon,
+        onTap: _openMedicineSearch,
         decoration: InputDecoration(
           hintText: AppStrings.text(context, 'home.search'),
           hintStyle: GoogleFonts.poppins(
@@ -368,13 +354,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Icons.search,
             color: AppColors.textSecondary,
           ),
-          suffixIcon: GestureDetector(
-            onTap: _showComingSoon,
-            child: const Icon(
-              Icons.mic_none,
-              color: AppColors.primary,
-            ),
-          ),
+          suffixIcon: const Icon(Icons.search, color: AppColors.primary),
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
@@ -561,9 +541,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showComingSoon() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('শীঘ্রই আসছে')),
+  void _openMedicineSearch() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const MedicineFinderScreen(),
+      ),
     );
   }
 
@@ -595,7 +577,11 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         GestureDetector(
-          onTap: () => _showComingSoon(),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const NearbyPharmaciesScreen(),
+            ),
+          ),
           child: Text(
             'সব দেখুন',
             style: GoogleFonts.poppins(

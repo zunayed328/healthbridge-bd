@@ -381,7 +381,7 @@ void main() {
     expect(find.text('ডেমো নির্বাচন'), findsOneWidget);
     expect(find.text('ইমেইল দিয়ে প্রবেশ করুন / Sign in with email'),
         findsOneWidget);
-    expect(find.textContaining('Google দিয়ে এগিয়ে যান'), findsOneWidget);
+    expect(find.textContaining('Google দিয়ে এগিয়ে যান'), findsNothing);
   });
 
   testWidgets('OTP demo layout builds with a mocked auth service',

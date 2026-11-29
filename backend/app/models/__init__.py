@@ -11,6 +11,7 @@ from app.models.design_batch2 import (
     UserSetting,
     Appointment,
     DemoNotification,
+    NotificationRead,
     HealthRecord,
     MedicineOrder,
     SosAlert,
@@ -29,4 +30,5 @@ __all__ = [
     "PharmacyInventory",
     "SuspiciousReport",
     "InventoryEvent",
+    "NotificationRead",
 ]

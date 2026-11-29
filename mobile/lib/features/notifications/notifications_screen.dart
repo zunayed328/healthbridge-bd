@@ -40,6 +40,35 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  Future<void> _markRead(DemoNotification notification) async {
+    try {
+      await _service.markNotificationRead(notification.id);
+      if (!mounted) return;
+      setState(() {
+        _notifications = _notifications
+            .map(
+              (item) => item.id == notification.id
+                  ? DemoNotification(
+                      id: item.id,
+                      title: item.title,
+                      message: item.message,
+                      category: item.category,
+                      timeLabel: item.timeLabel,
+                      isRead: true,
+                    )
+                  : item,
+            )
+            .toList();
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('নোটিফিকেশন পড়া হিসেবে চিহ্নিত করা যায়নি')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _filter == 'সব'
@@ -93,6 +122,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       title: Text(item.title),
                       subtitle: Text('${item.message}\n${item.timeLabel}'),
                       isThreeLine: true,
+                      trailing: IconButton(
+                        tooltip: item.isRead
+                            ? 'পড়া হয়েছে'
+                            : 'পড়া হিসেবে চিহ্নিত করুন',
+                        onPressed: item.isRead ? null : () => _markRead(item),
+                        icon: Icon(
+                          item.isRead
+                              ? Icons.mark_email_read_outlined
+                              : Icons.mark_email_unread_outlined,
+                        ),
+                      ),
                     ),
                   );
                 },

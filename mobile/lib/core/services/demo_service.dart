@@ -77,6 +77,7 @@ class DemoNotification {
   final String message;
   final String category;
   final String timeLabel;
+  final bool isRead;
 
   DemoNotification({
     required this.id,
@@ -84,6 +85,7 @@ class DemoNotification {
     required this.message,
     required this.category,
     required this.timeLabel,
+    required this.isRead,
   });
 
   factory DemoNotification.fromJson(Map<String, dynamic> json) =>
@@ -93,6 +95,7 @@ class DemoNotification {
         message: json['message']?.toString() ?? '',
         category: json['category']?.toString() ?? 'health',
         timeLabel: json['time_label']?.toString() ?? '',
+        isRead: json['is_read'] as bool? ?? false,
       );
 }
 
@@ -143,6 +146,10 @@ class DemoService {
     return items
         .map((item) => DemoNotification.fromJson(item as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    await _dio.post('/demo/notifications/$id/read');
   }
 
   Future<Map<String, dynamic>> createDemoPayment({

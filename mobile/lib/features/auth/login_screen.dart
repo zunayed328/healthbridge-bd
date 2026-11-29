@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../core/services/auth_service.dart';
+import '../prescription/prescription_scan_demo_screen.dart';
 import 'otp_demo_screen.dart';
 import 'register_screen.dart';
 
@@ -35,6 +36,19 @@ class _LoginScreenState extends State<LoginScreen> {
         email: _phoneController.text.trim(),
         password: _passwordController.text,
       );
+      final user = await _authService.getMe();
+      final role = user['role'] is Map
+          ? (user['role']['name']?.toString() ?? 'patient')
+          : 'patient';
+      const selectedRoles = {
+        'রোগী': 'patient',
+        'ডাক্তার': 'doctor',
+        'ফার্মেসি': 'pharmacy',
+      };
+      if (role != selectedRoles[_selectedRole]) {
+        await _authService.logout();
+        throw Exception('এই অ্যাকাউন্টের ভূমিকা নির্বাচনের সাথে মেলে না');
+      }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -48,12 +62,6 @@ class _LoginScreenState extends State<LoginScreen> {
       MaterialPageRoute<void>(
         builder: (_) => OtpDemoScreen(email: _phoneController.text.trim()),
       ),
-    );
-  }
-
-  void _showComingSoon() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('শীঘ্রই আসছে')),
     );
   }
 
@@ -140,23 +148,19 @@ class _LoginScreenState extends State<LoginScreen> {
           ],
         ),
         const Spacer(),
-        InkWell(
-          onTap: _showComingSoon,
-          borderRadius: BorderRadius.circular(18),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              border: Border.all(color: AppColors.border),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Text(
-              'বাং | EN',
-              style: _bengaliStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: AppColors.primaryDark,
-              ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Text(
+            'বাং | EN',
+            style: _bengaliStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppColors.primaryDark,
             ),
           ),
         ),
@@ -293,13 +297,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
         const Spacer(),
-        InkWell(
-          onTap: _showComingSoon,
-          child: Text(
-            'সহায়তা',
-            style: _bengaliStyle(fontSize: 12, color: AppColors.primary),
-          ),
-        ),
       ],
     );
   }
@@ -418,53 +415,6 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              const Expanded(child: Divider()),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Text(
-                  'অথবা',
-                  style: _bengaliStyle(
-                      fontSize: 11, color: AppColors.textSecondary),
-                ),
-              ),
-              const Expanded(child: Divider()),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextButton(
-            onPressed: _showComingSoon,
-            style: TextButton.styleFrom(
-              backgroundColor: AppColors.background,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  'G',
-                  style: GoogleFonts.poppins(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF4285F4),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Google দিয়ে এগিয়ে যান · Demo preview',
-                  style: _bengaliStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
           _buildRegisterLink(),
         ],
       ),
@@ -503,19 +453,14 @@ class _LoginScreenState extends State<LoginScreen> {
       children: [
         Expanded(
           child: _ShortcutCard(
-            title: 'জরুরি অ্যাম্বুলেন্স',
-            icon: Icons.emergency_outlined,
-            color: AppColors.success,
-            onTap: _showComingSoon,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _ShortcutCard(
             title: 'ই-প্রেসক্রিপশন',
             icon: Icons.description_outlined,
             color: AppColors.warning,
-            onTap: _showComingSoon,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const PrescriptionScanDemoScreen(),
+              ),
+            ),
           ),
         ),
       ],
@@ -537,13 +482,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: _bengaliStyle(
                       fontSize: 11, color: AppColors.textSecondary),
                 ),
-              InkWell(
-                onTap: _showComingSoon,
-                child: Text(
-                  labels[index],
-                  style: _bengaliStyle(
-                      fontSize: 11, color: AppColors.textSecondary),
-                ),
+              Text(
+                labels[index],
+                style:
+                    _bengaliStyle(fontSize: 11, color: AppColors.textSecondary),
               ),
             ],
           ],
@@ -678,7 +620,7 @@ class _ShortcutCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(5),
                     ),
                     child: Text(
-                      'শীঘ্রই',
+                      'ডেমো',
                       style: _shortcutTagStyle(),
                     ),
                   ),
