@@ -403,7 +403,11 @@ void main() {
     expect(find.text('৳15.00'), findsOneWidget);
 
     await tester.tap(find.text('ফার্মেসি / Pharmacies'));
-    await tester.pump(const Duration(milliseconds: 400));
+    for (var attempt = 0;
+        attempt < 10 && find.byType(LiveLocationMap).evaluate().isEmpty;
+        attempt++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(find.byType(LiveLocationMap), findsOneWidget);
     expect(find.textContaining('Sample location'), findsOneWidget);
   });
