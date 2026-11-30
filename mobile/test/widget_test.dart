@@ -4,7 +4,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:healthbridge_bd/core/services/auth_service.dart';
 import 'package:healthbridge_bd/core/services/demo_service.dart';
+import 'package:healthbridge_bd/core/services/global_search_service.dart';
 import 'package:healthbridge_bd/core/services/inventory_service.dart';
+import 'package:healthbridge_bd/core/services/location_service.dart';
 import 'package:healthbridge_bd/core/services/medicine_service.dart';
 import 'package:healthbridge_bd/core/services/pharmacy_service.dart';
 import 'package:healthbridge_bd/features/appointments/appointments_screen.dart';
@@ -17,6 +19,7 @@ import 'package:healthbridge_bd/features/doctor/demo_video_call_screen.dart';
 import 'package:healthbridge_bd/features/health_records/health_records_screen.dart';
 import 'package:healthbridge_bd/features/home/home_screen.dart';
 import 'package:healthbridge_bd/features/medicine_finder/medicine_finder_screen.dart';
+import 'package:healthbridge_bd/features/search/global_search_screen.dart';
 import 'package:healthbridge_bd/features/payments/demo_checkout_screen.dart';
 import 'package:healthbridge_bd/features/payments/payment_history_screen.dart';
 import 'package:healthbridge_bd/features/pharmacy/pharmacy_inventory_screen.dart';
@@ -28,6 +31,7 @@ import 'package:healthbridge_bd/features/sos/sos_screen.dart';
 import 'package:healthbridge_bd/main.dart';
 import 'package:healthbridge_bd/shared/theme/app_theme.dart';
 import 'package:healthbridge_bd/shared/widgets/list_state.dart';
+import 'package:healthbridge_bd/shared/widgets/live_location_map.dart';
 import 'package:healthbridge_bd/shared/localization/app_locale_controller.dart';
 
 void main() {
@@ -116,7 +120,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
-        home: DoctorScreen(service: _MockDoctorsDemoService()),
+        home: DoctorScreen(
+          service: _MockDoctorsDemoService(),
+          locationService: _MockLocationService(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -134,6 +141,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sample child doctor'), findsOneWidget);
     expect(find.text('Sample general doctor'), findsNothing);
+  });
+
+  testWidgets('Home opens global search and searches all categories',
+      (WidgetTester tester) async {
+    final searchService = _MockGlobalSearchService();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: HomeScreen(
+          pharmacyService: _MockPharmacyService(),
+          demoService: _MockDemoService(),
+          searchService: searchService,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TextField).first);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GlobalSearchScreen), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('global-search-input')),
+      'sample',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    expect(searchService.callCount, 1);
+    expect(find.text('Sample result doctor'), findsOneWidget);
+    expect(find.textContaining('ডাক্তার (1)'), findsOneWidget);
+  });
+
+  testWidgets('Find Doctor map shows current or labelled sample location',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: DoctorScreen(
+          service: _MockDoctorsDemoService(),
+          locationService: _MockLocationService(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('doctor-map-toggle')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LiveLocationMap), findsOneWidget);
+    expect(find.textContaining('Sample location'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Appointments screen builds with a mocked service',
@@ -330,6 +387,7 @@ void main() {
         home: MedicineFinderScreen(
           medicineService: _MockMedicineService(),
           inventoryService: _MockInventoryService(),
+          locationService: _MockLocationService(),
           demoService: _MockDemoService(),
         ),
       ),
@@ -345,8 +403,9 @@ void main() {
     expect(find.text('৳15.00'), findsOneWidget);
 
     await tester.tap(find.text('ফার্মেসি / Pharmacies'));
-    await tester.pumpAndSettle();
-    expect(find.text('মানচিত্রের অবস্থান নেই'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(LiveLocationMap), findsOneWidget);
+    expect(find.textContaining('Sample location'), findsOneWidget);
   });
 
   testWidgets('Doctor booking layout builds with a mocked service',
@@ -460,7 +519,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
-        home: SosScreen(service: _MockDemoService()),
+        home: SosScreen(
+          service: _MockDemoService(),
+          locationService: _MockLocationService(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -546,7 +608,10 @@ Future<void> _pumpMainNavigation(WidgetTester tester) async {
               pharmacyService: _MockPharmacyService(),
               demoService: demoService,
             ),
-            DoctorScreen(service: demoService),
+            DoctorScreen(
+              service: demoService,
+              locationService: _MockLocationService(),
+            ),
             const MedicineFinderScreen(),
             HealthRecordsScreen(service: demoService),
             SettingsScreen(
@@ -576,11 +641,43 @@ class _MockPharmacyService extends PharmacyService {
       [];
 }
 
+class _MockLocationService extends LocationService {
+  @override
+  Future<UserLocation> getUserLocation() async => UserLocation.sample;
+}
+
+class _MockGlobalSearchService extends GlobalSearchService {
+  int callCount = 0;
+
+  @override
+  Future<GlobalSearchResults> search(String query) async {
+    callCount++;
+    return const GlobalSearchResults(
+      doctors: [
+        {
+          'name': 'Sample result doctor',
+          'specialty': 'General',
+          'hospital': 'Sample clinic',
+        },
+      ],
+      medicines: [],
+      pharmacies: [],
+      counts: {'doctors': 1, 'medicines': 0, 'pharmacies': 0},
+    );
+  }
+}
+
 class _MockDemoService extends DemoService {
   Map<String, dynamic>? createdBlood;
 
   @override
-  Future<List<DemoDoctor>> getDoctors() async => [];
+  Future<List<DemoDoctor>> getDoctors({double? lat, double? lng}) async => [];
+
+  @override
+  Future<int> getUnreadNotificationCount() async => 0;
+
+  @override
+  Future<int> markAllNotificationsRead() async => 0;
 
   @override
   Future<List<DemoAppointment>> getAppointments() async => [
@@ -705,7 +802,7 @@ class _MockDemoService extends DemoService {
 
 class _MockDoctorsDemoService extends _MockDemoService {
   @override
-  Future<List<DemoDoctor>> getDoctors() async => [
+  Future<List<DemoDoctor>> getDoctors({double? lat, double? lng}) async => [
         DemoDoctor(
           id: 'doctor-general',
           name: 'Sample general doctor',
@@ -716,6 +813,8 @@ class _MockDoctorsDemoService extends _MockDemoService {
           fee: 500,
           distanceKm: 1.2,
           available: true,
+          latitude: 23.741,
+          longitude: 90.380,
         ),
         DemoDoctor(
           id: 'doctor-child',
@@ -727,6 +826,8 @@ class _MockDoctorsDemoService extends _MockDemoService {
           fee: 600,
           distanceKm: 2.2,
           available: true,
+          latitude: 23.750,
+          longitude: 90.365,
         ),
       ];
 }

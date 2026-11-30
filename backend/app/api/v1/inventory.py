@@ -18,6 +18,7 @@ from app.models.inventory_event import InventoryEvent
 from app.models.medicine import MedicineCatalog, PharmacyInventory
 from app.models.pharmacy import Pharmacy
 from app.core.dependencies import get_current_user
+from app.models.design_batch2 import DemoNotification, NotifyMeRequest
 from app.models.user import User
 from app.schemas.inventory import (
     InventoryEventResponse,
@@ -28,6 +29,7 @@ from app.schemas.inventory import (
     STOCK_STATUS_MAP,
     StockStatus,
 )
+from app.schemas.notifications import NotifyMeResponse
 
 router = APIRouter(prefix="/inventory", tags=["Inventory"])
 
@@ -59,6 +61,87 @@ def _status_info(status: str):
         return STOCK_STATUS_MAP[StockStatus(status)]
     except ValueError:
         return STOCK_STATUS_MAP[StockStatus.UNKNOWN]
+
+
+async def _notify_stock_subscribers(
+    db: AsyncSession,
+    medicine: MedicineCatalog,
+) -> int:
+    result = await db.execute(
+        select(NotifyMeRequest).where(
+            NotifyMeRequest.medicine_id == medicine.id,
+            NotifyMeRequest.is_active.is_(True),
+        )
+    )
+    requests = result.scalars().all()
+    for request in requests:
+        db.add(
+            DemoNotification(
+                user_id=request.user_id,
+                title="ওষুধ পাওয়া যাচ্ছে / Medicine available",
+                message=(
+                    f"নমুনা ডেটা · Sample data: {medicine.brand_name} "
+                    "এখন স্টকে আছে।"
+                ),
+                category="stock",
+                time_label="just now",
+            )
+        )
+        request.is_active = False
+    return len(requests)
+
+
+@router.post(
+    "/medicine/{medicine_id}/notify-me",
+    response_model=NotifyMeResponse,
+)
+async def request_stock_notification(
+    medicine_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    medicine = (
+        await db.execute(
+            select(MedicineCatalog).where(
+                MedicineCatalog.id == medicine_id,
+                MedicineCatalog.is_active.is_(True),
+            )
+        )
+    ).scalar_one_or_none()
+    if medicine is None:
+        raise HTTPException(status_code=404, detail="Medicine not found")
+
+    existing = (
+        await db.execute(
+            select(NotifyMeRequest).where(
+                NotifyMeRequest.user_id == current_user.id,
+                NotifyMeRequest.medicine_id == medicine_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is not None and existing.is_active:
+        return {
+            "medicine_id": medicine_id,
+            "is_active": True,
+            "already_subscribed": True,
+        }
+
+    if existing is None:
+        db.add(
+            NotifyMeRequest(
+                user_id=current_user.id,
+                medicine_id=medicine_id,
+                is_active=True,
+            )
+        )
+    else:
+        existing.is_active = True
+    await db.commit()
+    return {
+        "medicine_id": medicine_id,
+        "is_active": True,
+        "already_subscribed": False,
+    }
 
 
 def _build_inventory_item(
@@ -181,12 +264,6 @@ async def get_medicine_availability(
         )
     ).all()
 
-    status_order = {
-        "in_stock": 0,
-        "low_stock": 1,
-        "out_of_stock": 2,
-        "unknown": 3,
-    }
     results = []
     for inventory, pharmacy, distance_km in rows:
         status_info = _status_info(inventory.stock_status)
@@ -211,7 +288,14 @@ async def get_medicine_availability(
                 "distance_km": round(float(distance_km), 3),
             }
         )
-    results.sort(key=lambda item: status_order.get(item["stock_status"], 99))
+    results.sort(
+        key=lambda item: (
+            item["distance_km"] is None,
+            item["distance_km"]
+            if item["distance_km"] is not None
+            else float("inf"),
+        )
+    )
     return {
         "medicine_id": str(medicine.id),
         "medicine_name": medicine.brand_name,
@@ -258,6 +342,11 @@ async def update_pharmacy_inventory(
         )
     ).scalar_one_or_none()
     quantity_before = inventory.quantity if inventory else None
+    was_available = (
+        inventory is not None
+        and inventory.stock_status == StockStatus.IN_STOCK.value
+        and inventory.quantity > 0
+    )
     now = datetime.utcnow()
     if inventory is None:
         inventory = PharmacyInventory(
@@ -295,6 +384,13 @@ async def update_pharmacy_inventory(
             created_at=now,
         )
     )
+    became_available = (
+        update.stock_status == StockStatus.IN_STOCK
+        and update.quantity > 0
+        and not was_available
+    )
+    if became_available:
+        await _notify_stock_subscribers(db, medicine)
     await db.commit()
     await db.refresh(inventory)
     status_info = _status_info(inventory.stock_status)

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/services/demo_service.dart';
+import '../../core/services/global_search_service.dart';
 import '../../core/services/pharmacy_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
@@ -19,12 +20,19 @@ import '../payments/payment_history_screen.dart';
 import '../health_records/health_records_screen.dart';
 import '../sos/blood_request_screen.dart';
 import '../pharmacy/nearby_pharmacies_screen.dart';
+import '../search/global_search_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final PharmacyService? pharmacyService;
   final DemoService? demoService;
+  final GlobalSearchService? searchService;
 
-  const HomeScreen({super.key, this.pharmacyService, this.demoService});
+  const HomeScreen({
+    super.key,
+    this.pharmacyService,
+    this.demoService,
+    this.searchService,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -33,10 +41,13 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late final _pharmacyService = widget.pharmacyService ?? PharmacyService();
   late final _demoService = widget.demoService ?? DemoService();
+  late final _searchService = widget.searchService ?? GlobalSearchService();
   List<PharmacyModel> _pharmacies = [];
   bool _isLoadingPharmacies = false;
   String? _pharmacyError;
   bool _showInfoBanner = true;
+  int _unreadNotificationCount = 0;
+  bool _notificationCountFailed = false;
 
   Future<void> _toggleLanguage() async {
     final nextLanguage = appLocaleController.languageCode == 'bn' ? 'en' : 'bn';
@@ -59,6 +70,30 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadPharmacies();
+    _loadUnreadNotificationCount();
+  }
+
+  Future<void> _loadUnreadNotificationCount() async {
+    try {
+      final count = await _demoService.getUnreadNotificationCount();
+      if (!mounted) return;
+      setState(() {
+        _unreadNotificationCount = count;
+        _notificationCountFailed = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _notificationCountFailed = true);
+    }
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationsScreen(service: _demoService),
+      ),
+    );
+    if (mounted) _loadUnreadNotificationCount();
   }
 
   Future<void> _loadPharmacies() async {
@@ -155,16 +190,23 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         const Spacer(),
-        GestureDetector(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => const NotificationsScreen(),
+        IconButton(
+          tooltip: _notificationCountFailed
+              ? 'Could not load unread notification count'
+              : 'Notifications',
+          onPressed: _openNotifications,
+          icon: Badge(
+            isLabelVisible: _unreadNotificationCount > 0,
+            label: Text(
+              _unreadNotificationCount > 99
+                  ? '99+'
+                  : '$_unreadNotificationCount',
             ),
-          ),
-          child: const Icon(
-            Icons.notifications_none_outlined,
-            color: AppColors.textPrimary,
-            size: 22,
+            child: const Icon(
+              Icons.notifications_none_outlined,
+              color: AppColors.textPrimary,
+              size: 22,
+            ),
           ),
         ),
         const SizedBox(width: 12),
@@ -343,7 +385,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: TextField(
         readOnly: true,
-        onTap: _openMedicineSearch,
+        onTap: _openGlobalSearch,
         decoration: InputDecoration(
           hintText: AppStrings.text(context, 'home.search'),
           hintStyle: GoogleFonts.poppins(
@@ -541,10 +583,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openMedicineSearch() {
+  void _openGlobalSearch() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => const MedicineFinderScreen(),
+        builder: (_) => GlobalSearchScreen(service: _searchService),
       ),
     );
   }

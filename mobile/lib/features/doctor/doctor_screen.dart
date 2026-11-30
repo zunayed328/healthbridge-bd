@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import '../../core/services/demo_service.dart';
+import '../../core/services/location_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/widgets/live_location_map.dart';
 import '../../shared/localization/app_strings.dart';
 import 'doctor_booking_screen.dart';
 
 class DoctorScreen extends StatefulWidget {
   final DemoService? service;
+  final LocationService? locationService;
 
-  const DoctorScreen({super.key, this.service});
+  const DoctorScreen({super.key, this.service, this.locationService});
 
   @override
   State<DoctorScreen> createState() => _DoctorScreenState();
@@ -16,9 +21,13 @@ class DoctorScreen extends StatefulWidget {
 
 class _DoctorScreenState extends State<DoctorScreen> {
   late final DemoService _service = widget.service ?? DemoService();
+  late final LocationService _locationService =
+      widget.locationService ?? LocationService();
   final TextEditingController _searchController = TextEditingController();
   List<DemoDoctor> _doctors = [];
+  UserLocation? _location;
   bool _loading = true;
+  bool _showMap = false;
   String? _error;
   String _specialty = 'all';
   String _sort = 'distance';
@@ -42,7 +51,13 @@ class _DoctorScreenState extends State<DoctorScreen> {
       _error = null;
     });
     try {
-      final doctors = await _service.getDoctors();
+      final location = await _locationService.getUserLocation();
+      if (!mounted) return;
+      setState(() => _location = location);
+      final doctors = await _service.getDoctors(
+        lat: location.latitude,
+        lng: location.longitude,
+      );
       if (!mounted) return;
       setState(() => _doctors = doctors);
     } catch (_) {
@@ -94,6 +109,12 @@ class _DoctorScreenState extends State<DoctorScreen> {
       appBar: AppBar(
         title: Text(AppStrings.text(context, 'doctors.title')),
         actions: [
+          IconButton(
+            key: const ValueKey('doctor-map-toggle'),
+            tooltip: _showMap ? 'List view' : 'Map view',
+            onPressed: () => setState(() => _showMap = !_showMap),
+            icon: Icon(_showMap ? Icons.list_alt : Icons.map_outlined),
+          ),
           PopupMenuButton<String>(
             tooltip: 'Sort',
             initialValue: _sort,
@@ -156,7 +177,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
-                child: _buildList(),
+                child: _showMap ? _buildMap() : _buildList(),
               ),
             ),
           ),
@@ -177,6 +198,61 @@ class _DoctorScreenState extends State<DoctorScreen> {
         padding: const EdgeInsets.all(12),
         itemCount: doctors.length,
         itemBuilder: (_, index) => _buildCard(doctors[index]),
+      ),
+    );
+  }
+
+  Widget _buildMap() {
+    final location = _location;
+    if (location == null) {
+      return ListStateView(
+        loading: _loading,
+        error: _error ?? 'অবস্থান লোড করা যায়নি / Location unavailable',
+        isEmpty: false,
+        onRetry: _load,
+        emptyMessage: 'মানচিত্রের তথ্য নেই',
+      );
+    }
+    final markers = _filtered
+        .where(
+          (doctor) => doctor.latitude != null && doctor.longitude != null,
+        )
+        .map(
+          (doctor) => Marker(
+            point: LatLng(doctor.latitude!, doctor.longitude!),
+            width: 46,
+            height: 46,
+            child: Tooltip(
+              message: '${doctor.name} · Sample data',
+              child: const Icon(
+                Icons.medical_services,
+                color: AppColors.danger,
+                size: 32,
+              ),
+            ),
+          ),
+        )
+        .toList();
+    return ListStateView(
+      loading: _loading,
+      error: _error,
+      isEmpty: !_loading && _error == null && _filtered.isEmpty,
+      onRetry: _load,
+      emptyMessage: AppStrings.text(context, 'doctors.no_results'),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text(location.label),
+          ),
+          Expanded(
+            child: LiveLocationMap(
+              location: location,
+              markers: markers,
+              height: null,
+            ),
+          ),
+        ],
       ),
     );
   }

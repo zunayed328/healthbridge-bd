@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base, TimestampMixin
@@ -15,6 +15,8 @@ class DemoDoctor(Base, TimestampMixin):
     rating: Mapped[int] = mapped_column(Integer, default=48)
     fee: Mapped[int] = mapped_column(Integer, nullable=False)
     distance_km: Mapped[int] = mapped_column(Integer, nullable=False)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     available: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
@@ -54,7 +56,7 @@ class Appointment(Base, TimestampMixin):
 class DemoNotification(Base, TimestampMixin):
     __tablename__ = "design_notifications"
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
     category: Mapped[str] = mapped_column(String(30), nullable=False)
@@ -69,6 +71,17 @@ class NotificationRead(Base, TimestampMixin):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     notification_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("design_notifications.id"), nullable=False)
+
+
+class NotifyMeRequest(Base, TimestampMixin):
+    __tablename__ = "notify_me_requests"
+    __table_args__ = (
+        UniqueConstraint("user_id", "medicine_id", name="uq_notify_me_user_medicine"),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    medicine_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("medicine_catalog.id"), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
 
 class HealthRecord(Base, TimestampMixin):

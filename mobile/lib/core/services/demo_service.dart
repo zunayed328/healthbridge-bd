@@ -11,6 +11,8 @@ class DemoDoctor {
   final int fee;
   final double distanceKm;
   final bool available;
+  final double? latitude;
+  final double? longitude;
 
   DemoDoctor({
     required this.id,
@@ -22,6 +24,8 @@ class DemoDoctor {
     required this.fee,
     required this.distanceKm,
     required this.available,
+    this.latitude,
+    this.longitude,
   });
 
   factory DemoDoctor.fromJson(Map<String, dynamic> json) => DemoDoctor(
@@ -34,6 +38,8 @@ class DemoDoctor {
         fee: (json['fee'] as num?)?.toInt() ?? 0,
         distanceKm: (json['distance_km'] as num?)?.toDouble() ?? 0,
         available: json['available'] as bool? ?? false,
+        latitude: (json['latitude'] as num?)?.toDouble(),
+        longitude: (json['longitude'] as num?)?.toDouble(),
       );
 }
 
@@ -102,12 +108,17 @@ class DemoNotification {
 class DemoService {
   final Dio _dio = ApiService().dio;
 
-  Future<List<DemoDoctor>> getDoctors() async {
-    final response = await _dio.get('/demo/doctors');
+  Future<List<DemoDoctor>> getDoctors({double? lat, double? lng}) async {
+    final response = await _dio.get(
+      '/demo/doctors',
+      queryParameters: lat == null || lng == null ? null : {'lat': lat, 'lng': lng},
+    );
     final items = response.data['doctors'] as List<dynamic>? ?? [];
-    return items
+    final doctors = items
         .map((item) => DemoDoctor.fromJson(item as Map<String, dynamic>))
         .toList();
+    doctors.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+    return doctors;
   }
 
   Future<DemoAppointment> createAppointment({
@@ -150,6 +161,16 @@ class DemoService {
 
   Future<void> markNotificationRead(String id) async {
     await _dio.post('/demo/notifications/$id/read');
+  }
+
+  Future<int> getUnreadNotificationCount() async {
+    final response = await _dio.get('/demo/notifications/unread-count');
+    return (response.data['unread_count'] as num?)?.toInt() ?? 0;
+  }
+
+  Future<int> markAllNotificationsRead() async {
+    final response = await _dio.post('/demo/notifications/read-all');
+    return (response.data['read_count'] as num?)?.toInt() ?? 0;
   }
 
   Future<Map<String, dynamic>> createDemoPayment({
@@ -246,8 +267,16 @@ class DemoService {
     return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
   }
 
-  Future<Map<String, dynamic>> createSos(String message) async {
-    final response = await _dio.post('/demo/sos', data: {'message': message});
+  Future<Map<String, dynamic>> createSos(
+    String message, {
+    double? latitude,
+    double? longitude,
+  }) async {
+    final response = await _dio.post('/demo/sos', data: {
+      'message': message,
+      'latitude': latitude?.toString(),
+      'longitude': longitude?.toString(),
+    });
     return Map<String, dynamic>.from(response.data as Map);
   }
 

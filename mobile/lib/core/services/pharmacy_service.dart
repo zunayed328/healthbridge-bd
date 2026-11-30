@@ -68,7 +68,11 @@ class PharmacyService {
             (pharmacy) =>
                 PharmacyModel.fromJson(pharmacy as Map<String, dynamic>),
           )
-          .toList();
+          .toList()
+        ..sort(
+          (a, b) => (a.distanceKm ?? double.infinity)
+              .compareTo(b.distanceKm ?? double.infinity),
+        );
     } on DioException catch (error) {
       throw Exception('Failed to load pharmacies: ${error.message}');
     }

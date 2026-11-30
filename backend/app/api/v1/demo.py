@@ -2,9 +2,9 @@ import json
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -25,7 +25,11 @@ from app.models.design_batch2 import (
 )
 from app.models.pharmacy import Pharmacy
 from app.models.user import User
-from app.schemas.notifications import NotificationReadResponse
+from app.schemas.notifications import (
+    NotificationReadAllResponse,
+    NotificationReadResponse,
+    NotificationUnreadCountResponse,
+)
 
 
 router = APIRouter(prefix="/demo", tags=["Persistent Demo"])
@@ -109,21 +113,56 @@ class FeedbackCreate(BaseModel):
     comment: str | None = None
 
 
-def _doctor_payload(item: DemoDoctor) -> dict:
+def _doctor_payload(
+    item: DemoDoctor,
+    latitude: float | None = None,
+    longitude: float | None = None,
+) -> dict:
+    distance = item.distance_km / 10
+    doctor_latitude = getattr(item, "latitude", None)
+    doctor_longitude = getattr(item, "longitude", None)
+    if (
+        latitude is not None
+        and longitude is not None
+        and doctor_latitude is not None
+        and doctor_longitude is not None
+    ):
+        from app.core.geo import haversine_km
+
+        distance = haversine_km(
+            latitude,
+            longitude,
+            doctor_latitude,
+            doctor_longitude,
+        )
     return {
         "id": str(item.id), "name": item.name, "specialty": item.specialty,
         "hospital": item.hospital, "experience_years": item.experience_years,
         "rating": item.rating / 10, "fee": item.fee,
-        "distance_km": item.distance_km / 10, "available": item.available,
+        "distance_km": distance, "available": item.available,
+        "latitude": doctor_latitude, "longitude": doctor_longitude,
         "data_label": "নমুনা ডেটা · Sample data",
     }
 
 
 @router.get("/doctors")
-async def doctors(db: AsyncSession = Depends(get_db)):
+async def doctors(
+    db: AsyncSession = Depends(get_db),
+    lat: float | None = None,
+    lng: float | None = None,
+):
+    if (lat is None) != (lng is None):
+        raise HTTPException(422, "Both latitude and longitude are required")
+    if lat is not None and not -90 <= lat <= 90:
+        raise HTTPException(422, "Latitude is out of range")
+    if lng is not None and not -180 <= lng <= 180:
+        raise HTTPException(422, "Longitude is out of range")
     result = await db.execute(select(DemoDoctor).order_by(DemoDoctor.distance_km))
     items = result.scalars().all()
-    return {"data_label": "নমুনা ডেটা · Sample data", "doctors": [_doctor_payload(item) for item in items]}
+    payloads = [_doctor_payload(item, lat, lng) for item in items]
+    if lat is not None and lng is not None:
+        payloads.sort(key=lambda item: item["distance_km"])
+    return {"data_label": "নমুনা ডেটা · Sample data", "doctors": payloads}
 
 
 @router.post("/appointments")
@@ -133,6 +172,15 @@ async def create_appointment(payload: AppointmentCreate, current_user: User = De
         raise HTTPException(404, "Doctor not found")
     item = Appointment(user_id=current_user.id, doctor_id=doctor.id, date=payload.date, time=payload.time, consultation_type=payload.consultation_type, fee=doctor.fee, status="upcoming")
     db.add(item)
+    db.add(
+        DemoNotification(
+            user_id=current_user.id,
+            title="অ্যাপয়েন্টমেন্ট বুক হয়েছে / Appointment booked",
+            message=f"নমুনা ডেটা · Sample data: {doctor.name} এর সাথে অ্যাপয়েন্টমেন্ট বুক হয়েছে।",
+            category="appointment",
+            time_label="just now",
+        )
+    )
     await db.commit()
     await db.refresh(item)
     return {"id": str(item.id), "doctor_id": str(doctor.id), "doctor_name": doctor.name, "specialty": doctor.specialty, "date": item.date, "time": item.time, "consultation_type": item.consultation_type, "fee": item.fee, "status": item.status, "data_label": "নমুনা ডেটা · Sample data"}
@@ -178,7 +226,11 @@ async def create_demo_payment(
 
 @router.get("/notifications")
 async def notifications(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(DemoNotification).where((DemoNotification.user_id.is_(None)) | (DemoNotification.user_id == current_user.id)).order_by(DemoNotification.created_at.desc()))
+    result = await db.execute(
+        select(DemoNotification)
+        .where(DemoNotification.user_id == current_user.id)
+        .order_by(DemoNotification.created_at.desc())
+    )
     rows = result.scalars().all()
     read_result = await db.execute(
         select(NotificationRead.notification_id).where(
@@ -188,6 +240,7 @@ async def notifications(current_user: User = Depends(get_current_user), db: Asyn
     read_ids = set(read_result.scalars().all())
     return {
         "data_label": "নমুনা ডেটা · Sample data",
+        "unread_count": sum(row.id not in read_ids for row in rows),
         "notifications": [
             {
                 "id": str(row.id),
@@ -202,6 +255,26 @@ async def notifications(current_user: User = Depends(get_current_user), db: Asyn
     }
 
 
+@router.get(
+    "/notifications/unread-count",
+    response_model=NotificationUnreadCountResponse,
+)
+async def unread_notification_count(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    read_ids = select(NotificationRead.notification_id).where(
+        NotificationRead.user_id == current_user.id
+    )
+    count = await db.scalar(
+        select(func.count(DemoNotification.id)).where(
+            DemoNotification.user_id == current_user.id,
+            ~DemoNotification.id.in_(read_ids),
+        )
+    )
+    return {"unread_count": count or 0}
+
+
 @router.post(
     "/notifications/{notification_id}/read",
     response_model=NotificationReadResponse,
@@ -212,10 +285,7 @@ async def mark_notification_read(
     db: AsyncSession = Depends(get_db),
 ):
     notification = await db.get(DemoNotification, notification_id)
-    if notification is None or (
-        notification.user_id is not None
-        and notification.user_id != current_user.id
-    ):
+    if notification is None or notification.user_id != current_user.id:
         raise HTTPException(404, "Notification not found")
 
     read_result = await db.execute(
@@ -234,6 +304,36 @@ async def mark_notification_read(
         )
         await db.commit()
     return {"id": notification.id, "is_read": True}
+
+
+@router.post(
+    "/notifications/read-all",
+    response_model=NotificationReadAllResponse,
+)
+async def mark_all_notifications_read(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    read_ids = select(NotificationRead.notification_id).where(
+        NotificationRead.user_id == current_user.id
+    )
+    result = await db.execute(
+        select(DemoNotification.id).where(
+            DemoNotification.user_id == current_user.id,
+            ~DemoNotification.id.in_(read_ids),
+        )
+    )
+    unread_ids = result.scalars().all()
+    for notification_id in unread_ids:
+        db.add(
+            NotificationRead(
+                user_id=current_user.id,
+                notification_id=notification_id,
+            )
+        )
+    if unread_ids:
+        await db.commit()
+    return {"read_count": len(unread_ids)}
 
 
 @router.get("/profile")
@@ -336,7 +436,7 @@ async def create_sos(payload: SosCreate, current_user: User = Depends(get_curren
     for pharmacy in pharmacies:
         db.add(SosResponse(alert_id=item.id, pharmacy_id=pharmacy.id, status="notified"))
     await db.commit()
-    return {"id": str(item.id), "status": item.status, "notified_sample_pharmacies": len(pharmacies)}
+    return {"id": str(item.id), "status": item.status, "notified_sample_pharmacies": len(pharmacies), "data_label": "Sample data"}
 
 
 @router.get("/sos")
@@ -357,8 +457,19 @@ async def accept_sos(alert_id: str, payload: SosAccept, current_user: User = Dep
     response = (await db.execute(select(SosResponse).where(SosResponse.alert_id == alert.id, SosResponse.pharmacy_id == uuid.UUID(payload.pharmacy_id)).limit(1))).scalar_one_or_none()
     if response is None:
         raise HTTPException(404, "Response not found")
+    was_accepted = response.status == "accepted"
     response.status = "accepted"
     alert.status = "responding"
+    if not was_accepted:
+        db.add(
+            DemoNotification(
+                user_id=alert.user_id,
+                title="SOS সাড়া পেয়েছে / SOS responder accepted",
+                message="নমুনা ডেটা · Sample data: একজন নমুনা ফার্মেসি SOS অনুরোধে সাড়া দিয়েছে।",
+                category="sos",
+                time_label="just now",
+            )
+        )
     await db.commit()
     return {"accepted": True, "status": "responding"}
 

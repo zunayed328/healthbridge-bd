@@ -11,7 +11,10 @@
 | Health records |  | ✓ |  |
 | SOS alerts |  | ✓ |  |
 | Blood requests and donor actions |  | ✓ |  |
-| Notifications and per-user read state |  | ✓ |  |
+| Per-user notifications, unread badge and read state | ✓ |  |  |
+| Global search and recent searches across providers, medicines and pharmacies |  | ✓ |  |
+| Device location maps and distance-sorted nearby results | ✓ |  |  |
+| Stock-availability notification requests |  | ✓ |  |
 | Symptom triage |  | ✓ |  |
 | Mock WhatsApp webhook |  | ✓ |  |
 | Barcode lookup and prescription parsing |  | ✓ |  |
@@ -21,7 +24,14 @@
 
 Demo flows use sample data; payment, OTP, messaging and video have no external
 delivery or real transaction. Symptom triage is not a diagnosis. SOS retains
-the Call 999 action.
+the Call 999 action. Global search queries sample catalog data in a single API
+request and stores recent terms locally. Location-aware maps use the device
+position when permission is granted; denial or disabled location uses an
+explicitly labelled Sample location. Availability refreshes every 15 seconds
+and SOS responses every 5 seconds; both timers are disposed with their screens.
+Booking, SOS acceptance and stock-availability notifications are persisted for
+the affected user. These are demo events; no external notification delivery is
+claimed.
 
 The API smoke audit against the local PostgreSQL database completed with
 24 PASS and 0 FAIL, including the temporary-account cleanup. Run

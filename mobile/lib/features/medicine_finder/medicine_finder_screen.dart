@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/services/inventory_service.dart';
+import '../../core/services/location_service.dart';
 import '../../core/services/medicine_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
@@ -11,12 +12,14 @@ import 'medicine_details_screen.dart';
 class MedicineFinderScreen extends StatefulWidget {
   final MedicineService? medicineService;
   final InventoryService? inventoryService;
+  final LocationService? locationService;
   final DemoService? demoService;
 
   const MedicineFinderScreen({
     super.key,
     this.medicineService,
     this.inventoryService,
+    this.locationService,
     this.demoService,
   });
 
@@ -328,6 +331,7 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
         builder: (_) => MedicineDetailsScreen(
           medicine: medicine,
           inventoryService: _inventoryService,
+          locationService: widget.locationService,
         ),
       ),
     );

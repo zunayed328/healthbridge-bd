@@ -4,18 +4,26 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
 
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key});
+  final DemoService? service;
+
+  const NotificationsScreen({super.key, this.service});
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  final DemoService _service = DemoService();
+  late final DemoService _service = widget.service ?? DemoService();
   List<DemoNotification> _notifications = [];
   bool _loading = true;
   String? _error;
   String _filter = 'সব';
+  static const _filters = [
+    ('সব', 'সব'),
+    ('অ্যাপয়েন্টমেন্ট', 'appointment'),
+    ('SOS', 'sos'),
+    ('স্টক', 'stock'),
+  ];
 
   @override
   void initState() {
@@ -69,17 +77,49 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  Future<void> _markAllRead() async {
+    try {
+      await _service.markAllNotificationsRead();
+      if (!mounted) return;
+      setState(() {
+        _notifications = _notifications
+            .map(
+              (item) => DemoNotification(
+                id: item.id,
+                title: item.title,
+                message: item.message,
+                category: item.category,
+                timeLabel: item.timeLabel,
+                isRead: true,
+              ),
+            )
+            .toList();
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('সব নোটিফিকেশন পড়া যায়নি')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _filter == 'সব'
         ? _notifications
-        : _notifications
-            .where((item) =>
-                item.category ==
-                (_filter == 'অ্যাপয়েন্টমেন্ট' ? 'appointment' : 'health'))
-            .toList();
+        : _notifications.where((item) => item.category == _filter).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('নোটিফিকেশন')),
+      appBar: AppBar(
+        title: const Text('নোটিফিকেশন / Notifications'),
+        actions: [
+          TextButton(
+            onPressed: _notifications.any((item) => !item.isRead)
+                ? _markAllRead
+                : null,
+            child: const Text('সব পড়ুন / Mark all read'),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           const Padding(
@@ -91,12 +131,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
           Wrap(
             spacing: 8,
-            children: ['সব', 'অ্যাপয়েন্টমেন্ট', 'স্বাস্থ্য']
-                .map((filter) => ChoiceChip(
-                      label: Text(filter),
-                      selected: _filter == filter,
-                      onSelected: (_) => setState(() => _filter = filter),
-                    ))
+            children: _filters
+                .map(
+                  (filter) => ChoiceChip(
+                    label: Text(filter.$1),
+                    selected: _filter == filter.$2,
+                    onSelected: (_) => setState(() => _filter = filter.$2),
+                  ),
+                )
                 .toList(),
           ),
           Expanded(
@@ -114,9 +156,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   return Card(
                     child: ListTile(
                       leading: Icon(
-                        item.category == 'appointment'
-                            ? Icons.event_available
-                            : Icons.health_and_safety,
+                        switch (item.category) {
+                          'appointment' => Icons.event_available,
+                          'sos' => Icons.emergency,
+                          'stock' => Icons.inventory_2_outlined,
+                          _ => Icons.health_and_safety,
+                        },
                         color: AppColors.primary,
                       ),
                       title: Text(item.title),

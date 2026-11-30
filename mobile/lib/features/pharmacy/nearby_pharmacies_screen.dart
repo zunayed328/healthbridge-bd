@@ -1,25 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import '../../core/services/location_service.dart';
 import '../../core/services/pharmacy_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/widgets/live_location_map.dart';
 import 'pharmacy_inventory_screen.dart';
 
 class NearbyPharmaciesScreen extends StatefulWidget {
-  const NearbyPharmaciesScreen({super.key});
+  final PharmacyService? pharmacyService;
+  final LocationService? locationService;
+
+  const NearbyPharmaciesScreen({
+    super.key,
+    this.pharmacyService,
+    this.locationService,
+  });
 
   @override
   State<NearbyPharmaciesScreen> createState() => _NearbyPharmaciesScreenState();
 }
 
 class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
-  final _pharmacyService = PharmacyService();
+  late final _pharmacyService =
+      widget.pharmacyService ?? PharmacyService();
+  late final _locationService =
+      widget.locationService ?? LocationService();
   List<PharmacyModel> _pharmacies = [];
+  UserLocation? _location;
   bool _isLoading = true;
   String? _error;
-  static const _lat = 23.7461;
-  static const _lng = 90.3742;
   static const _radiusKm = 10.0;
 
   @override
@@ -34,12 +45,19 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
       _error = null;
     });
     try {
+      final location = await _locationService.getUserLocation();
+      if (!mounted) return;
+      setState(() => _location = location);
       final pharmacies = await _pharmacyService.getNearbyPharmacies(
-        lat: _lat,
-        lng: _lng,
+        lat: location.latitude,
+        lng: location.longitude,
         radiusKm: _radiusKm,
       );
       if (!mounted) return;
+      pharmacies.sort(
+        (a, b) => (a.distanceKm ?? double.infinity)
+            .compareTo(b.distanceKm ?? double.infinity),
+      );
       setState(() {
         _pharmacies = pharmacies;
         _isLoading = false;
@@ -75,14 +93,15 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
             width: double.infinity,
             color: AppColors.primaryLight,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(Icons.location_on, size: 16, color: AppColors.primary),
-                SizedBox(width: 6),
+                const Icon(Icons.location_on,
+                    size: 16, color: AppColors.primary),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Near Dhanmondi (demo location) • 10 km radius',
-                    style: TextStyle(
+                    '${_location?.label ?? 'অবস্থান খোঁজা হচ্ছে / Locating'} · 10 km radius',
+                    style: const TextStyle(
                       fontSize: 12,
                       color: AppColors.primaryDark,
                     ),
@@ -127,58 +146,40 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
   }
 
   Widget _buildMap() {
+    final location = _location;
+    if (location == null) {
+      return const SizedBox(
+        height: 100,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
     final mappedPharmacies = _pharmacies
         .where((pharmacy) =>
             pharmacy.latitude != null && pharmacy.longitude != null)
         .toList();
-    final center = mappedPharmacies.isEmpty
-        ? const LatLng(_lat, _lng)
-        : LatLng(
-            mappedPharmacies.first.latitude!,
-            mappedPharmacies.first.longitude!,
-          );
-
-    return SizedBox(
+    return LiveLocationMap(
+      location: location,
+      markers: mappedPharmacies
+          .map(
+            (pharmacy) => Marker(
+              point: LatLng(
+                pharmacy.latitude!,
+                pharmacy.longitude!,
+              ),
+              width: 42,
+              height: 42,
+              child: Tooltip(
+                message: pharmacy.name,
+                child: const Icon(
+                  Icons.location_on,
+                  color: AppColors.danger,
+                  size: 36,
+                ),
+              ),
+            ),
+          )
+          .toList(),
       height: 240,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: FlutterMap(
-          options: MapOptions(
-            initialCenter: center,
-            initialZoom: 12.5,
-          ),
-          children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.healthbridge.bd',
-            ),
-            const RichAttributionWidget(
-              attributions: [
-                TextSourceAttribution('OpenStreetMap contributors'),
-              ],
-            ),
-            MarkerLayer(
-              markers: mappedPharmacies
-                  .map(
-                    (pharmacy) => Marker(
-                      point: LatLng(
-                        pharmacy.latitude!,
-                        pharmacy.longitude!,
-                      ),
-                      width: 42,
-                      height: 42,
-                      child: const Icon(
-                        Icons.location_on,
-                        color: AppColors.danger,
-                        size: 36,
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ],
-        ),
-      ),
     );
   }
 

@@ -1,0 +1,58 @@
+import 'package:dio/dio.dart';
+import 'api_service.dart';
+
+class GlobalSearchResults {
+  final List<Map<String, dynamic>> doctors;
+  final List<Map<String, dynamic>> medicines;
+  final List<Map<String, dynamic>> pharmacies;
+  final Map<String, int> counts;
+
+  const GlobalSearchResults({
+    required this.doctors,
+    required this.medicines,
+    required this.pharmacies,
+    required this.counts,
+  });
+
+  factory GlobalSearchResults.fromJson(Map<String, dynamic> json) {
+    final rawCounts = json['counts'] as Map<String, dynamic>? ?? {};
+    List<Map<String, dynamic>> itemsFor(String key) =>
+        (json[key] as List<dynamic>? ?? [])
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList();
+
+    return GlobalSearchResults(
+      doctors: itemsFor('doctors'),
+      medicines: itemsFor('medicines'),
+      pharmacies: itemsFor('pharmacies'),
+      counts: {
+        'doctors': (rawCounts['doctors'] as num?)?.toInt() ?? 0,
+        'medicines': (rawCounts['medicines'] as num?)?.toInt() ?? 0,
+        'pharmacies': (rawCounts['pharmacies'] as num?)?.toInt() ?? 0,
+      },
+    );
+  }
+}
+
+class GlobalSearchService {
+  final Dio _dio = ApiService().dio;
+
+  Future<GlobalSearchResults> search(String query) async {
+    try {
+      final response = await _dio.get(
+        '/search/global',
+        queryParameters: {'q': query},
+      );
+      return GlobalSearchResults.fromJson(
+        Map<String, dynamic>.from(response.data as Map),
+      );
+    } on DioException catch (error) {
+      final detail =
+          error.response?.data is Map ? error.response?.data['detail'] : null;
+      throw Exception(
+        'Failed to search: ${detail ?? error.message ?? 'Request failed'}',
+      );
+    }
+  }
+}

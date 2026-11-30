@@ -211,15 +211,36 @@ class InventoryService {
       );
       final data = response.data as Map<String, dynamic>;
       final pharmacies = data['pharmacies'] as List<dynamic>? ?? [];
-      return pharmacies
+      final result = pharmacies
           .whereType<Map<String, dynamic>>()
           .map(MedicineAvailability.fromJson)
           .toList();
+      result.sort(
+        (a, b) => (a.distanceKm ?? double.infinity)
+            .compareTo(b.distanceKm ?? double.infinity),
+      );
+      return result;
     } on DioException catch (error) {
       final detail =
           error.response?.data is Map ? error.response?.data['detail'] : null;
       throw Exception(
         'Failed to load medicine availability: '
+        '${detail ?? error.message ?? 'Request failed'}',
+      );
+    }
+  }
+
+  Future<bool> requestNotifyMe(String medicineId) async {
+    try {
+      final response = await _dio.post(
+        '/inventory/medicine/$medicineId/notify-me',
+      );
+      return response.data['already_subscribed'] as bool? ?? false;
+    } on DioException catch (error) {
+      final detail =
+          error.response?.data is Map ? error.response?.data['detail'] : null;
+      throw Exception(
+        'Failed to request a stock notification: '
         '${detail ?? error.message ?? 'Request failed'}',
       );
     }

@@ -1,19 +1,25 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../core/services/inventory_service.dart';
+import '../../core/services/location_service.dart';
 import '../../core/services/medicine_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/widgets/live_location_map.dart';
 
 class MedicineDetailsScreen extends StatefulWidget {
   final MedicineModel medicine;
   final InventoryService? inventoryService;
+  final LocationService? locationService;
 
   const MedicineDetailsScreen({
     super.key,
     required this.medicine,
     this.inventoryService,
+    this.locationService,
   });
 
   @override
@@ -24,21 +30,69 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
     with SingleTickerProviderStateMixin {
   late final InventoryService _inventory =
       widget.inventoryService ?? InventoryService();
+  late final LocationService _locationService =
+      widget.locationService ?? LocationService();
   late final TabController _tabs = TabController(length: 2, vsync: this);
   late Future<List<MedicineAvailability>> _availability;
+  Timer? _availabilityTimer;
+  UserLocation? _location;
+  bool _notifyRequested = false;
 
   @override
   void initState() {
     super.initState();
     _loadAvailability();
+    _availabilityTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) {
+        if (mounted) setState(_loadAvailability);
+      },
+    );
   }
 
   void _loadAvailability() {
-    _availability = _inventory.getMedicineAvailability(widget.medicine.id);
+    _availability = _loadAtCurrentLocation();
+  }
+
+  Future<List<MedicineAvailability>> _loadAtCurrentLocation() async {
+    final location = await _locationService.getUserLocation();
+    if (mounted) setState(() => _location = location);
+    return _inventory.getMedicineAvailability(
+      widget.medicine.id,
+      lat: location.latitude,
+      lng: location.longitude,
+      radiusKm: 10,
+    );
+  }
+
+  Future<void> _requestNotifyMe() async {
+    try {
+      final alreadySubscribed =
+          await _inventory.requestNotifyMe(widget.medicine.id);
+      if (!mounted) return;
+      setState(() => _notifyRequested = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            alreadySubscribed
+                ? 'আপনি ইতিমধ্যে অনুরোধ করেছেন · Already requested'
+                : 'স্টক এলে জানানো হবে · Notification requested',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
   }
 
   @override
   void dispose() {
+    _availabilityTimer?.cancel();
     _tabs.dispose();
     super.dispose();
   }
@@ -164,20 +218,58 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
           final error = snapshot.hasError
               ? 'ফার্মেসির তথ্য লোড হয়নি / Could not load pharmacy availability'
               : null;
+          final canNotify = !loading &&
+              !snapshot.hasError &&
+              pharmacies.every(
+                (item) => item.stockStatus != StockStatus.inStock,
+              );
+          final showMapWhileLoading = loading && _location != null;
+          final noPharmacies =
+              !loading && !snapshot.hasError && pharmacies.isEmpty;
           return Column(
             children: [
+              if (_location != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(_location!.label),
+                  ),
+                ),
+              if (canNotify)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: _notifyRequested ? null : _requestNotifyMe,
+                    icon: const Icon(Icons.notifications_active_outlined),
+                    label: Text(
+                      _notifyRequested
+                          ? 'অনুরোধ করা হয়েছে / Requested'
+                          : 'স্টক এলে জানান / Notify me when available',
+                    ),
+                  ),
+                ),
               Expanded(
                 child: ListStateView(
-                  loading: loading,
+                  loading: loading && !showMapWhileLoading,
                   error: error,
-                  isEmpty: !loading && error == null && pharmacies.isEmpty,
+                  isEmpty: false,
                   onRetry: () => setState(_loadAvailability),
                   emptyMessage: 'কাছাকাছি কোনো স্টক তথ্য নেই',
                   child: ListView(
                     padding: const EdgeInsets.all(12),
                     children: [
+                      if (showMapWhileLoading)
+                        const LinearProgressIndicator(),
                       _availabilityMap(pharmacies),
                       const SizedBox(height: 8),
+                      if (noPharmacies)
+                        const Card(
+                          child: ListTile(
+                            title: Text('কাছাকাছি কোনো স্টক তথ্য নেই'),
+                            subtitle: Text('No nearby stock information'),
+                          ),
+                        ),
                       for (final pharmacy in pharmacies)
                         Card(
                           child: ListTile(
@@ -209,54 +301,38 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
       );
 
   Widget _availabilityMap(List<MedicineAvailability> pharmacies) {
-    final located = pharmacies
-        .where((item) => item.latitude != null && item.longitude != null)
-        .toList();
-    if (located.isEmpty) {
+    final location = _location;
+    if (location == null) {
       return const Card(
         child: ListTile(
-          leading: Icon(Icons.map_outlined, color: AppColors.textSecondary),
-          title: Text('মানচিত্রের অবস্থান নেই'),
-          subtitle: Text('ফার্মেসির অবস্থান পাওয়া গেলে এখানে দেখানো হবে।'),
+          leading: Icon(Icons.location_searching),
+          title: Text('অবস্থান লোড হচ্ছে / Loading location'),
         ),
       );
     }
-    final center = LatLng(located.first.latitude!, located.first.longitude!);
-    return SizedBox(
+    final located = pharmacies
+        .where((item) => item.latitude != null && item.longitude != null)
+        .toList();
+    return LiveLocationMap(
+      location: location,
+      markers: located
+          .map(
+            (item) => Marker(
+              point: LatLng(item.latitude!, item.longitude!),
+              width: 40,
+              height: 40,
+              child: Tooltip(
+                message: item.pharmacyName,
+                child: const Icon(
+                  Icons.location_on,
+                  color: AppColors.danger,
+                  size: 34,
+                ),
+              ),
+            ),
+          )
+          .toList(),
       height: 220,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: FlutterMap(
-          options: MapOptions(initialCenter: center, initialZoom: 12),
-          children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.healthbridge.bd',
-            ),
-            const RichAttributionWidget(
-              attributions: [
-                TextSourceAttribution('© OpenStreetMap contributors'),
-              ],
-            ),
-            MarkerLayer(
-              markers: located
-                  .map(
-                    (item) => Marker(
-                      point: LatLng(item.latitude!, item.longitude!),
-                      width: 40,
-                      height: 40,
-                      child: Tooltip(
-                        message: item.pharmacyName,
-                        child: const Icon(Icons.location_on,
-                            color: AppColors.danger, size: 34),
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
