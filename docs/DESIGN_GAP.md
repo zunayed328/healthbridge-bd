@@ -7,8 +7,12 @@
 | Doctors, booking, appointments and feedback |  | ✓ |  |
 | Medicine catalog search and availability |  | ✓ |  |
 | Nearby pharmacies and pharmacy stock updates |  | ✓ |  |
+| Pharmacy owner dashboard, daily counters and owner-scoped stock controls |  | ✓ |  |
+| Incoming SOS and blood request acceptance for pharmacy owners |  | ✓ |  |
+| Doctor daily slots, conflict-safe booking and doctor feedback |  | ✓ |  |
 | Medicine orders and payment history |  | ✓ |  |
-| Health records |  | ✓ |  |
+| Health records, family members and medicine reminders |  | ✓ |  |
+| Prescription image selection and confirmed-name pharmacy lookup |  | ✓ |  |
 | SOS alerts |  | ✓ |  |
 | Blood requests and donor actions |  | ✓ |  |
 | Per-user notifications, unread badge and read state | ✓ |  |  |
@@ -31,7 +35,14 @@ explicitly labelled Sample location. Availability refreshes every 15 seconds
 and SOS responses every 5 seconds; both timers are disposed with their screens.
 Booking, SOS acceptance and stock-availability notifications are persisted for
 the affected user. These are demo events; no external notification delivery is
-claimed.
+claimed. Pharmacy dashboard views, search results and notified SOS requests
+increment per-pharmacy daily counters; owner stock and request actions are
+restricted to the pharmacy assigned to the signed-in pharmacy account. Doctor
+slots are persisted per day and locked during booking so an already-booked slot
+returns a conflict; feedback is displayed on the doctor profile. Family members
+are scoped to their user, and Morning/Noon/Night medicine reminders are stored
+on the user's medicine records. Prescription images remain local; the editable
+medicine list is demo-parsed text and is never represented as OCR.
 
 The API smoke audit against the local PostgreSQL database completed with
 24 PASS and 0 FAIL, including the temporary-account cleanup. Run

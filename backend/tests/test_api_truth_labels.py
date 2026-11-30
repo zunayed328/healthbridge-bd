@@ -237,18 +237,23 @@ async def test_demo_doctors_have_sample_label():
 @pytest.mark.anyio
 async def test_demo_appointment_creation_has_sample_label():
     doctor = SimpleNamespace(
-        id="11111111-1111-1111-1111-111111111111",
+        id=uuid.UUID("11111111-1111-1111-1111-111111111111"),
         name="নমুনা ডাক্তার",
         specialty="সাধারণ",
         fee=800,
     )
     db = AsyncMock()
     db.get.return_value = doctor
+    slot = SimpleNamespace(is_booked=False)
+    db.execute.side_effect = [
+        None,
+        SimpleNamespace(scalar_one_or_none=lambda: slot),
+    ]
     user = SimpleNamespace(id="22222222-2222-2222-2222-222222222222")
 
     response = await create_appointment(
         AppointmentCreate(
-            doctor_id="11111111-1111-1111-1111-111111111111",
+            doctor_id=str(doctor.id),
             date="2026-11-23",
             time="10:30 AM",
             consultation_type="ভিডিও",

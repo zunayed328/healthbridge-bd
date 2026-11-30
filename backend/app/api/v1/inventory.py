@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.models.inventory_event import InventoryEvent
 from app.models.medicine import MedicineCatalog, PharmacyInventory
+from app.core.pharmacy_metrics import increment_pharmacy_metric
 from app.models.pharmacy import Pharmacy
 from app.core.dependencies import get_current_user
 from app.models.design_batch2 import DemoNotification, NotifyMeRequest
@@ -184,6 +185,8 @@ async def get_pharmacy_inventory(
     pharmacy = pharmacy_result.scalar_one_or_none()
     if pharmacy is None:
         raise HTTPException(status_code=404, detail="Pharmacy not found")
+    await increment_pharmacy_metric(db, pharmacy.id, "views")
+    await db.commit()
 
     query = select(PharmacyInventory).where(
         PharmacyInventory.pharmacy_id == pharmacy_id
@@ -296,6 +299,10 @@ async def get_medicine_availability(
             else float("inf"),
         )
     )
+    for pharmacy_id in {row["pharmacy_id"] for row in results}:
+        await increment_pharmacy_metric(db, UUID(pharmacy_id), "searches")
+    if results:
+        await db.commit()
     return {
         "medicine_id": str(medicine.id),
         "medicine_name": medicine.brand_name,
@@ -324,6 +331,8 @@ async def update_pharmacy_inventory(
     ).scalar_one_or_none()
     if pharmacy is None:
         raise HTTPException(status_code=404, detail="Pharmacy not found")
+    if current_user.role.name == "pharmacy" and pharmacy.owner_id != current_user.id:
+        raise HTTPException(status_code=403, detail="This pharmacy is not assigned to your account")
 
     medicine = (
         await db.execute(

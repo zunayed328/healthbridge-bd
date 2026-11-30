@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.models.medicine import MedicineCatalog, PharmacyInventory
+from app.models.owner_features import MockWhatsAppCommand
 from app.models.pharmacy import Pharmacy
 from app.schemas.whatsapp import MockWhatsAppRequest
 
@@ -18,6 +19,36 @@ def _help_reply() -> str:
         "Send a medicine name. Example: napa or napa in"
         + DEMO_SUFFIX
     )
+
+
+async def _save_owner_command(
+    db: AsyncSession,
+    sender: str,
+    command: str,
+    reply: str,
+) -> None:
+    normalized_sender = sender.strip()
+    phone_digits = normalized_sender.lstrip("+")
+    if len(phone_digits) < 8 or not phone_digits.isdigit():
+        return
+    pharmacy = (
+        await db.execute(
+            select(Pharmacy).where(
+                Pharmacy.phone == normalized_sender,
+                Pharmacy.owner_id.is_not(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if pharmacy is None:
+        return
+    db.add(
+        MockWhatsAppCommand(
+            pharmacy_id=pharmacy.id,
+            command=command,
+            reply=reply,
+        )
+    )
+    await db.commit()
 
 
 @router.post("/whatsapp/mock", response_class=PlainTextResponse)
@@ -48,10 +79,12 @@ async def mock_whatsapp_webhook(
         )
     ).scalars().first()
     if medicine is None:
-        return (
+        reply = (
             f"ওষুধটি পাওয়া যায়নি / Medicine not found: {medicine_query}"
             + DEMO_SUFFIX
         )
+        await _save_owner_command(db, request.from_, query_text, reply)
+        return reply
 
     rows = (
         await db.execute(
@@ -81,4 +114,6 @@ async def mock_whatsapp_webhook(
         lines.append(
             f"- {pharmacy.name}: {inventory.stock_status.replace('_', ' ')}"
         )
-    return "\n".join(lines) + DEMO_SUFFIX
+    reply = "\n".join(lines) + DEMO_SUFFIX
+    await _save_owner_command(db, request.from_, query_text, reply)
+    return reply

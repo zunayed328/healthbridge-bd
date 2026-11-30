@@ -1,21 +1,54 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../core/services/inventory_service.dart';
+import '../../core/services/location_service.dart';
+import '../../core/services/medicine_service.dart';
 import '../../shared/theme/app_colors.dart';
 
 class PrescriptionScanDemoScreen extends StatefulWidget {
-  const PrescriptionScanDemoScreen({super.key});
+  final MedicineService? medicineService;
+  final InventoryService? inventoryService;
+  final LocationService? locationService;
+
+  const PrescriptionScanDemoScreen({
+    super.key,
+    this.medicineService,
+    this.inventoryService,
+    this.locationService,
+  });
 
   @override
   State<PrescriptionScanDemoScreen> createState() =>
       _PrescriptionScanDemoScreenState();
 }
 
+class _PrescriptionAvailabilityResult {
+  final String medicineName;
+  final List<MedicineAvailability> pharmacies;
+
+  const _PrescriptionAvailabilityResult(this.medicineName, this.pharmacies);
+}
+
 class _PrescriptionScanDemoScreenState
     extends State<PrescriptionScanDemoScreen> {
+  late final MedicineService _medicineService =
+      widget.medicineService ?? MedicineService();
+  late final InventoryService _inventoryService =
+      widget.inventoryService ?? InventoryService();
+  late final LocationService _locationService =
+      widget.locationService ?? LocationService();
+  final ImagePicker _imagePicker = ImagePicker();
   final _textController = TextEditingController();
   final List<TextEditingController> _medicineControllers = [];
   final List<bool> _confirmed = [];
+  Uint8List? _imageBytes;
   bool _hasParsed = false;
-  bool _usedList = false;
+  bool _searching = false;
+  String? _searchError;
+  List<_PrescriptionAvailabilityResult> _availabilityResults = [];
 
   @override
   void dispose() {
@@ -50,21 +83,84 @@ class _PrescriptionScanDemoScreenState
         _confirmed.add(false);
       }
       _hasParsed = true;
-      _usedList = false;
+      _availabilityResults = [];
+      _searchError = null;
     });
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final selected = await _imagePicker.pickImage(source: source);
+      if (selected == null) return;
+      final bytes = await selected.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _imageBytes = bytes;
+        _availabilityResults = [];
+        _searchError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _searchError = 'Image selection failed: ${error.toString()}',
+      );
+    }
   }
 
   bool get _allConfirmed =>
       _medicineControllers.isNotEmpty && _confirmed.every((value) => value);
 
-  void _useList() {
+  Future<void> _findAtPharmacy() async {
     if (!_allConfirmed) return;
-    setState(() => _usedList = true);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('তালিকা নিশ্চিত হয়েছে / List confirmed for demo use.'),
-      ),
-    );
+    setState(() {
+      _searching = true;
+      _searchError = null;
+      _availabilityResults = [];
+    });
+    try {
+      final location = await _locationService.getUserLocation();
+      final results = <_PrescriptionAvailabilityResult>[];
+      final misses = <String>[];
+      for (var index = 0; index < _medicineControllers.length; index++) {
+        if (!_confirmed[index]) continue;
+        final name = _medicineControllers[index].text.trim();
+        if (name.isEmpty) continue;
+        final matches = await _medicineService.searchMedicines(name);
+        final normalizedName = name.toLowerCase();
+        final medicine = matches.cast<MedicineModel?>().firstWhere(
+              (item) =>
+                  item != null &&
+                  (item.brandName.toLowerCase() == normalizedName ||
+                      item.genericName.toLowerCase() == normalizedName),
+              orElse: () => null,
+            );
+        if (medicine == null) {
+          misses.add(name);
+          continue;
+        }
+        final pharmacies = await _inventoryService.getMedicineAvailability(
+          medicine.id,
+          lat: location.latitude,
+          lng: location.longitude,
+          radiusKm: 10,
+        );
+        results.add(_PrescriptionAvailabilityResult(name, pharmacies));
+      }
+      if (!mounted) return;
+      setState(() {
+        _availabilityResults = results;
+        _searchError = misses.isEmpty
+            ? null
+            : 'No catalog match for: ${misses.join(', ')}';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _searchError = error.toString().replaceFirst('Exception: ', '');
+      });
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
   }
 
   @override
@@ -85,7 +181,7 @@ class _PrescriptionScanDemoScreenState
             _buildBanner(),
             const SizedBox(height: 16),
             const Text(
-              'নমুনা লেখা দিন / Enter sample text',
+              'ডেমো তালিকার লেখা দিন / Enter demo list text',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
@@ -97,6 +193,35 @@ class _PrescriptionScanDemoScreenState
                 border: OutlineInputBorder(),
               ),
             ),
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Demo only. Image is not OCR processed; verify and edit the list.',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  key: const ValueKey('prescription-gallery'),
+                  onPressed: () => _pickImage(ImageSource.gallery),
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: const Text('Gallery'),
+                ),
+                OutlinedButton.icon(
+                  key: const ValueKey('prescription-camera'),
+                  onPressed: () => _pickImage(ImageSource.camera),
+                  icon: const Icon(Icons.camera_alt_outlined),
+                  label: const Text('Camera'),
+                ),
+              ],
+            ),
+            if (_imageBytes != null) ...[
+              const SizedBox(height: 8),
+              _buildImagePreview(),
+            ],
             const SizedBox(height: 12),
             ElevatedButton(
               onPressed: _parseDemoText,
@@ -105,6 +230,17 @@ class _PrescriptionScanDemoScreenState
             if (_hasParsed) ...[
               const SizedBox(height: 20),
               _buildDetectedList(),
+            ],
+            if (_searchError != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _searchError!,
+                style: const TextStyle(color: AppColors.danger),
+              ),
+            ],
+            if (_availabilityResults.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              _buildAvailabilityResults(),
             ],
           ],
         ),
@@ -137,7 +273,7 @@ class _PrescriptionScanDemoScreenState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Text(
-          'সনাক্ত করা লেখা / Detected text',
+          'ডেমোতে পার্স করা তালিকা / Demo-parsed list',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
@@ -146,32 +282,90 @@ class _PrescriptionScanDemoScreenState
           (index) => Card(
             child: CheckboxListTile(
               value: _confirmed[index],
-              onChanged: (value) => setState(
-                () => _confirmed[index] = value ?? false,
-              ),
+              onChanged: (value) => setState(() {
+                _confirmed[index] = value ?? false;
+                _availabilityResults = [];
+              }),
               title: TextField(
                 controller: _medicineControllers[index],
                 decoration: const InputDecoration(
                   labelText: 'ওষুধ / Medicine',
                   border: InputBorder.none,
                 ),
-                onChanged: (_) => setState(() => _confirmed[index] = false),
+                onChanged: (_) => setState(() {
+                  _confirmed[index] = false;
+                  _availabilityResults = [];
+                }),
               ),
-              subtitle: const Text('আগে যাচাই করে টিক দিন / Check before confirming'),
+              subtitle:
+                  const Text('আগে যাচাই করে টিক দিন / Check before confirming'),
               controlAffinity: ListTileControlAffinity.leading,
             ),
           ),
         ),
         const SizedBox(height: 8),
         ElevatedButton(
-          onPressed: _allConfirmed ? _useList : null,
+          onPressed: _allConfirmed && !_searching ? _findAtPharmacy : null,
           child: Text(
-            _usedList
-                ? 'নিশ্চিত / Confirmed'
-                : 'তালিকা ব্যবহার করুন / Use this list',
+            _searching
+                ? 'Searching...'
+                : 'ফার্মেসিতে খুঁজুন / Find at pharmacy',
           ),
         ),
       ],
     );
   }
+
+  Widget _buildImagePreview() => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Prescription image · Demo reference'),
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 220),
+                child: Image.memory(
+                  _imageBytes!,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) =>
+                      const Text('Could not preview selected image.'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _buildAvailabilityResults() => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Nearby availability · Sample data',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          for (final result in _availabilityResults)
+            Card(
+              child: ExpansionTile(
+                title: Text(result.medicineName),
+                subtitle: Text('${result.pharmacies.length} pharmacies found'),
+                children: result.pharmacies.isEmpty
+                    ? const [
+                        ListTile(title: Text('No nearby availability found.')),
+                      ]
+                    : [
+                        for (final pharmacy in result.pharmacies)
+                          ListTile(
+                            title: Text(pharmacy.pharmacyName),
+                            subtitle: Text(
+                              '${pharmacy.stockStatusLabel}'
+                              '${pharmacy.distanceKm == null ? '' : ' · ${pharmacy.distanceKm!.toStringAsFixed(1)} km'}',
+                            ),
+                          ),
+                      ],
+              ),
+            ),
+        ],
+      );
 }

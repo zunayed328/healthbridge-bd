@@ -70,6 +70,7 @@ async def test_global_search_returns_three_categories_and_counts_in_one_response
         _Result([doctor]),
         _Result([medicine]),
         _Result([pharmacy]),
+        None,
     ]
 
     result = await global_search(
@@ -91,7 +92,8 @@ async def test_global_search_returns_three_categories_and_counts_in_one_response
     assert len(result.pharmacies) == 1
     assert result.doctors[0].distance_km is not None
     assert result.data_label == "Sample data"
-    assert db.execute.await_count == 3
+    assert db.execute.await_count == 4
+    db.commit.assert_awaited_once()
 
 
 @pytest.mark.anyio

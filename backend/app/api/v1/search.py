@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.core.geo import haversine_km
+from app.core.pharmacy_metrics import increment_pharmacy_metric
 from app.models.design_batch2 import DemoDoctor
 from app.models.medicine import MedicineCatalog
 from app.models.pharmacy import Pharmacy
@@ -94,6 +95,10 @@ async def global_search(
             .limit(limit)
         )
     ).scalars().all()
+    for pharmacy in pharmacy_rows:
+        await increment_pharmacy_metric(db, pharmacy.id, "searches")
+    if pharmacy_rows:
+        await db.commit()
 
     doctors = []
     for doctor in doctor_rows:

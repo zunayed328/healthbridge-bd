@@ -49,12 +49,17 @@ async def test_booking_creates_notification_for_booking_user():
     db = AsyncMock()
     db.add = MagicMock()
     db.get.return_value = doctor
+    slot = SimpleNamespace(is_booked=False)
+    db.execute.side_effect = [
+        None,
+        _Result(slot),
+    ]
 
     await create_appointment(
         AppointmentCreate(
             doctor_id=str(doctor.id),
             date="2026-12-01",
-            time="10:00",
+            time="10:30 AM",
             consultation_type="video",
         ),
         SimpleNamespace(id=user_id),

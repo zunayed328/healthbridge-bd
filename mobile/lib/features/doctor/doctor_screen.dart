@@ -7,7 +7,7 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
 import '../../shared/widgets/live_location_map.dart';
 import '../../shared/localization/app_strings.dart';
-import 'doctor_booking_screen.dart';
+import 'doctor_profile_screen.dart';
 
 class DoctorScreen extends StatefulWidget {
   final DemoService? service;
@@ -289,12 +289,15 @@ class _DoctorScreenState extends State<DoctorScreen> {
             ElevatedButton(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(
-                    builder: (_) => DoctorBookingScreen(doctor: doctor)),
+                    builder: (_) => DoctorProfileScreen(
+                          doctor: doctor,
+                          service: _service,
+                        )),
               ),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(0, 52),
               ),
-              child: Text(AppStrings.text(context, 'doctors.book')),
+              child: const Text('Profile'),
             ),
           ],
         ),

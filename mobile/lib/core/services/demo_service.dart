@@ -77,6 +77,36 @@ class DemoAppointment {
       );
 }
 
+class DoctorTimeSlot {
+  final String time;
+  final bool available;
+
+  const DoctorTimeSlot({required this.time, required this.available});
+
+  factory DoctorTimeSlot.fromJson(Map<String, dynamic> json) => DoctorTimeSlot(
+        time: json['time']?.toString() ?? '',
+        available: json['available'] as bool? ?? false,
+      );
+}
+
+class DoctorReview {
+  final int rating;
+  final String? comment;
+  final String? createdAt;
+
+  const DoctorReview({
+    required this.rating,
+    this.comment,
+    this.createdAt,
+  });
+
+  factory DoctorReview.fromJson(Map<String, dynamic> json) => DoctorReview(
+        rating: (json['rating'] as num?)?.toInt() ?? 0,
+        comment: json['comment']?.toString(),
+        createdAt: json['created_at']?.toString(),
+      );
+}
+
 class DemoNotification {
   final String id;
   final String title;
@@ -111,7 +141,8 @@ class DemoService {
   Future<List<DemoDoctor>> getDoctors({double? lat, double? lng}) async {
     final response = await _dio.get(
       '/demo/doctors',
-      queryParameters: lat == null || lng == null ? null : {'lat': lat, 'lng': lng},
+      queryParameters:
+          lat == null || lng == null ? null : {'lat': lat, 'lng': lng},
     );
     final items = response.data['doctors'] as List<dynamic>? ?? [];
     final doctors = items
@@ -136,6 +167,25 @@ class DemoService {
     return DemoAppointment.fromJson(
       response.data as Map<String, dynamic>,
     );
+  }
+
+  Future<List<DoctorTimeSlot>> getDoctorSlots(
+    String doctorId,
+    String day,
+  ) async {
+    final response = await _dio.get(
+      '/demo/doctors/$doctorId/slots',
+      queryParameters: {'day': day},
+    );
+    final items = response.data['slots'] as List<dynamic>? ?? [];
+    return items
+        .map((item) => DoctorTimeSlot.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> getDoctorFeedback(String doctorId) async {
+    final response = await _dio.get('/demo/doctors/$doctorId/feedback');
+    return Map<String, dynamic>.from(response.data as Map);
   }
 
   Future<List<DemoAppointment>> getAppointments() async {
@@ -250,6 +300,47 @@ class DemoService {
 
   Future<void> deleteRecord(String id) async {
     await _dio.delete('/demo/records/$id');
+  }
+
+  Future<List<Map<String, dynamic>>> getFamilyMembers() async {
+    final response = await _dio.get('/demo/family');
+    final items = response.data['members'] as List<dynamic>? ?? [];
+    return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> createFamilyMember({
+    required String name,
+    required String relationship,
+  }) async {
+    final response = await _dio.post(
+      '/demo/family',
+      data: {'name': name, 'relationship': relationship},
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<void> deleteFamilyMember(String id) async {
+    await _dio.delete('/demo/family/$id');
+  }
+
+  Future<Map<String, dynamic>> getPharmacyOwnerDashboard() async {
+    final response = await _dio.get('/pharmacy-owner/dashboard');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<void> acceptOwnerSos(String alertId) async {
+    await _dio.post('/pharmacy-owner/sos/$alertId/accept');
+  }
+
+  Future<void> acceptOwnerBlood(
+    String requestId, {
+    required String donorName,
+    required String donorPhone,
+  }) async {
+    await _dio.post(
+      '/pharmacy-owner/blood/$requestId/accept',
+      data: {'donor_name': donorName, 'donor_phone': donorPhone},
+    );
   }
 
   Future<Map<String, dynamic>> createOrder({

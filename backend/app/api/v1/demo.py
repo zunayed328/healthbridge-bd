@@ -1,10 +1,12 @@
 import json
 import uuid
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -23,12 +25,21 @@ from app.models.design_batch2 import (
     UserProfile,
     UserSetting,
 )
+from app.models.owner_features import DoctorSlot, FamilyMember
 from app.models.pharmacy import Pharmacy
 from app.models.user import User
+from app.core.pharmacy_metrics import increment_pharmacy_metric
 from app.schemas.notifications import (
     NotificationReadAllResponse,
     NotificationReadResponse,
     NotificationUnreadCountResponse,
+)
+from app.schemas.owner_features import (
+    DoctorFeedbackResponse,
+    DoctorSlotsResponse,
+    FamilyMemberCreate,
+    FamilyMemberResponse,
+    FamilyMembersResponse,
 )
 
 
@@ -113,6 +124,98 @@ class FeedbackCreate(BaseModel):
     comment: str | None = None
 
 
+_DAILY_DOCTOR_TIMES = ("10:30 AM", "12:00 PM", "4:30 PM", "7:00 PM")
+
+
+async def _ensure_doctor_slots(
+    db: AsyncSession,
+    doctor_id: uuid.UUID,
+    day: str,
+) -> None:
+    initial_slots = [
+        {
+            "id": uuid.uuid4(),
+            "doctor_id": doctor_id,
+            "day": day,
+            "time": time,
+            "is_booked": False,
+        }
+        for time in _DAILY_DOCTOR_TIMES
+    ]
+    await db.execute(
+        insert(DoctorSlot)
+        .values(initial_slots)
+        .on_conflict_do_nothing(index_elements=["doctor_id", "day", "time"])
+    )
+
+
+@router.get("/doctors/{doctor_id}/slots", response_model=DoctorSlotsResponse)
+async def get_doctor_slots(
+    doctor_id: uuid.UUID,
+    day: date,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    doctor = await db.get(DemoDoctor, doctor_id)
+    if doctor is None:
+        raise HTTPException(status_code=404, detail="Doctor not found")
+    day_value = day.isoformat()
+    await _ensure_doctor_slots(db, doctor_id, day_value)
+    slots = (
+        await db.execute(
+            select(DoctorSlot)
+            .where(DoctorSlot.doctor_id == doctor_id, DoctorSlot.day == day_value)
+            .order_by(DoctorSlot.time)
+        )
+    ).scalars().all()
+    await db.commit()
+    return {
+        "doctor_id": str(doctor_id),
+        "day": day_value,
+        "slots": [
+            {"time": slot.time, "available": not slot.is_booked}
+            for slot in slots
+        ],
+        "data_label": "Sample data · DEMO",
+    }
+
+
+@router.get("/doctors/{doctor_id}/feedback", response_model=DoctorFeedbackResponse)
+async def get_doctor_feedback(
+    doctor_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    doctor = await db.get(DemoDoctor, doctor_id)
+    if doctor is None:
+        raise HTTPException(status_code=404, detail="Doctor not found")
+    feedback = (
+        await db.execute(
+            select(DoctorFeedback)
+            .join(Appointment, DoctorFeedback.appointment_id == Appointment.id)
+            .where(Appointment.doctor_id == doctor_id)
+            .order_by(DoctorFeedback.created_at.desc())
+        )
+    ).scalars().all()
+    return {
+        "average_rating": (
+            round(sum(item.rating for item in feedback) / len(feedback), 1)
+            if feedback
+            else None
+        ),
+        "count": len(feedback),
+        "reviews": [
+            {
+                "rating": item.rating,
+                "comment": item.comment,
+                "created_at": item.created_at.isoformat(),
+            }
+            for item in feedback
+        ],
+        "data_label": "Sample data · DEMO",
+    }
+
+
 def _doctor_payload(
     item: DemoDoctor,
     latitude: float | None = None,
@@ -170,6 +273,25 @@ async def create_appointment(payload: AppointmentCreate, current_user: User = De
     doctor = await db.get(DemoDoctor, uuid.UUID(payload.doctor_id))
     if doctor is None:
         raise HTTPException(404, "Doctor not found")
+    try:
+        appointment_day = date.fromisoformat(payload.date).isoformat()
+    except ValueError as error:
+        raise HTTPException(422, "Date must use YYYY-MM-DD format") from error
+    await _ensure_doctor_slots(db, doctor.id, appointment_day)
+    slot = (
+        await db.execute(
+            select(DoctorSlot)
+            .where(
+                DoctorSlot.doctor_id == doctor.id,
+                DoctorSlot.day == appointment_day,
+                DoctorSlot.time == payload.time,
+            )
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if slot is None or slot.is_booked:
+        raise HTTPException(status_code=409, detail="Doctor slot is no longer available")
+    slot.is_booked = True
     item = Appointment(user_id=current_user.id, doctor_id=doctor.id, date=payload.date, time=payload.time, consultation_type=payload.consultation_type, fee=doctor.fee, status="upcoming")
     db.add(item)
     db.add(
@@ -203,6 +325,17 @@ async def cancel_appointment(appointment_id: str, current_user: User = Depends(g
     if item is None or item.user_id != current_user.id:
         raise HTTPException(404, "Appointment not found")
     item.status = "cancelled"
+    slot = (
+        await db.execute(
+            select(DoctorSlot).where(
+                DoctorSlot.doctor_id == item.doctor_id,
+                DoctorSlot.day == item.date,
+                DoctorSlot.time == item.time,
+            )
+        )
+    ).scalar_one_or_none()
+    if slot is not None:
+        slot.is_booked = False
     await db.commit()
     return {"id": str(item.id), "status": item.status}
 
@@ -381,6 +514,71 @@ async def list_records(record_type: str | None = None, current_user: User = Depe
     return {"data_label": "নমুনা ডেটা · Sample data", "records": [{"id": str(r.id), "record_type": r.record_type, "title": r.title, "details": r.details, "morning": r.morning, "noon": r.noon, "night": r.night, "record_date": r.record_date} for r in result.scalars().all()] }
 
 
+@router.get("/family", response_model=FamilyMembersResponse)
+async def list_family_members(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    members = (
+        await db.execute(
+            select(FamilyMember)
+            .where(FamilyMember.user_id == current_user.id)
+            .order_by(FamilyMember.created_at)
+        )
+    ).scalars().all()
+    return {
+        "data_label": "Sample data · DEMO",
+        "members": [
+            {
+                "id": str(member.id),
+                "name": member.name,
+                "relationship": member.relationship,
+            }
+            for member in members
+        ],
+    }
+
+
+@router.post(
+    "/family",
+    status_code=201,
+    response_model=FamilyMemberResponse,
+)
+async def create_family_member(
+    payload: FamilyMemberCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    item = FamilyMember(
+        user_id=current_user.id,
+        name=payload.name.strip(),
+        relationship=payload.relationship.strip(),
+    )
+    db.add(item)
+    await db.commit()
+    await db.refresh(item)
+    return {
+        "id": str(item.id),
+        "name": item.name,
+        "relationship": item.relationship,
+        "data_label": "Sample data · DEMO",
+    }
+
+
+@router.delete("/family/{member_id}")
+async def delete_family_member(
+    member_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    member = await db.get(FamilyMember, member_id)
+    if member is None or member.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Family member not found")
+    await db.delete(member)
+    await db.commit()
+    return {"deleted": True}
+
+
 @router.post("/records")
 async def create_record(payload: RecordCreate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     item = HealthRecord(user_id=current_user.id, **payload.model_dump())
@@ -435,6 +633,7 @@ async def create_sos(payload: SosCreate, current_user: User = Depends(get_curren
     pharmacies = (await db.execute(select(Pharmacy).where(Pharmacy.is_active.is_(True)).limit(3))).scalars().all()
     for pharmacy in pharmacies:
         db.add(SosResponse(alert_id=item.id, pharmacy_id=pharmacy.id, status="notified"))
+        await increment_pharmacy_metric(db, pharmacy.id, "sos")
     await db.commit()
     return {"id": str(item.id), "status": item.status, "notified_sample_pharmacies": len(pharmacies), "data_label": "Sample data"}
 

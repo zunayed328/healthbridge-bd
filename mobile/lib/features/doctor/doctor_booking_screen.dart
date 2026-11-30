@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
@@ -16,9 +17,51 @@ class DoctorBookingScreen extends StatefulWidget {
 class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
   late final DemoService _service = widget.service ?? DemoService();
   int _selectedDate = 0;
-  String _selectedTime = '10:30 AM';
+  String _selectedTime = '';
+  List<DoctorTimeSlot> _slots = [];
+  bool _loadingSlots = true;
+  String? _slotError;
   String _consultationType = 'ভিডিও';
   bool _booking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSlots();
+  }
+
+  String _dateForOffset(int offset) {
+    final date = DateTime.now().add(Duration(days: offset));
+    return '${date.year}-${date.month.toString().padLeft(2, '0')}-'
+        '${date.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _loadSlots() async {
+    setState(() {
+      _loadingSlots = true;
+      _slotError = null;
+      _selectedTime = '';
+    });
+    try {
+      final slots = await _service.getDoctorSlots(
+        widget.doctor.id,
+        _dateForOffset(_selectedDate),
+      );
+      if (!mounted) return;
+      final availableSlots = slots.where((slot) => slot.available).toList();
+      setState(() {
+        _slots = slots;
+        _selectedTime = availableSlots.isEmpty ? '' : availableSlots.first.time;
+        _loadingSlots = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _slotError = error.toString().replaceFirst('Exception: ', '');
+        _loadingSlots = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -106,7 +149,10 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                     'শনি'
                   ][date.weekday % 7]}'),
                   selected: selected,
-                  onSelected: (_) => setState(() => _selectedDate = index),
+                  onSelected: (_) {
+                    setState(() => _selectedDate = index);
+                    _loadSlots();
+                  },
                 );
               },
             ),
@@ -114,16 +160,33 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
           const SizedBox(height: 12),
           const Text('সময়', style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: ['10:30 AM', '12:00 PM', '4:30 PM', '7:00 PM']
-                .map((time) => ChoiceChip(
-                      label: Text(time),
-                      selected: _selectedTime == time,
-                      onSelected: (_) => setState(() => _selectedTime = time),
-                    ))
-                .toList(),
-          ),
+          if (_loadingSlots)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: LinearProgressIndicator(),
+            )
+          else if (_slotError != null)
+            ListTile(
+              title: Text(_slotError!),
+              trailing: TextButton(
+                onPressed: _loadSlots,
+                child: const Text('Retry'),
+              ),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              children: _slots.map((slot) {
+                return ChoiceChip(
+                  key: ValueKey('doctor-slot-${slot.time}'),
+                  label: Text(slot.time),
+                  selected: _selectedTime == slot.time,
+                  onSelected: slot.available
+                      ? (_) => setState(() => _selectedTime = slot.time)
+                      : null,
+                );
+              }).toList(),
+            ),
           const SizedBox(height: 12),
           const Text('পরামর্শের ধরন',
               style: TextStyle(fontWeight: FontWeight.bold)),
@@ -139,14 +202,15 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
           ),
           const SizedBox(height: 20),
           ElevatedButton(
-            onPressed: _booking
+            onPressed: _booking ||
+                    _loadingSlots ||
+                    _selectedTime.isEmpty ||
+                    _slotError != null
                 ? null
                 : () async {
                     setState(() => _booking = true);
                     try {
-                      final nowDate = now.add(Duration(days: _selectedDate));
-                      final date =
-                          '${nowDate.year}-${nowDate.month.toString().padLeft(2, '0')}-${nowDate.day.toString().padLeft(2, '0')}';
+                      final date = _dateForOffset(_selectedDate);
                       final appointment = await _service.createAppointment(
                         doctorId: widget.doctor.id,
                         date: date,
@@ -164,11 +228,16 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                           ),
                         ),
                       );
-                    } catch (_) {
+                    } catch (error) {
                       if (!context.mounted) return;
+                      final message = error is DioException &&
+                              error.response?.statusCode == 409
+                          ? 'এই সময়টি ইতিমধ্যে বুক হয়েছে / Slot just booked'
+                          : 'বুকিং সম্পন্ন হয়নি / Booking failed: $error';
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('বুকিং সম্পন্ন হয়নি')),
+                        SnackBar(content: Text(message)),
                       );
+                      await _loadSlots();
                     } finally {
                       if (mounted) setState(() => _booking = false);
                     }

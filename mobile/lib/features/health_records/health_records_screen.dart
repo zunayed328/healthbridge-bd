@@ -16,6 +16,7 @@ class HealthRecordsScreen extends StatefulWidget {
 class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
   late final DemoService _service = widget.service ?? DemoService();
   List<Map<String, dynamic>> _records = [];
+  List<Map<String, dynamic>> _familyMembers = [];
   bool _loading = true;
   String? _error;
 
@@ -32,8 +33,12 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
     });
     try {
       final records = await _service.getRecords();
+      final familyMembers = await _service.getFamilyMembers();
       if (!context.mounted) return;
-      setState(() => _records = records);
+      setState(() {
+        _records = records;
+        _familyMembers = familyMembers;
+      });
     } catch (_) {
       if (!context.mounted) return;
       setState(
@@ -44,56 +49,97 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
     }
   }
 
-  Future<void> _addRecord() async {
-    final title = TextEditingController();
-    final details = TextEditingController();
-    String type = 'prescription';
+  Future<void> _addRecord({bool medicineReminderOnly = false}) async {
+    var titleValue = '';
+    var detailsValue = '';
+    String type = medicineReminderOnly ? 'medicine' : 'prescription';
+    var morning = false;
+    var noon = false;
+    var night = false;
     await showDialog<void>(
       context: context,
       builder: (_) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
           title: Text(AppStrings.text(context, 'records.add')),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                initialValue: type,
-                items: const [
-                  DropdownMenuItem(
-                      value: 'prescription', child: Text('Prescription')),
-                  DropdownMenuItem(value: 'medicine', child: Text('Medicine')),
-                  DropdownMenuItem(value: 'vaccine', child: Text('Vaccine')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!medicineReminderOnly)
+                  DropdownButtonFormField<String>(
+                    initialValue: type,
+                    items: const [
+                      DropdownMenuItem(
+                          value: 'prescription', child: Text('Prescription')),
+                      DropdownMenuItem(
+                          value: 'medicine', child: Text('Medicine')),
+                      DropdownMenuItem(
+                          value: 'vaccine', child: Text('Vaccine')),
+                    ],
+                    onChanged: (value) =>
+                        setDialogState(() => type = value ?? 'prescription'),
+                  ),
+                TextField(
+                  onChanged: (value) => titleValue = value,
+                  decoration: const InputDecoration(labelText: 'শিরোনাম'),
+                ),
+                TextField(
+                  onChanged: (value) => detailsValue = value,
+                  decoration: const InputDecoration(labelText: 'বিবরণ'),
+                ),
+                if (medicineReminderOnly || type == 'medicine') ...[
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('সকাল / Morning'),
+                    value: morning,
+                    onChanged: (value) =>
+                        setDialogState(() => morning = value ?? false),
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('দুপুর / Noon'),
+                    value: noon,
+                    onChanged: (value) =>
+                        setDialogState(() => noon = value ?? false),
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('রাত / Night'),
+                    value: night,
+                    onChanged: (value) =>
+                        setDialogState(() => night = value ?? false),
+                  ),
                 ],
-                onChanged: (value) =>
-                    setDialogState(() => type = value ?? 'prescription'),
-              ),
-              TextField(
-                  controller: title,
-                  decoration: const InputDecoration(labelText: 'শিরোনাম')),
-              TextField(
-                  controller: details,
-                  decoration: const InputDecoration(labelText: 'বিবরণ')),
-            ],
+              ],
+            ),
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('বাতিল')),
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('বাতিল'),
+            ),
             ElevatedButton(
               onPressed: () async {
                 try {
                   await _service.createRecord({
                     'record_type': type,
-                    'title': title.text,
-                    'details': details.text,
+                    'title': titleValue,
+                    'details': detailsValue,
+                    'morning': morning,
+                    'noon': noon,
+                    'night': night,
                   });
                   if (!dialogContext.mounted) return;
                   Navigator.pop(dialogContext);
                   await _load();
-                } catch (_) {
+                } catch (error) {
                   if (!dialogContext.mounted) return;
                   ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    const SnackBar(content: Text('রেকর্ড সংরক্ষণ করা যায়নি')),
+                    SnackBar(
+                      content: Text(
+                        error.toString().replaceFirst('Exception: ', ''),
+                      ),
+                    ),
                   );
                 }
               },
@@ -105,126 +151,265 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(AppStrings.text(context, 'records.title')),
-        actions: [
-          IconButton(onPressed: _addRecord, icon: const Icon(Icons.add)),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(AppStrings.text(context, 'records.sample'),
-                style: const TextStyle(color: AppColors.textSecondary)),
-          ),
-          Expanded(
-            child: ListStateView(
-              loading: _loading,
-              error: _error,
-              isEmpty: !_loading && _error == null && _records.isEmpty,
-              onRetry: _load,
-              emptyMessage: AppStrings.text(context, 'records.none'),
-              child: ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: _records.length,
-                itemBuilder: (_, index) {
-                  final record = _records[index];
-                  final id = record['id']?.toString() ?? '';
-                  return Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(record['title']?.toString() ?? '',
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.bold)),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline),
-                                onPressed: () async {
-                                  final messenger =
-                                      ScaffoldMessenger.of(context);
-                                  final errorMessage = AppStrings.text(
-                                    context,
-                                    'records.delete_failed',
-                                  );
-                                  try {
-                                    await _service.deleteRecord(id);
-                                    await _load();
-                                  } catch (_) {
-                                    if (!mounted) return;
-                                    messenger.showSnackBar(
-                                      SnackBar(
-                                        content: Text(errorMessage),
-                                      ),
-                                    );
-                                  }
-                                },
-                              ),
-                            ],
-                          ),
-                          Text(record['details']?.toString() ?? ''),
-                          if (record['record_type'] == 'medicine')
-                            Row(
-                              children: [
-                                for (final period in [
-                                  'morning',
-                                  'noon',
-                                  'night'
-                                ])
-                                  Expanded(
-                                    child: FilterChip(
-                                      label: Text({
-                                        'morning': 'সকাল',
-                                        'noon': 'দুপুর',
-                                        'night': 'রাত',
-                                      }[period]!),
-                                      selected:
-                                          record[period] as bool? ?? false,
-                                      onSelected: (value) async {
-                                        final messenger =
-                                            ScaffoldMessenger.of(context);
-                                        final errorMessage = AppStrings.text(
-                                          context,
-                                          'records.update_failed',
-                                        );
-                                        try {
-                                          await _service.updateRecord(
-                                            id,
-                                            {period: value},
-                                          );
-                                          await _load();
-                                        } catch (_) {
-                                          if (!mounted) return;
-                                          messenger.showSnackBar(
-                                            SnackBar(
-                                              content: Text(errorMessage),
-                                            ),
-                                          );
-                                        }
-                                      },
-                                    ),
-                                  ),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+  Future<void> _addFamilyMember() async {
+    var nameValue = '';
+    var relationshipValue = '';
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('পরিবারের সদস্য যোগ / Add family member'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              onChanged: (value) => nameValue = value,
+              decoration: const InputDecoration(labelText: 'নাম / Name'),
+            ),
+            TextField(
+              onChanged: (value) => relationshipValue = value,
+              decoration: const InputDecoration(
+                labelText: 'সম্পর্ক / Relationship',
               ),
             ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('বাতিল / Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              if (nameValue.trim().isEmpty ||
+                  relationshipValue.trim().isEmpty) {
+                return;
+              }
+              try {
+                await _service.createFamilyMember(
+                  name: nameValue.trim(),
+                  relationship: relationshipValue.trim(),
+                );
+                if (!dialogContext.mounted) return;
+                Navigator.pop(dialogContext);
+                await _load();
+              } catch (error) {
+                if (!dialogContext.mounted) return;
+                ScaffoldMessenger.of(dialogContext).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      error.toString().replaceFirst('Exception: ', ''),
+                    ),
+                  ),
+                );
+              }
+            },
+            child: const Text('সংরক্ষণ / Save'),
           ),
         ],
       ),
     );
   }
+
+  Future<void> _deleteFamilyMember(String id) async {
+    try {
+      await _service.deleteFamilyMember(id);
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(AppStrings.text(context, 'records.title')),
+          actions: [
+            PopupMenuButton<String>(
+              tooltip: 'Add',
+              onSelected: (value) {
+                if (value == 'family') {
+                  _addFamilyMember();
+                } else {
+                  _addRecord(medicineReminderOnly: value == 'reminder');
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                    value: 'record', child: Text('Add health record')),
+                PopupMenuItem(
+                    value: 'family', child: Text('Add family member')),
+                PopupMenuItem(
+                    value: 'reminder', child: Text('Add medicine reminder')),
+              ],
+              icon: const Icon(Icons.add),
+            ),
+          ],
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Records'),
+              Tab(text: 'Family'),
+              Tab(text: 'Reminders'),
+            ],
+          ),
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(
+                AppStrings.text(context, 'records.sample'),
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _recordsList(),
+                  _familyList(),
+                  _recordsList(remindersOnly: true),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _recordsList({bool remindersOnly = false}) {
+    final records = remindersOnly
+        ? _records
+            .where((record) => record['record_type'] == 'medicine')
+            .toList()
+        : _records;
+    return ListStateView(
+      loading: _loading,
+      error: _error,
+      isEmpty: !_loading && _error == null && records.isEmpty,
+      onRetry: _load,
+      emptyMessage: remindersOnly
+          ? 'No medicine reminders saved.'
+          : AppStrings.text(context, 'records.none'),
+      child: ListView.builder(
+        padding: const EdgeInsets.all(12),
+        itemCount: records.length,
+        itemBuilder: (_, index) {
+          final record = records[index];
+          final id = record['id']?.toString() ?? '';
+          return Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          record['title']?.toString() ?? '',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          try {
+                            await _service.deleteRecord(id);
+                            await _load();
+                          } catch (error) {
+                            if (!mounted) return;
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  error.toString().replaceFirst(
+                                        'Exception: ',
+                                        '',
+                                      ),
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  Text(record['details']?.toString() ?? ''),
+                  if (record['record_type'] == 'medicine')
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final period in ['morning', 'noon', 'night'])
+                          FilterChip(
+                            label: Text({
+                              'morning': 'সকাল · Morning',
+                              'noon': 'দুপুর · Noon',
+                              'night': 'রাত · Night',
+                            }[period]!),
+                            selected: record[period] as bool? ?? false,
+                            onSelected: (value) async {
+                              final messenger = ScaffoldMessenger.of(context);
+                              try {
+                                await _service
+                                    .updateRecord(id, {period: value});
+                                await _load();
+                              } catch (error) {
+                                if (!mounted) return;
+                                messenger.showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      error.toString().replaceFirst(
+                                            'Exception: ',
+                                            '',
+                                          ),
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _familyList() => ListStateView(
+        loading: _loading,
+        error: _error,
+        isEmpty: !_loading && _error == null && _familyMembers.isEmpty,
+        onRetry: _load,
+        emptyMessage: 'No family members added.',
+        child: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            for (final member in _familyMembers)
+              Card(
+                child: ListTile(
+                  title: Text(member['name']?.toString() ?? ''),
+                  subtitle: Text(member['relationship']?.toString() ?? ''),
+                  trailing: IconButton(
+                    tooltip: 'Remove family member',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () =>
+                        _deleteFamilyMember(member['id'].toString()),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
 }

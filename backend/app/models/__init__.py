@@ -5,6 +5,12 @@ from app.models.pharmacy import Pharmacy
 from app.models.medicine import MedicineCatalog, PharmacyInventory
 from app.models.suspicious_report import SuspiciousReport
 from app.models.inventory_event import InventoryEvent
+from app.models.owner_features import (
+    DoctorSlot,
+    FamilyMember,
+    MockWhatsAppCommand,
+    PharmacyDailyMetric,
+)
 from app.models.design_batch2 import (
     DemoDoctor,
     UserProfile,
@@ -31,6 +37,10 @@ __all__ = [
     "PharmacyInventory",
     "SuspiciousReport",
     "InventoryEvent",
+    "DoctorSlot",
+    "FamilyMember",
+    "MockWhatsAppCommand",
+    "PharmacyDailyMetric",
     "NotificationRead",
     "NotifyMeRequest",
 ]

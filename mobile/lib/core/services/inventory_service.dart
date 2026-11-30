@@ -268,4 +268,32 @@ class InventoryService {
       );
     }
   }
+
+  Future<void> updatePharmacyInventory({
+    required String pharmacyId,
+    required String medicineId,
+    required String stockStatus,
+    required int quantity,
+    double? pricePerUnit,
+  }) async {
+    try {
+      await _dio.post(
+        '/inventory/pharmacy/$pharmacyId/update',
+        data: {
+          'medicine_id': medicineId,
+          'stock_status': stockStatus,
+          'quantity': quantity,
+          'price_per_unit': pricePerUnit,
+          'update_source': 'manual',
+        },
+      );
+    } on DioException catch (error) {
+      final detail =
+          error.response?.data is Map ? error.response?.data['detail'] : null;
+      throw Exception(
+        'Failed to update pharmacy stock: '
+        '${detail ?? error.message ?? 'Request failed'}',
+      );
+    }
+  }
 }

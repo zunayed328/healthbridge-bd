@@ -28,6 +28,10 @@
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>HealthBridge uses your location to show nearby sample doctors and pharmacies and to include your location in an SOS request.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>HealthBridge lets you capture a prescription image for local demo display.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>HealthBridge lets you select a prescription image for local demo display.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
