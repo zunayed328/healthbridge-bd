@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'core/services/auth_service.dart';
 import 'shared/theme/app_theme.dart';
@@ -32,6 +33,11 @@ class HealthBridgeApp extends StatelessWidget {
         theme: AppTheme.lightTheme,
         locale: Locale(appLocaleController.languageCode),
         supportedLocales: const [Locale('bn'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         home: const StartupScreen(),
       ),
     );

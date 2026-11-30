@@ -52,6 +52,23 @@ void main() {
     expect(find.text('Scanner'), findsNothing);
   });
 
+  testWidgets('Login has MaterialLocalizations in Bangla and English',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const HealthBridgeApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    for (final language in ['bn', 'en']) {
+      await appLocaleController.applyServerLanguage(language);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('Find Doctor opens from the shared navigation',
       (WidgetTester tester) async {
     await _pumpMainNavigation(tester);
