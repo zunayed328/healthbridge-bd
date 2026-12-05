@@ -140,12 +140,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          'Create your patient account to get started',
+          'রোগী অ্যাকাউন্ট তৈরি করুন / Create your patient account',
           textAlign: TextAlign.center,
           style: GoogleFonts.poppins(
             fontSize: 13,
             color: AppColors.textSecondary,
           ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'ডাক্তার ও ফার্মেসি অ্যাকাউন্ট প্রশাসক থেকে নিতে হবে · '
+          'Doctor and Pharmacy accounts are provisioned by an administrator.',
+          textAlign: TextAlign.center,
         ),
       ],
     );

@@ -412,6 +412,11 @@ async def update_pharmacy_inventory(
         stock_status=inventory.stock_status,
         stock_status_icon=status_info.icon,
         quantity=inventory.quantity,
+        price_per_unit=(
+            float(inventory.price_per_unit)
+            if inventory.price_per_unit is not None
+            else None
+        ),
         last_updated=inventory.last_updated,
     )
 

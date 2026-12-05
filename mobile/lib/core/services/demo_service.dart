@@ -328,6 +328,24 @@ class DemoService {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
+  Future<List<Map<String, dynamic>>> getPharmacyOwnerOrders() async {
+    final response = await _dio.get('/pharmacy-owner/orders');
+    final orders = response.data['orders'] as List<dynamic>? ?? [];
+    return orders
+        .map((order) => Map<String, dynamic>.from(order as Map))
+        .toList();
+  }
+
+  Future<void> updatePharmacyOwnerOrderStatus(
+    String orderId,
+    String status,
+  ) async {
+    await _dio.patch(
+      '/pharmacy-owner/orders/$orderId',
+      data: {'status': status},
+    );
+  }
+
   Future<void> acceptOwnerSos(String alertId) async {
     await _dio.post('/pharmacy-owner/sos/$alertId/accept');
   }
@@ -344,11 +362,18 @@ class DemoService {
   }
 
   Future<Map<String, dynamic>> createOrder({
+    required String pharmacyId,
     required List<Map<String, dynamic>> items,
     required int total,
   }) async {
-    final response =
-        await _dio.post('/demo/orders', data: {'items': items, 'total': total});
+    final response = await _dio.post(
+      '/demo/orders',
+      data: {
+        'pharmacy_id': pharmacyId,
+        'items': items,
+        'total': total,
+      },
+    );
     return Map<String, dynamic>.from(response.data as Map);
   }
 

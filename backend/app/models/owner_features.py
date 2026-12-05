@@ -63,6 +63,7 @@ class PharmacyDailyMetric(Base, TimestampMixin):
     day: Mapped[date] = mapped_column(Date, nullable=False)
     views: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     searches: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    orders: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     sos: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 

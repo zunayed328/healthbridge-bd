@@ -9,7 +9,7 @@ from enum import Enum
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class StockStatus(str, Enum):
@@ -93,8 +93,8 @@ class PharmacyInventoryListResponse(BaseModel):
 class InventoryUpdateRequest(BaseModel):
     medicine_id: UUID
     stock_status: StockStatus
-    quantity: Optional[int] = None
-    price_per_unit: Optional[float] = None
+    quantity: Optional[int] = Field(default=None, ge=0)
+    price_per_unit: Optional[float] = Field(default=None, ge=0)
     notes: Optional[str] = None
     update_source: str = "manual"
 
@@ -107,6 +107,7 @@ class InventoryUpdateResponse(BaseModel):
     stock_status: str
     stock_status_icon: str
     quantity: Optional[int] = None
+    price_per_unit: Optional[float] = None
     last_updated: datetime
 
     model_config = ConfigDict(from_attributes=True)

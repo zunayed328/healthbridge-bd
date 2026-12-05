@@ -31,6 +31,7 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
   final _searchController = TextEditingController();
   late final _medicineService = widget.medicineService ?? MedicineService();
   late final _inventoryService = widget.inventoryService ?? InventoryService();
+  late final _locationService = widget.locationService ?? LocationService();
   late final _demoService = widget.demoService ?? DemoService();
   List<MedicineModel> _medicines = [];
   bool _isLoading = false;
@@ -57,6 +58,84 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
         _error = 'Could not connect to server. Make sure backend is running.';
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _placeOrder(MedicineModel medicine) async {
+    try {
+      final location = await _locationService.getUserLocation();
+      final availability = await _inventoryService.getMedicineAvailability(
+        medicine.id,
+        lat: location.latitude,
+        lng: location.longitude,
+      );
+      final pharmacies = availability
+          .where((item) =>
+              item.pharmacyId.isNotEmpty &&
+              item.stockStatus != StockStatus.outOfStock)
+          .toList();
+      if (!mounted) return;
+      if (pharmacies.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content:
+                Text('এই ওষুধের জন্য কোনো ফার্মেসি নেই · No pharmacy found'),
+          ),
+        );
+        return;
+      }
+
+      final pharmacy = await showModalBottomSheet<MedicineAvailability>(
+        context: context,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const ListTile(
+                title: Text('ফার্মেসি বাছাই করুন / Choose a pharmacy'),
+                subtitle: Text('নমুনা ডেটা · Sample data'),
+              ),
+              for (final item in pharmacies)
+                ListTile(
+                  leading: const Icon(Icons.local_pharmacy_outlined),
+                  title: Text(item.pharmacyName),
+                  subtitle: Text(
+                    '${item.stockStatusLabel}'
+                    '${item.pharmacyAddress == null ? '' : ' · ${item.pharmacyAddress}'}',
+                  ),
+                  onTap: () => Navigator.pop(context, item),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (pharmacy == null || !mounted) return;
+
+      await _demoService.createOrder(
+        pharmacyId: pharmacy.pharmacyId,
+        items: [
+          {'name': medicine.brandName, 'quantity': 1},
+        ],
+        total: medicine.mrp?.toInt() ?? 0,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'ডেমো অর্ডার তৈরি হয়েছে · Demo order; no real payment',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'অর্ডার তৈরি করা যায়নি · Could not create order: $error',
+          ),
+        ),
+      );
     }
   }
 
@@ -295,25 +374,7 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
                 SizedBox(
                   width: 84,
                   child: ElevatedButton(
-                    onPressed: () async {
-                      final total = medicine.mrp?.toInt() ?? 0;
-                      await _demoService.createOrder(
-                        items: [
-                          {
-                            'name': medicine.brandName,
-                            'quantity': 1,
-                          }
-                        ],
-                        total: total,
-                      );
-                      if (!mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                              'ডেমো অর্ডার তৈরি হয়েছে · Demo payment. No real money is charged.'),
-                        ),
-                      );
-                    },
+                    onPressed: () => _placeOrder(medicine),
                     child: const Text('অর্ডার'),
                   ),
                 ),

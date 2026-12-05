@@ -87,6 +87,7 @@ class RecordUpdate(BaseModel):
 class OrderCreate(BaseModel):
     items: list[dict]
     total: int
+    pharmacy_id: uuid.UUID | None = None
 
 
 class DemoPaymentCreate(BaseModel):
@@ -611,17 +612,23 @@ async def delete_record(record_id: str, current_user: User = Depends(get_current
 
 @router.post("/orders")
 async def create_order(payload: OrderCreate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    item = MedicineOrder(user_id=current_user.id, items=json.dumps(payload.items), total=payload.total, status="placed")
+    if payload.pharmacy_id is not None:
+        pharmacy = await db.get(Pharmacy, payload.pharmacy_id)
+        if pharmacy is None or not pharmacy.is_active:
+            raise HTTPException(status_code=404, detail="Pharmacy not found")
+    item = MedicineOrder(user_id=current_user.id, pharmacy_id=payload.pharmacy_id, items=json.dumps(payload.items), total=payload.total, status="placed")
     db.add(item)
+    if payload.pharmacy_id is not None:
+        await increment_pharmacy_metric(db, payload.pharmacy_id, "orders")
     await db.commit()
     await db.refresh(item)
-    return {"id": str(item.id), "status": item.status, "total": item.total, "notice": "Demo payment. No real money is charged.", "data_label": "নমুনা ডেটা · Sample data"}
+    return {"id": str(item.id), "pharmacy_id": str(item.pharmacy_id) if item.pharmacy_id else None, "status": item.status, "total": item.total, "notice": "Demo payment. No real money is charged.", "data_label": "নমুনা ডেটা · Sample data"}
 
 
 @router.get("/orders")
 async def list_orders(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(MedicineOrder).where(MedicineOrder.user_id == current_user.id).order_by(MedicineOrder.created_at.desc()))
-    return {"data_label": "নমুনা ডেটা · Sample data", "orders": [{"id": str(r.id), "items": json.loads(r.items), "total": r.total, "status": r.status, "notice": r.demo_payment_notice, "created_at": r.created_at.isoformat() if r.created_at else None} for r in result.scalars().all()] }
+    return {"data_label": "নমুনা ডেটা · Sample data", "orders": [{"id": str(r.id), "pharmacy_id": str(getattr(r, "pharmacy_id", None)) if getattr(r, "pharmacy_id", None) else None, "items": json.loads(r.items), "total": r.total, "status": r.status, "notice": r.demo_payment_notice, "created_at": r.created_at.isoformat() if r.created_at else None} for r in result.scalars().all()] }
 
 
 @router.post("/sos")

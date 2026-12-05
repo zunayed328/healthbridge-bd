@@ -11,7 +11,7 @@ import '../notifications/notifications_screen.dart';
 import '../orders/orders_screen.dart';
 import '../sos/blood_request_screen.dart';
 import '../sos/sos_screen.dart';
-import '../pharmacy/nearby_pharmacies_screen.dart';
+import '../pharmacy/pharmacy_profile_screen.dart';
 import 'edit_profile_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -226,35 +226,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
             avatar: Icon(Icons.science_outlined, size: 18),
             label: Text('নমুনা ডেটা · Sample data'),
           ),
-          Card(
-            child: ListTile(
-              leading: const CircleAvatar(
-                backgroundColor: AppColors.primaryLight,
-                child: Icon(Icons.person_outline, color: AppColors.primary),
-              ),
-              title: Text(AppStrings.text(context, 'settings.edit_profile')),
-              subtitle: const Text('আপনার প্রোফাইল তথ্য দেখুন ও সম্পাদনা করুন'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => EditProfileScreen(service: _demo),
+          if (widget.role == 'pharmacy')
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.local_pharmacy_outlined,
+                    color: AppColors.primary),
+                title: const Text('ফার্মেসি প্রোফাইল / Pharmacy profile'),
+                subtitle: const Text('ঠিকানা, সময় ও অবস্থান সম্পাদনা করুন'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const PharmacyProfileScreen(),
+                  ),
                 ),
               ),
             ),
-          ),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.receipt_long, color: AppColors.primary),
-              title: Text(AppStrings.text(context, 'settings.payment_history')),
-              subtitle: const Text('DEMO · কোনো বাস্তব লেনদেন নয়'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => PaymentHistoryScreen(service: _demo),
+          if (widget.role != 'pharmacy')
+            Card(
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: AppColors.primaryLight,
+                  child: Icon(Icons.person_outline, color: AppColors.primary),
+                ),
+                title: Text(AppStrings.text(context, 'settings.edit_profile')),
+                subtitle:
+                    const Text('আপনার প্রোফাইল তথ্য দেখুন ও সম্পাদনা করুন'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => EditProfileScreen(service: _demo),
+                  ),
                 ),
               ),
             ),
-          ),
+          if (widget.role != 'pharmacy')
+            Card(
+              child: ListTile(
+                leading:
+                    const Icon(Icons.receipt_long, color: AppColors.primary),
+                title:
+                    Text(AppStrings.text(context, 'settings.payment_history')),
+                subtitle: const Text('DEMO · কোনো বাস্তব লেনদেন নয়'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PaymentHistoryScreen(service: _demo),
+                  ),
+                ),
+              ),
+            ),
           Card(
             child: ListTile(
               leading:
@@ -291,48 +311,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   : 'Change password',
             ),
           ),
-          const Divider(height: 32),
-          Text(
-            AppStrings.text(context, 'more.title'),
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-          ),
-          _moreEntry(
-            context,
-            AppStrings.text(context, 'settings.orders'),
-            Icons.shopping_bag_outlined,
-            const OrdersScreen(),
-          ),
-          _moreEntry(
-            context,
-            AppStrings.text(context, 'appointments.title'),
-            Icons.event_note_outlined,
-            AppointmentsScreen(service: _demo),
-          ),
-          _moreEntry(
-            context,
-            AppStrings.text(context, 'settings.notifications_page'),
-            Icons.notifications_none_outlined,
-            const NotificationsScreen(),
-          ),
-          _moreEntry(
-            context,
-            AppStrings.text(context, 'settings.blood'),
-            Icons.bloodtype_outlined,
-            BloodRequestScreen(service: _demo),
-          ),
-          _moreEntry(
-            context,
-            AppStrings.text(context, 'settings.sos'),
-            Icons.emergency_outlined,
-            SosScreen(service: _demo),
-          ),
-          if (widget.role == 'pharmacy')
+          if (widget.role != 'pharmacy') ...[
+            const Divider(height: 32),
+            Text(
+              AppStrings.text(context, 'more.title'),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
             _moreEntry(
               context,
-              AppStrings.text(context, 'settings.pharmacy_stock'),
-              Icons.inventory_2_outlined,
-              const NearbyPharmaciesScreen(),
+              AppStrings.text(context, 'settings.orders'),
+              Icons.shopping_bag_outlined,
+              const OrdersScreen(),
             ),
+            _moreEntry(
+              context,
+              AppStrings.text(context, 'appointments.title'),
+              Icons.event_note_outlined,
+              AppointmentsScreen(service: _demo),
+            ),
+            _moreEntry(
+              context,
+              AppStrings.text(context, 'settings.notifications_page'),
+              Icons.notifications_none_outlined,
+              const NotificationsScreen(),
+            ),
+            _moreEntry(
+              context,
+              AppStrings.text(context, 'settings.blood'),
+              Icons.bloodtype_outlined,
+              BloodRequestScreen(service: _demo),
+            ),
+            _moreEntry(
+              context,
+              AppStrings.text(context, 'settings.sos'),
+              Icons.emergency_outlined,
+              SosScreen(service: _demo),
+            ),
+          ],
         ],
       ),
     );

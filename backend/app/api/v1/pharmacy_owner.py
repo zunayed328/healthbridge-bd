@@ -1,21 +1,44 @@
 import uuid
-from datetime import datetime, timezone
+import json
+from datetime import date, datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
-from app.models.design_batch2 import BloodRequest, DemoNotification, SosAlert, SosResponse
+from app.core.pharmacy_metrics import increment_pharmacy_metric
+from app.api.v1.inventory import update_pharmacy_inventory
+from app.models.design_batch2 import (
+    BloodRequest,
+    DemoNotification,
+    MedicineOrder,
+    SosAlert,
+    SosResponse,
+)
 from app.models.inventory_event import InventoryEvent
 from app.models.medicine import MedicineCatalog, PharmacyInventory
 from app.models.owner_features import MockWhatsAppCommand, PharmacyDailyMetric
 from app.models.pharmacy import Pharmacy
 from app.models.user import User
+from app.schemas.inventory import (
+    InventoryUpdateRequest,
+    InventoryUpdateResponse,
+    StockStatus,
+)
 from app.schemas.owner_features import (
     PharmacyOwnerBloodAccept,
+    PharmacyOwnerCatalogResponse,
+    PharmacyOwnerDailyAnalytics,
     PharmacyOwnerDashboard,
+    PharmacyOwnerInventoryItem,
+    PharmacyOwnerInventoryList,
+    PharmacyOwnerInventoryUpdate,
+    PharmacyOwnerOrderStatusUpdate,
+    PharmacyOwnerOrdersResponse,
+    PharmacyOwnerProfile,
+    PharmacyOwnerProfileUpdate,
 )
 
 router = APIRouter(prefix="/pharmacy-owner", tags=["Pharmacy owner"])
@@ -35,6 +58,352 @@ async def _owned_pharmacy(db: AsyncSession, user: User) -> Pharmacy:
     if pharmacy is None:
         raise HTTPException(status_code=404, detail="No pharmacy is assigned to this account")
     return pharmacy
+
+
+def _pharmacy_profile(pharmacy: Pharmacy) -> dict:
+    return {
+        "id": str(pharmacy.id),
+        "name": pharmacy.name,
+        "address": pharmacy.address,
+        "area": pharmacy.area,
+        "city": pharmacy.city,
+        "phone": pharmacy.phone,
+        "opening_hours": pharmacy.opening_hours,
+        "latitude": float(pharmacy.latitude) if pharmacy.latitude is not None else None,
+        "longitude": float(pharmacy.longitude) if pharmacy.longitude is not None else None,
+    }
+
+
+@router.get("/profile", response_model=PharmacyOwnerProfile)
+async def get_owner_profile(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    pharmacy = await _owned_pharmacy(db, current_user)
+    return _pharmacy_profile(pharmacy)
+
+
+@router.patch("/profile", response_model=PharmacyOwnerProfile)
+async def update_owner_profile(
+    payload: PharmacyOwnerProfileUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    pharmacy = await _owned_pharmacy(db, current_user)
+    updates = payload.model_dump(exclude_unset=True)
+    if any(updates.get(field) is None for field in ("name", "city") if field in updates):
+        raise HTTPException(status_code=422, detail="Pharmacy name and city cannot be empty")
+    latitude = updates.get(
+        "latitude",
+        float(pharmacy.latitude) if pharmacy.latitude is not None else None,
+    )
+    longitude = updates.get(
+        "longitude",
+        float(pharmacy.longitude) if pharmacy.longitude is not None else None,
+    )
+    if (latitude is None) != (longitude is None):
+        raise HTTPException(
+            status_code=422,
+            detail="Latitude and longitude must be provided or cleared together",
+        )
+
+    for field in ("name", "address", "area", "city", "phone", "opening_hours"):
+        if field in updates:
+            setattr(pharmacy, field, updates[field])
+    if "latitude" in updates or "longitude" in updates:
+        pharmacy.latitude = latitude
+        pharmacy.longitude = longitude
+        pharmacy.location = (
+            func.ST_SetSRID(func.ST_MakePoint(longitude, latitude), 4326)
+            if latitude is not None
+            else None
+        )
+    await db.commit()
+    await db.refresh(pharmacy)
+    return _pharmacy_profile(pharmacy)
+
+
+@router.get("/catalog", response_model=PharmacyOwnerCatalogResponse)
+async def search_owner_catalog(
+    q: str | None = Query(None, min_length=1),
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await _owned_pharmacy(db, current_user)
+    query = select(MedicineCatalog).where(MedicineCatalog.is_active.is_(True))
+    if q is not None:
+        search = f"%{q.strip()}%"
+        query = query.where(
+            or_(
+                MedicineCatalog.brand_name.ilike(search),
+                MedicineCatalog.generic_name.ilike(search),
+                MedicineCatalog.manufacturer.ilike(search),
+            )
+        )
+    medicines = (
+        await db.execute(
+            query.order_by(MedicineCatalog.brand_name).offset(offset).limit(limit)
+        )
+    ).scalars().all()
+    return {
+        "data_label": "Sample data",
+        "medicines": [
+            {
+                "id": str(medicine.id),
+                "brand_name": medicine.brand_name,
+                "generic_name": medicine.generic_name,
+                "manufacturer": medicine.manufacturer,
+                "strength": medicine.strength,
+                "dosage_form": medicine.dosage_form,
+                "mrp": float(medicine.mrp) if medicine.mrp is not None else None,
+                "requires_prescription": medicine.requires_prescription,
+            }
+            for medicine in medicines
+        ],
+    }
+
+
+def _owner_inventory_item(inventory: PharmacyInventory, medicine: MedicineCatalog) -> dict:
+    price = (
+        inventory.price_per_unit
+        if inventory.price_per_unit is not None
+        else inventory.price
+    )
+    return {
+        "inventory_id": str(inventory.id),
+        "medicine_id": str(medicine.id),
+        "brand_name": medicine.brand_name,
+        "generic_name": medicine.generic_name,
+        "strength": medicine.strength,
+        "dosage_form": medicine.dosage_form,
+        "stock_status": inventory.stock_status,
+        "quantity": inventory.quantity,
+        "price_per_unit": float(price) if price is not None else None,
+        "last_updated": inventory.last_updated.isoformat(),
+    }
+
+
+@router.get("/inventory", response_model=PharmacyOwnerInventoryList)
+async def list_owner_inventory(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    pharmacy = await _owned_pharmacy(db, current_user)
+    rows = (
+        await db.execute(
+            select(PharmacyInventory, MedicineCatalog)
+            .join(MedicineCatalog, MedicineCatalog.id == PharmacyInventory.medicine_id)
+            .where(PharmacyInventory.pharmacy_id == pharmacy.id)
+            .order_by(MedicineCatalog.brand_name)
+        )
+    ).all()
+    return {
+        "pharmacy_id": str(pharmacy.id),
+        "pharmacy_name": pharmacy.name,
+        "inventory": [
+            _owner_inventory_item(inventory, medicine)
+            for inventory, medicine in rows
+        ],
+    }
+
+
+@router.get(
+    "/inventory/{medicine_id}",
+    response_model=PharmacyOwnerInventoryItem,
+)
+async def get_owner_inventory_item(
+    medicine_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    pharmacy = await _owned_pharmacy(db, current_user)
+    row = (
+        await db.execute(
+            select(PharmacyInventory, MedicineCatalog)
+            .join(MedicineCatalog, MedicineCatalog.id == PharmacyInventory.medicine_id)
+            .where(
+                PharmacyInventory.pharmacy_id == pharmacy.id,
+                PharmacyInventory.medicine_id == medicine_id,
+            )
+        )
+    ).one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Inventory item not found")
+    return _owner_inventory_item(*row)
+
+
+@router.put(
+    "/inventory/{medicine_id}",
+    response_model=InventoryUpdateResponse,
+)
+async def update_owner_inventory_item(
+    medicine_id: uuid.UUID,
+    payload: PharmacyOwnerInventoryUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    pharmacy = await _owned_pharmacy(db, current_user)
+    return await update_pharmacy_inventory(
+        pharmacy.id,
+        InventoryUpdateRequest(
+            medicine_id=medicine_id,
+            stock_status=StockStatus(payload.stock_status),
+            quantity=payload.quantity,
+            price_per_unit=payload.price_per_unit,
+            notes=payload.notes,
+            update_source=payload.update_source,
+        ),
+        db,
+        current_user,
+    )
+
+
+@router.get("/orders", response_model=PharmacyOwnerOrdersResponse)
+async def list_owner_orders(
+    status: str | None = Query(
+        None, pattern="^(placed|accepted|ready|delivered|rejected)$"
+    ),
+    limit: int = Query(50, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    pharmacy = await _owned_pharmacy(db, current_user)
+    query = select(MedicineOrder).where(
+        MedicineOrder.pharmacy_id == pharmacy.id
+    )
+    if status is not None:
+        query = query.where(MedicineOrder.status == status)
+    orders = (
+        await db.execute(
+            query.order_by(MedicineOrder.created_at.desc()).limit(limit)
+        )
+    ).scalars().all()
+    return {
+        "data_label": "Sample data",
+        "orders": [
+            {
+                "id": str(order.id),
+                "patient_id": str(order.user_id),
+                "items": json.loads(order.items),
+                "total": order.total,
+                "status": order.status,
+                "notice": order.demo_payment_notice,
+                "created_at": (
+                    order.created_at.isoformat() if order.created_at else None
+                ),
+            }
+            for order in orders
+        ],
+    }
+
+
+async def _transition_owner_order(
+    order_id: uuid.UUID,
+    current_user: User,
+    db: AsyncSession,
+    allowed_statuses: set[str],
+    next_status: str,
+    notification_title: str,
+    notification_message: str,
+) -> dict:
+    pharmacy = await _owned_pharmacy(db, current_user)
+    order = (
+        await db.execute(
+            select(MedicineOrder)
+            .where(
+                MedicineOrder.id == order_id,
+                MedicineOrder.pharmacy_id == pharmacy.id,
+            )
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    if order.status not in allowed_statuses:
+        raise HTTPException(status_code=409, detail="Order status cannot be changed")
+
+    order.status = next_status
+    db.add(
+        DemoNotification(
+            user_id=order.user_id,
+            title=notification_title,
+            message=notification_message,
+            category="order",
+            time_label="just now",
+        )
+    )
+    await db.commit()
+    return {
+        "id": str(order.id),
+        "status": order.status,
+        "data_label": "Sample data",
+    }
+
+
+@router.patch("/orders/{order_id}")
+async def update_owner_order_status(
+    order_id: uuid.UUID,
+    payload: PharmacyOwnerOrderStatusUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    transitions = {
+        "accepted": (
+            {"placed"},
+            "অর্ডার গ্রহণ করা হয়েছে / Order accepted",
+            "আপনার ওষুধের অর্ডার ফার্মেসি গ্রহণ করেছে। / Your pharmacy accepted the order.",
+        ),
+        "ready": (
+            {"accepted"},
+            "অর্ডার প্রস্তুত / Order ready",
+            "আপনার অর্ডার সংগ্রহের জন্য প্রস্তুত। / Your order is ready for collection.",
+        ),
+        "delivered": (
+            {"ready"},
+            "অর্ডার সম্পন্ন / Order delivered",
+            "আপনার অর্ডার সম্পন্ন হয়েছে। / Your order has been delivered.",
+        ),
+        "rejected": (
+            {"placed", "accepted"},
+            "অর্ডার গ্রহণ করা যায়নি / Order rejected",
+            "ফার্মেসি এই অর্ডারটি পূরণ করতে পারেনি.",
+        ),
+    }
+    allowed_statuses, title, message = transitions[payload.status]
+    if payload.status == "rejected" and payload.reason:
+        message += f" কারণ: {payload.reason.strip()}."
+    if payload.status == "rejected":
+        message += " / The pharmacy could not fulfill this order."
+    return await _transition_owner_order(
+        order_id, current_user, db, allowed_statuses, payload.status, title, message,
+    )
+
+
+@router.get("/analytics/daily", response_model=PharmacyOwnerDailyAnalytics)
+async def get_owner_daily_analytics(
+    day: date | None = Query(None),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    pharmacy = await _owned_pharmacy(db, current_user)
+    selected_day = day or datetime.now(timezone.utc).date()
+    metric = (
+        await db.execute(
+            select(PharmacyDailyMetric).where(
+                PharmacyDailyMetric.pharmacy_id == pharmacy.id,
+                PharmacyDailyMetric.day == selected_day,
+            )
+        )
+    ).scalar_one_or_none()
+    return {
+        "day": selected_day.isoformat(),
+        "views": metric.views if metric else 0,
+        "searches": metric.searches if metric else 0,
+        "orders": metric.orders if metric else 0,
+        "data_label": "Sample data",
+    }
 
 
 @router.get("/dashboard", response_model=PharmacyOwnerDashboard)
@@ -97,6 +466,7 @@ async def get_dashboard(
         "today": {
             "views": metric.views if metric else 0,
             "searches": metric.searches if metric else 0,
+            "orders": metric.orders if metric else 0,
             "sos": metric.sos if metric else 0,
         },
         "inventory": [
