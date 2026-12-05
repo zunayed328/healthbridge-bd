@@ -30,6 +30,9 @@ class Pharmacy(Base, TimestampMixin):
     phone: Mapped[str] = mapped_column(
         String(20), nullable=True
     )
+    opening_hours: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
+    )
     is_active: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False
     )

@@ -63,6 +63,30 @@ class MedicineService {
     }
   }
 
+  Future<List<MedicineModel>> searchOwnerCatalog(String query) async {
+    try {
+      final response = await _api.dio.get(
+        '/pharmacy-owner/catalog',
+        queryParameters: {'q': query, 'limit': 20},
+      );
+      final data = response.data as Map<String, dynamic>;
+      final medicines = data['medicines'] as List<dynamic>? ?? [];
+      return medicines
+          .map(
+            (medicine) =>
+                MedicineModel.fromJson(medicine as Map<String, dynamic>),
+          )
+          .toList();
+    } on DioException catch (error) {
+      final detail =
+          error.response?.data is Map ? error.response?.data['detail'] : null;
+      throw Exception(
+        'Catalog search failed: '
+        '${detail ?? error.message ?? 'Request failed'}',
+      );
+    }
+  }
+
   Future<MedicineModel?> getMedicineByBarcode(String barcode) async {
     try {
       final response = await _api.dio.get(

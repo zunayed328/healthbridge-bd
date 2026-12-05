@@ -47,6 +47,51 @@ class PharmacyModel {
 class PharmacyService {
   final ApiService _api = ApiService();
 
+  Future<Map<String, dynamic>> getOwnerProfile() async {
+    try {
+      final response = await _api.dio.get('/pharmacy-owner/profile');
+      return Map<String, dynamic>.from(response.data as Map);
+    } on DioException catch (error) {
+      final detail =
+          error.response?.data is Map ? error.response?.data['detail'] : null;
+      throw Exception(
+        'Failed to load pharmacy profile: '
+        '${detail ?? error.message ?? 'Request failed'}',
+      );
+    }
+  }
+
+  Future<Map<String, dynamic>> updateOwnerProfile({
+    required String name,
+    required String address,
+    required String phone,
+    required String openingHours,
+    required double latitude,
+    required double longitude,
+  }) async {
+    try {
+      final response = await _api.dio.patch(
+        '/pharmacy-owner/profile',
+        data: {
+          'name': name,
+          'address': address,
+          'phone': phone,
+          'opening_hours': openingHours,
+          'latitude': latitude,
+          'longitude': longitude,
+        },
+      );
+      return Map<String, dynamic>.from(response.data as Map);
+    } on DioException catch (error) {
+      final detail =
+          error.response?.data is Map ? error.response?.data['detail'] : null;
+      throw Exception(
+        'Failed to save pharmacy profile: '
+        '${detail ?? error.message ?? 'Request failed'}',
+      );
+    }
+  }
+
   Future<List<PharmacyModel>> getNearbyPharmacies({
     double lat = 23.7461,
     double lng = 90.3742,

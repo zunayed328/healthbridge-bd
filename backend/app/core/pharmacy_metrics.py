@@ -12,7 +12,7 @@ async def increment_pharmacy_metric(
     pharmacy_id: UUID,
     metric: str,
 ) -> None:
-    if metric not in {"views", "searches", "sos"}:
+    if metric not in {"views", "searches", "orders", "sos"}:
         raise ValueError(f"Unsupported pharmacy metric: {metric}")
 
     values = {
@@ -21,6 +21,7 @@ async def increment_pharmacy_metric(
         "day": datetime.now(timezone.utc).date(),
         "views": 0,
         "searches": 0,
+        "orders": 0,
         "sos": 0,
     }
     values[metric] = 1

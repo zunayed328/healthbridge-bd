@@ -194,6 +194,51 @@ class MedicineAvailability {
 
 class InventoryService {
   final Dio _dio = ApiService().dio;
+
+  Future<List<Map<String, dynamic>>> getOwnerInventory() async {
+    try {
+      final response = await _dio.get('/pharmacy-owner/inventory');
+      final data = response.data as Map<String, dynamic>;
+      final items = data['inventory'] as List<dynamic>? ?? [];
+      return items
+          .whereType<Map<String, dynamic>>()
+          .map(Map<String, dynamic>.from)
+          .toList();
+    } on DioException catch (error) {
+      final detail =
+          error.response?.data is Map ? error.response?.data['detail'] : null;
+      throw Exception(
+        'Failed to load your inventory: '
+        '${detail ?? error.message ?? 'Request failed'}',
+      );
+    }
+  }
+
+  Future<void> updateOwnerInventory({
+    required String medicineId,
+    required String stockStatus,
+    required int quantity,
+    required double pricePerUnit,
+  }) async {
+    try {
+      await _dio.put(
+        '/pharmacy-owner/inventory/$medicineId',
+        data: {
+          'stock_status': stockStatus,
+          'quantity': quantity,
+          'price_per_unit': pricePerUnit,
+        },
+      );
+    } on DioException catch (error) {
+      final detail =
+          error.response?.data is Map ? error.response?.data['detail'] : null;
+      throw Exception(
+        'Failed to update your inventory: '
+        '${detail ?? error.message ?? 'Request failed'}',
+      );
+    }
+  }
+
   Future<List<MedicineAvailability>> getMedicineAvailability(
     String medicineId, {
     double lat = 23.7461,

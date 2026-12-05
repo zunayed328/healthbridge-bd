@@ -7,7 +7,8 @@
 | Doctors, booking, appointments and feedback |  | ✓ |  |
 | Medicine catalog search and availability |  | ✓ |  |
 | Nearby pharmacies and pharmacy stock updates |  | ✓ |  |
-| Pharmacy owner dashboard, daily counters and owner-scoped stock controls |  | ✓ |  |
+| Pharmacy owner dashboard, daily counters, pharmacy profile/opening hours/location and owner-scoped stock controls |  | ✓ |  |
+| Patient medicine orders addressed to a pharmacy, owner status actions and patient notification |  | ✓ |  |
 | Incoming SOS and blood request acceptance for pharmacy owners |  | ✓ |  |
 | Doctor daily slots, conflict-safe booking and doctor feedback |  | ✓ |  |
 | Medicine orders and payment history |  | ✓ |  |
@@ -27,7 +28,15 @@
 | Real-money payments and clinical prescription OCR |  |  | ✓ |
 
 Demo flows use sample data; payment, OTP, messaging and video have no external
-delivery or real transaction. Symptom triage is not a diagnosis. SOS retains
+delivery or real transaction. Public registration creates Patient accounts;
+Doctor and Pharmacy accounts are provisioned by an administrator, and the
+login role choice must match the server-assigned role. Pharmacy profile,
+opening hours and location are saved to the pharmacy record; nearby patient
+maps use its saved coordinates. Pharmacy stock and order actions are restricted
+to the pharmacy assigned to the signed-in pharmacy account. Order status
+changes are reflected in the patient's Orders list and create a patient
+notification. Symptom triage
+is not a diagnosis. SOS retains
 the Call 999 action. Global search queries sample catalog data in a single API
 request and stores recent terms locally. Location-aware maps use the device
 position when permission is granted; denial or disabled location uses an

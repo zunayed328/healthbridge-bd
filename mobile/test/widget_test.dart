@@ -26,6 +26,10 @@ import 'package:healthbridge_bd/features/payments/demo_checkout_screen.dart';
 import 'package:healthbridge_bd/features/payments/payment_history_screen.dart';
 import 'package:healthbridge_bd/features/pharmacy/pharmacy_inventory_screen.dart';
 import 'package:healthbridge_bd/features/pharmacy/pharmacy_owner_home_screen.dart';
+import 'package:healthbridge_bd/features/pharmacy/pharmacy_owner_navigation.dart';
+import 'package:healthbridge_bd/features/pharmacy/pharmacy_owner_orders_screen.dart';
+import 'package:healthbridge_bd/features/pharmacy/pharmacy_owner_stock_screen.dart';
+import 'package:healthbridge_bd/features/pharmacy/pharmacy_owner_sos_screen.dart';
 import 'package:healthbridge_bd/features/prescription/prescription_scan_demo_screen.dart';
 import 'package:healthbridge_bd/features/settings/edit_profile_screen.dart';
 import 'package:healthbridge_bd/features/settings/settings_screen.dart';
@@ -268,14 +272,100 @@ void main() {
     expect(find.byKey(const ValueKey('end-call-control')), findsOneWidget);
   });
 
-  testWidgets('Pharmacy owner home presents the demo stock entry',
+  testWidgets('Pharmacy owner dashboard shows daily activity counts',
       (WidgetTester tester) async {
-    final inventory = _MockInventoryService();
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
         home: PharmacyOwnerHomeScreen(
           service: _MockDemoService(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('ফার্মেসি হোম / Pharmacy home'), findsOneWidget);
+    expect(find.text('ভিউ / Views'), findsOneWidget);
+    expect(find.text('অর্ডার / Orders'), findsOneWidget);
+    expect(find.textContaining('Sample data'), findsOneWidget);
+  });
+
+  testWidgets('Pharmacy owner navigation exposes its five role tabs',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: PharmacyOwnerNavigation(
+          screens: const [
+            Text('Owner home tab'),
+            Text('Owner stock tab'),
+            Text('Owner orders tab'),
+            Text('Owner SOS tab'),
+            Text('Owner settings tab'),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Owner home tab'), findsOneWidget);
+    for (final label in [
+      'হোম / Home',
+      'স্টক / Stock',
+      'অর্ডার / Orders',
+      'SOS',
+      'সেটিংস / Settings',
+    ]) {
+      expect(_ownerNavLabel(label), findsOneWidget);
+    }
+    await tester.tap(_ownerNavLabel('স্টক / Stock'));
+    await tester.pumpAndSettle();
+    expect(find.text('Owner stock tab'), findsOneWidget);
+  });
+
+  testWidgets('Pharmacy owner can advance a demo order through delivery',
+      (WidgetTester tester) async {
+    final service = _MockDemoService();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: PharmacyOwnerOrdersScreen(service: service),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('গ্রহণ / Accept'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('গৃহীত / Accepted'), findsOneWidget);
+    await tester.tap(find.text('প্রস্তুত / Mark ready'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('প্রস্তুত / Ready'), findsOneWidget);
+    await tester.tap(find.text('ডেলিভার / Mark delivered'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('ডেলিভার্ড / Delivered'), findsOneWidget);
+    expect(find.textContaining('no real payment'), findsOneWidget);
+  });
+
+  testWidgets('Pharmacy owner SOS tab retains the Call 999 action',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: PharmacyOwnerSosScreen(service: _MockDemoService()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('জরুরি কল / Call 999'), findsOneWidget);
+  });
+
+  testWidgets('Pharmacy owner can edit stock status, quantity, and price',
+      (WidgetTester tester) async {
+    final inventory = _MockInventoryService();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: PharmacyOwnerStockScreen(
           inventoryService: inventory,
           medicineService: _MockMedicineService(),
         ),
@@ -283,17 +373,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ফার্মেসি হোম / Pharmacy home'), findsOneWidget);
-    expect(find.text('Add medicine'), findsOneWidget);
-    expect(find.text('Views'), findsOneWidget);
-    expect(find.textContaining('Sample data'), findsOneWidget);
-    final stockToggle = find.byKey(const ValueKey('stock-medicine-1'));
-    await tester.ensureVisible(stockToggle);
-    await tester.tap(stockToggle);
+    final item = find.byKey(const ValueKey('owner-stock-item-medicine-1'));
+    expect(item, findsOneWidget);
+    await tester.tap(item);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Low').last);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
     await tester.pumpAndSettle();
-    expect(inventory.stockStatusUpdates, contains('low_stock'));
+    await tester.tap(find.text('কম / Low').last);
+    await tester.enterText(find.byType(TextFormField).at(0), '7');
+    await tester.enterText(find.byType(TextFormField).at(1), '21.50');
+    await tester.tap(find.text('সংরক্ষণ / Save'));
+    await tester.pumpAndSettle();
+
+    expect(inventory.ownerInventoryUpdates.single, {
+      'medicine_id': 'medicine-1',
+      'stock_status': 'low_stock',
+      'quantity': 7,
+      'price_per_unit': 21.5,
+    });
   });
 
   testWidgets('Health records adds family members and medicine reminders',
@@ -592,6 +689,32 @@ void main() {
     expect(find.textContaining('Sample location'), findsOneWidget);
   });
 
+  testWidgets('Medicine order is addressed to the selected pharmacy',
+      (WidgetTester tester) async {
+    final service = _MockDemoService();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: MedicineFinderScreen(
+          medicineService: _MockMedicineService(),
+          inventoryService: _MockInventoryService(),
+          locationService: _MockLocationService(),
+          demoService: service,
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField).first, 'sample');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('অর্ডার'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sample pharmacy'));
+    await tester.pumpAndSettle();
+
+    expect(service.createdOrder?['pharmacy_id'], 'pharmacy-1');
+    expect(find.textContaining('no real payment'), findsOneWidget);
+  });
+
   testWidgets('Doctor booking layout builds with a mocked service',
       (WidgetTester tester) async {
     await tester.pumpWidget(
@@ -835,6 +958,11 @@ Finder _navLabel(String text) => find.descendant(
       matching: find.text(text),
     );
 
+Finder _ownerNavLabel(String text) => find.descendant(
+      of: find.byKey(const ValueKey('pharmacy-owner-navigation')),
+      matching: find.text(text),
+    );
+
 class _MockPharmacyService extends PharmacyService {
   @override
   Future<List<PharmacyModel>> getNearbyPharmacies({
@@ -873,6 +1001,18 @@ class _MockGlobalSearchService extends GlobalSearchService {
 
 class _MockDemoService extends DemoService {
   Map<String, dynamic>? createdBlood;
+  Map<String, dynamic>? createdOrder;
+  final List<Map<String, dynamic>> pharmacyOrders = [
+    {
+      'id': 'owner-order-1',
+      'total': 200,
+      'status': 'placed',
+      'items': [
+        {'name': 'Sample medicine', 'quantity': 1},
+      ],
+      'created_at': '2026-11-25T01:00:00+00:00',
+    },
+  ];
   final List<Map<String, dynamic>> familyMembers = [];
   final List<Map<String, dynamic>> records = [];
   Map<String, dynamic>? createdRecord;
@@ -994,6 +1134,19 @@ class _MockDemoService extends DemoService {
       };
 
   @override
+  Future<List<Map<String, dynamic>>> getPharmacyOwnerOrders() async =>
+      pharmacyOrders.map(Map<String, dynamic>.from).toList();
+
+  @override
+  Future<void> updatePharmacyOwnerOrderStatus(
+    String orderId,
+    String status,
+  ) async {
+    final order = pharmacyOrders.firstWhere((item) => item['id'] == orderId);
+    order['status'] = status;
+  }
+
+  @override
   Future<void> acceptOwnerSos(String alertId) async {}
 
   @override
@@ -1024,6 +1177,20 @@ class _MockDemoService extends DemoService {
           'created_at': '2026-11-25T01:00:00+00:00',
         },
       ];
+
+  @override
+  Future<Map<String, dynamic>> createOrder({
+    required String pharmacyId,
+    required List<Map<String, dynamic>> items,
+    required int total,
+  }) async {
+    createdOrder = {
+      'pharmacy_id': pharmacyId,
+      'items': items,
+      'total': total,
+    };
+    return {'id': 'sample-order'};
+  }
 
   @override
   Future<Map<String, dynamic>> updateProfile(
@@ -1195,6 +1362,33 @@ class _MockMedicineService extends MedicineService {
 class _MockInventoryService extends InventoryService {
   int availabilityLookups = 0;
   final List<String> stockStatusUpdates = [];
+  final List<Map<String, dynamic>> ownerInventoryUpdates = [];
+
+  @override
+  Future<List<Map<String, dynamic>>> getOwnerInventory() async => [
+        {
+          'medicine_id': 'medicine-1',
+          'brand_name': 'Sample medicine',
+          'stock_status': StockStatus.inStock,
+          'quantity': 5,
+          'price_per_unit': 15.0,
+        },
+      ];
+
+  @override
+  Future<void> updateOwnerInventory({
+    required String medicineId,
+    required String stockStatus,
+    required int quantity,
+    required double pricePerUnit,
+  }) async {
+    ownerInventoryUpdates.add({
+      'medicine_id': medicineId,
+      'stock_status': stockStatus,
+      'quantity': quantity,
+      'price_per_unit': pricePerUnit,
+    });
+  }
 
   @override
   Future<List<MedicineAvailability>> getMedicineAvailability(
@@ -1206,6 +1400,7 @@ class _MockInventoryService extends InventoryService {
     availabilityLookups++;
     return [
       MedicineAvailability(
+        pharmacyId: 'pharmacy-1',
         pharmacyName: 'Sample pharmacy',
         stockStatus: StockStatus.inStock,
         stockStatusLabel: 'In stock',

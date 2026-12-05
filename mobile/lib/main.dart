@@ -14,6 +14,7 @@ import 'features/doctor/doctor_screen.dart';
 import 'features/health_records/health_records_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/pharmacy/pharmacy_owner_home_screen.dart';
+import 'features/pharmacy/pharmacy_owner_navigation.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -141,6 +142,9 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.role == 'pharmacy' && widget.screens == null) {
+      return const PharmacyOwnerNavigation();
+    }
     final screens = widget.screens ??
         [
           widget.role == 'pharmacy'
