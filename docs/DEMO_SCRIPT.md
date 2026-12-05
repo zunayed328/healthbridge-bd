@@ -1,4 +1,4 @@
-# HealthBridge BD — 6–8 Minute Defense Demo
+# HealthBridge BD — 8–10 Minute Defense Demo
 
 Use the local demo environment and clearly identify all records and metrics as **Sample data**. This script demonstrates software behavior; it does not demonstrate clinical approval or real institutional integration.
 
@@ -7,7 +7,7 @@ Use the local demo environment and clearly identify all records and metrics as *
 - Start Docker Desktop.
 - Confirm the Postgres and Redis containers are healthy.
 - Start the API and confirm `http://localhost:8000/docs` loads.
-- Open the Flutter app and the admin page at `http://localhost:3000`.
+- Open the Flutter app and the admin page at `http://localhost:5000`.
 
 ## Demo admin login
 
@@ -37,7 +37,31 @@ Create the administrator account locally before the demo by using the project's 
 
 **Limitation:** Stock status is only as current as the demo database and is not a reservation or purchase guarantee.
 
-## 4. Barcode scanner — 50 seconds
+## 4. Settings and dark mode — 30 seconds
+
+**Click:** Open **More / Settings** and switch **গাঢ় থিম / Dark mode** on and off. Restarting the app is not required.
+
+**Say:** “The selected appearance is applied across the app and saved on this device. Language selection is also available in Bangla and English.”
+
+**Limitation:** These are local display preferences; they do not represent an account-wide setting synchronized across devices.
+
+## 5. Payment history CSV — 40 seconds
+
+**Click:** Open **Payment history**, choose a month, and use the download icon in Chrome.
+
+**Say:** “The browser downloads a CSV for the selected month. The export explicitly labels the entries as demo data.”
+
+**Limitation:** The rows are sample orders and appointments. No money is charged, refunded, or represented as a real transaction.
+
+## 6. API connectivity banner — 30 seconds
+
+**Click:** If the API becomes unreachable during the demonstration, point out the app-wide banner and its **Retry** action. After the API is reachable again, press **Retry**.
+
+**Say:** “Network-level API failures trigger a connection banner. Retry checks the API health endpoint; successful API responses also clear the banner.”
+
+**Limitation:** The banner reports API connectivity, not the status of every third-party service or a promise of continuous availability.
+
+## 7. Barcode scanner — 50 seconds
 
 **Click:** Open **Scanner**. Try the camera in Chrome, then show the manual barcode field as the fallback. Use a sample barcode.
 
@@ -45,7 +69,7 @@ Create the administrator account locally before the demo by using the project's 
 
 **Limitation:** A barcode or catalog match cannot prove chemical authenticity or package integrity. The result is an information and risk assessment.
 
-## 5. Symptom checker — 45 seconds
+## 8. Symptom checker — 45 seconds
 
 **Click:** Open **Symptom checker**, enter the prepared sample symptoms, and submit.
 
@@ -53,15 +77,15 @@ Create the administrator account locally before the demo by using the project's 
 
 **Limitation:** This is not a diagnosis and must not replace a clinician or emergency service.
 
-## 6. Prescription scan demo — 55 seconds
+## 9. Prescription scan demo — 60 seconds
 
-**Click:** Open **Prescription scan (demo)** from the home actions, paste the prepared sample text, edit a medicine item, and tick every confirmation box.
+**Click:** Open **Prescription scan (demo)**, select a sample image from the gallery or camera, enter demo list text, edit a medicine name, and confirm every item before selecting **Find at pharmacy**.
 
-**Say:** “This is a dependency-free parser demonstration. The Use this list action stays disabled until the user confirms every detected medicine.”
+**Say:** “The image is shown as a reference. This prototype does not read it; the medicine list is demo-parsed text. Pharmacy lookup stays disabled until every item is confirmed.”
 
-**Limitation:** It is not real OCR. Names, strength, dosage, duration, route, date, and doctor information must be checked by a doctor or pharmacist.
+**Limitation:** There is no OCR. Names and prescription details must be checked by a doctor or pharmacist.
 
-## 7. Mock WhatsApp stock bot — 45 seconds
+## 10. Mock WhatsApp stock bot — 45 seconds
 
 **Click:** Send a local POST request to `/api/v1/webhooks/whatsapp/mock` with a sample medicine query, then show an unknown or help query.
 
@@ -69,15 +93,15 @@ Create the administrator account locally before the demo by using the project's 
 
 **Limitation:** There are no Meta or Twilio credentials, real phone integrations, or delivery guarantees.
 
-## 8. Admin dashboard — 45 seconds
+## 11. Admin dashboard — 45 seconds
 
-**Click:** Open the Next.js admin at `http://localhost:3000`, sign in with the local demo administrator, and show the report metrics and federated monitor.
+**Click:** Open the Next.js admin at `http://localhost:5000`, sign in with the local demo administrator, and show the report metrics and federated monitor.
 
 **Say:** “The admin routes require authentication and an admin role. Dashboard figures are explicitly labelled Sample data.”
 
 **Limitation:** This is a research prototype dashboard. The report counts and pharmacy records are not production compliance evidence.
 
-## 9. Federated-learning demo — 50 seconds
+## 12. Federated-learning demo — 50 seconds
 
 **Click:** Point to the federated monitor, then show `ml/evaluation/federated_results_synthetic_demo.json` if needed.
 

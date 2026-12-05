@@ -1,4 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../core/utils/csv_download_stub.dart'
+    if (dart.library.html) '../../core/utils/csv_download_web.dart'
+    as csv_download;
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
@@ -96,6 +100,13 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
       appBar: AppBar(
         title: const Text('পেমেন্ট ইতিহাস / Payment history'),
         actions: [
+          if (kIsWeb)
+            IconButton(
+              key: const ValueKey('payment-history-export-csv'),
+              tooltip: 'CSV রপ্তানি / Export CSV',
+              onPressed: _exportCsv,
+              icon: const Icon(Icons.download_outlined),
+            ),
           IconButton(
             tooltip: 'আবার চেষ্টা করুন / Retry',
             onPressed: _load,
@@ -171,6 +182,40 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
       ),
     );
   }
+
+  void _exportCsv() {
+    final transactions = _filteredTransactions;
+    if (transactions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('রপ্তানির জন্য কোনো এন্ট্রি নেই')),
+      );
+      return;
+    }
+    final rows = <List<String>>[
+      ['DEMO - no real payments', '', '', '', ''],
+      ['Type', 'Description', 'Amount (BDT)', 'Status', 'Date'],
+      for (final transaction in transactions)
+        [
+          transaction.source,
+          transaction.title,
+          transaction.amount.toString(),
+          'DEMO · ${transaction.status}',
+          transaction.dateLabel,
+        ],
+    ];
+    final contents =
+        rows.map((row) => row.map(_escapeCsv).join(',')).join('\r\n');
+    final month = _selectedMonth == 'all' ? 'all' : _selectedMonth;
+    csv_download.downloadCsv(
+      'healthbridge-payment-history-$month.csv',
+      contents,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('ডেমো CSV ডাউনলোড হয়েছে / CSV downloaded')),
+    );
+  }
+
+  String _escapeCsv(String value) => '"${value.replaceAll('"', '""')}"';
 
   Widget _summary(String label, String value) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,

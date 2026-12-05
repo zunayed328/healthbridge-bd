@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/theme/app_theme_controller.dart';
 import '../../shared/localization/app_locale_controller.dart';
 import '../../shared/localization/app_strings.dart';
 import '../payments/payment_history_screen.dart';
@@ -80,6 +81,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('সেটিংস সংরক্ষণ করা যায়নি')),
+      );
+    }
+  }
+
+  Future<void> _setDarkMode(bool enabled) async {
+    try {
+      await appThemeController.setDarkMode(enabled);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('থিম সেটিং সংরক্ষণ করা যায়নি')),
       );
     }
   }
@@ -258,6 +270,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: Text(AppStrings.text(context, 'settings.notifications')),
             value: _notifications,
             onChanged: (value) => setState(() => _notifications = value),
+          ),
+          SwitchListTile(
+            key: const ValueKey('settings.dark_mode'),
+            title: const Text('গাঢ় থিম / Dark mode'),
+            subtitle: const Text('এই ডিভাইসে সংরক্ষিত / Saved on this device'),
+            value: appThemeController.isDarkMode,
+            onChanged: _setDarkMode,
           ),
           ElevatedButton(
             onPressed: _saveSettings,

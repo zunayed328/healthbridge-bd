@@ -3,8 +3,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'core/services/auth_service.dart';
 import 'shared/theme/app_theme.dart';
+import 'shared/theme/app_theme_controller.dart';
 import 'shared/localization/app_locale_controller.dart';
 import 'shared/localization/app_strings.dart';
+import 'shared/widgets/api_connectivity_banner.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/medicine_finder/medicine_finder_screen.dart';
@@ -27,18 +29,25 @@ class HealthBridgeApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppLocaleBuilder(
-      builder: (context) => MaterialApp(
-        title: 'HealthBridge BD',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        locale: Locale(appLocaleController.languageCode),
-        supportedLocales: const [Locale('bn'), Locale('en')],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        home: const StartupScreen(),
+      builder: (context) => AppThemeBuilder(
+        builder: (context, themeMode) => MaterialApp(
+          title: 'HealthBridge BD',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeMode,
+          locale: Locale(appLocaleController.languageCode),
+          supportedLocales: const [Locale('bn'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          builder: (context, child) => ApiConnectivityBanner(
+            child: child ?? const SizedBox.shrink(),
+          ),
+          home: const StartupScreen(),
+        ),
       ),
     );
   }
@@ -72,6 +81,7 @@ class _StartupScreenState extends State<StartupScreen> {
   void initState() {
     super.initState();
     appLocaleController.loadLocal();
+    appThemeController.loadLocal();
     _checkAuthentication();
   }
 

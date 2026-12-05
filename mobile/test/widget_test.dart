@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:healthbridge_bd/core/services/auth_service.dart';
+import 'package:healthbridge_bd/core/services/api_service.dart';
 import 'package:healthbridge_bd/core/services/demo_service.dart';
 import 'package:healthbridge_bd/core/services/global_search_service.dart';
 import 'package:healthbridge_bd/core/services/inventory_service.dart';
@@ -32,8 +33,10 @@ import 'package:healthbridge_bd/features/sos/blood_request_screen.dart';
 import 'package:healthbridge_bd/features/sos/sos_screen.dart';
 import 'package:healthbridge_bd/main.dart';
 import 'package:healthbridge_bd/shared/theme/app_theme.dart';
+import 'package:healthbridge_bd/shared/theme/app_theme_controller.dart';
 import 'package:healthbridge_bd/shared/widgets/list_state.dart';
 import 'package:healthbridge_bd/shared/widgets/live_location_map.dart';
+import 'package:healthbridge_bd/shared/widgets/api_connectivity_banner.dart';
 import 'package:healthbridge_bd/shared/localization/app_locale_controller.dart';
 
 void main() {
@@ -43,6 +46,8 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    await appThemeController.setDarkMode(false);
+    ApiService().connectionUnavailable.value = false;
     await appLocaleController.applyServerLanguage('bn');
   });
 
@@ -459,6 +464,34 @@ void main() {
     expect(find.text('প্রোফাইল ও সেটিংস'), findsOneWidget);
   });
 
+  testWidgets('Settings dark mode changes theme and persists locally',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      AppThemeBuilder(
+        builder: (context, themeMode) => MaterialApp(
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeMode,
+          home: SettingsScreen(
+            demoService: _MockDemoService(),
+            authService: _MockAuthService(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final toggle = find.byKey(const ValueKey('settings.dark_mode'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    expect(appThemeController.isDarkMode, isTrue);
+    expect(Theme.of(tester.element(toggle)).brightness, Brightness.dark);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getBool('app_dark_mode'), isTrue);
+  });
+
   testWidgets('More menu exposes patient destinations and opens Orders',
       (WidgetTester tester) async {
     await _pumpMainNavigation(tester);
@@ -744,6 +777,26 @@ void main() {
     expect(find.text('সংযোগ পরীক্ষা করে আবার চেষ্টা করুন'), findsOneWidget);
     await tester.tap(find.text('আবার চেষ্টা করুন / Retry'));
     expect(retried, isTrue);
+  });
+
+  testWidgets('API connectivity banner shows a retry action when unreachable',
+      (WidgetTester tester) async {
+    final apiService = ApiService();
+    apiService.connectionUnavailable.value = true;
+    addTearDown(() => apiService.connectionUnavailable.value = false);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ApiConnectivityBanner(
+          child: Scaffold(body: Text('Sample screen')),
+        ),
+      ),
+    );
+
+    expect(
+        find.byKey(const ValueKey('api-connectivity-message')), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('api-connectivity-retry')), findsOneWidget);
   });
 }
 
