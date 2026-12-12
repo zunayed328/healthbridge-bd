@@ -16,9 +16,11 @@ class _ApiConnectivityBannerState extends State<ApiConnectivityBanner> {
   Future<void> _retry() async {
     if (_retrying) return;
     setState(() => _retrying = true);
-    await ApiService().retryConnection();
-    if (!mounted) return;
-    setState(() => _retrying = false);
+    try {
+      await ApiService().retryConnection();
+    } finally {
+      if (mounted) setState(() => _retrying = false);
+    }
   }
 
   @override

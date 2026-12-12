@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import '../constants/api_constants.dart';
 import 'api_service.dart';
+import 'location_service.dart';
 
 class PharmacyModel {
   final String id;
@@ -93,8 +94,8 @@ class PharmacyService {
   }
 
   Future<List<PharmacyModel>> getNearbyPharmacies({
-    double lat = 23.7461,
-    double lng = 90.3742,
+    double lat = UserLocation.mirpur1Latitude,
+    double lng = UserLocation.mirpur1Longitude,
     double radiusKm = 5.0,
   }) async {
     try {

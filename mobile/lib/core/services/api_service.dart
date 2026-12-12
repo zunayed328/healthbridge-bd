@@ -3,6 +3,8 @@ import 'package:dio/dio.dart';
 import '../constants/api_constants.dart';
 
 class ApiService {
+  static const _connectivityRequestVersionKey = 'connectivityRequestVersion';
+
   static final ApiService _instance = ApiService._internal();
 
   factory ApiService() => _instance;
@@ -21,12 +23,22 @@ class ApiService {
     );
     _dio.interceptors.add(
       InterceptorsWrapper(
+        onRequest: (options, handler) {
+          options.extra[_connectivityRequestVersionKey] =
+              _successfulResponseVersion;
+          handler.next(options);
+        },
         onResponse: (response, handler) {
+          _successfulResponseVersion++;
           connectionUnavailable.value = false;
           handler.next(response);
         },
         onError: (error, handler) {
-          if (error.type != DioExceptionType.cancel && error.response == null) {
+          final requestVersion =
+              error.requestOptions.extra[_connectivityRequestVersionKey];
+          if (error.type != DioExceptionType.cancel &&
+              error.response == null &&
+              requestVersion == _successfulResponseVersion) {
             connectionUnavailable.value = true;
           }
           handler.next(error);
@@ -37,25 +49,29 @@ class ApiService {
 
   late final Dio _dio;
   final ValueNotifier<bool> connectionUnavailable = ValueNotifier(false);
+  int _successfulResponseVersion = 0;
 
   Dio get dio => _dio;
 
   Future<bool> retryConnection() async {
-    final healthUri = Uri.parse(ApiConstants.baseUrl).replace(
-      path: '/health',
-      query: null,
-      fragment: null,
-    );
+    final healthUri = Uri.parse(ApiConstants.baseUrl)
+        .replace(path: '/health', query: null, fragment: null);
     try {
-      final response = await _dio.getUri(healthUri);
-      return response.statusCode != null;
+      final response = await _dio.getUri(
+        healthUri,
+        options: Options(
+          connectTimeout: const Duration(seconds: 5),
+          receiveTimeout: const Duration(seconds: 5),
+          validateStatus: (status) => status != null,
+        ),
+      );
+      final reachable = response.statusCode != null;
+      connectionUnavailable.value = !reachable;
+      return reachable;
     } on DioException catch (error) {
-      if (error.response != null) {
-        connectionUnavailable.value = false;
-        return true;
-      }
-      connectionUnavailable.value = true;
-      return false;
+      final reachable = error.response?.statusCode != null;
+      connectionUnavailable.value = !reachable;
+      return reachable;
     }
   }
 

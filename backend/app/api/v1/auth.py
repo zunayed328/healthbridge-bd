@@ -2,6 +2,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from app.core.database import get_db
 from app.core.security import (
     get_password_hash,
@@ -53,8 +54,9 @@ async def register(
     )
     patient_role = result.scalar_one_or_none()
 
+    new_user_id = uuid.uuid4()
     new_user = User(
-        id=uuid.uuid4(),
+        id=new_user_id,
         email=user_data.email,
         full_name=user_data.full_name,
         phone_number=user_data.phone_number,
@@ -66,7 +68,12 @@ async def register(
     )
     db.add(new_user)
     await db.commit()
-    await db.refresh(new_user)
+    result = await db.execute(
+        select(User)
+        .options(selectinload(User.role))
+        .where(User.id == new_user_id)
+    )
+    new_user = result.scalar_one()
     return UserResponse(
         id=new_user.id,
         email=new_user.email,
@@ -74,7 +81,7 @@ async def register(
         phone_number=new_user.phone_number,
         is_active=new_user.is_active,
         is_verified=new_user.is_verified,
-        role=patient_role,
+        role=new_user.role,
     )
 
 
@@ -105,6 +112,7 @@ async def get_me(
     return current_user
 
 
+@router.post("/send-otp", include_in_schema=False)
 @router.post("/otp/send")
 async def send_demo_otp(payload: OtpSendRequest):
     code = f"{secrets.randbelow(1000000):06d}"
@@ -116,6 +124,7 @@ async def send_demo_otp(payload: OtpSendRequest):
     }
 
 
+@router.post("/verify-otp", include_in_schema=False)
 @router.post("/otp/verify")
 async def verify_demo_otp(payload: OtpVerifyRequest):
     entry = _demo_otps.get(payload.email.lower())

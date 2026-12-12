@@ -9,7 +9,6 @@ class Settings(BaseSettings):
     DATABASE_URL: str
     DATABASE_SYNC_URL: str
     REDIS_URL: str = "redis://localhost:6379/0"
-    SEED_DEMO_DATA: bool = False
 
     FIREBASE_PROJECT_ID: str = ""
     FIREBASE_CREDENTIALS_PATH: str = ""

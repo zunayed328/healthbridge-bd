@@ -44,6 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
         'রোগী': 'patient',
         'ডাক্তার': 'doctor',
         'ফার্মেসি': 'pharmacy',
+        'অ্যাডমিন': 'admin',
       };
       if (role != selectedRoles[_selectedRole]) {
         await _authService.logout();
@@ -306,23 +307,27 @@ class _LoginScreenState extends State<LoginScreen> {
       ('রোগী', 'স্বাস্থ্যসেবা নিন', Icons.person_outline),
       ('ডাক্তার', 'পরামর্শ দিন', Icons.medical_services_outlined),
       ('ফার্মেসি', 'ওষুধ সরবরাহ', Icons.local_pharmacy_outlined),
+      ('অ্যাডমিন', 'পর্যালোচনা', Icons.admin_panel_settings_outlined),
     ];
 
-    return Row(
-      children: [
-        for (var index = 0; index < roles.length; index++) ...[
-          Expanded(
-            child: _RoleCard(
-              label: roles[index].$1,
-              subtitle: roles[index].$2,
-              icon: roles[index].$3,
-              selected: _selectedRole == roles[index].$1,
-              onTap: () => setState(() => _selectedRole = roles[index].$1),
+    return LayoutBuilder(
+      builder: (context, constraints) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final role in roles)
+            SizedBox(
+              width: (constraints.maxWidth - 8) / 2,
+              child: _RoleCard(
+                label: role.$1,
+                subtitle: role.$2,
+                icon: role.$3,
+                selected: _selectedRole == role.$1,
+                onTap: () => setState(() => _selectedRole = role.$1),
+              ),
             ),
-          ),
-          if (index < roles.length - 1) const SizedBox(width: 8),
         ],
-      ],
+      ),
     );
   }
 

@@ -13,15 +13,20 @@ DISCLAIMER = (
 )
 
 
+def _dataset_path() -> Path:
+    relative_path = Path("ml") / "datasets" / "bengali_triage" / "examples.json"
+    for root in Path(__file__).resolve().parents:
+        candidate = root / relative_path
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(
+        f"Required triage dataset was not found at {relative_path}"
+    )
+
+
 @lru_cache(maxsize=1)
 def _load_model():
-    dataset_path = (
-        Path(__file__).parents[3]
-        / "ml"
-        / "datasets"
-        / "bengali_triage"
-        / "examples.json"
-    )
+    dataset_path = _dataset_path()
     with open(dataset_path, encoding="utf-8") as file:
         examples = json.load(file)
 

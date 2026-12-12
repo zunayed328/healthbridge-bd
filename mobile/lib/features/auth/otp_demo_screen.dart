@@ -25,6 +25,7 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
   final _focusNodes = List.generate(6, (_) => FocusNode());
   late final AuthService _auth = widget.authService ?? AuthService();
   String? _demoCode;
+  String? _sendError;
   int _seconds = 30;
   Timer? _timer;
 
@@ -35,11 +36,27 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
   }
 
   Future<void> _send() async {
+    _timer?.cancel();
+    setState(() {
+      _demoCode = null;
+      _sendError = null;
+      _seconds = 0;
+      for (final controller in _controllers) {
+        controller.clear();
+      }
+    });
     try {
       final response = await _auth.sendDemoOtp(widget.email);
+      final code = response['demo_code']?.toString();
+      if (code == null || !RegExp(r'^\d{6}$').hasMatch(code)) {
+        throw const FormatException('Invalid demo OTP response');
+      }
       if (!mounted) return;
       setState(() {
-        _demoCode = response['demo_code']?.toString();
+        _demoCode = code;
+        for (var index = 0; index < _controllers.length; index++) {
+          _controllers[index].text = code[index];
+        }
         _seconds = 30;
       });
       _timer?.cancel();
@@ -54,8 +71,12 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
         }
         setState(() => _seconds--);
       });
-    } catch (_) {
+    } on Exception {
       if (!mounted) return;
+      setState(() {
+        _sendError = 'ডেমো OTP পাঠানো যায়নি';
+        _seconds = 0;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('ডেমো OTP পাঠানো যায়নি')),
       );
@@ -122,9 +143,10 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
                   size: 56, color: AppColors.primary),
               const SizedBox(height: 20),
               Text(
-                _demoCode == null
-                    ? 'DEMO · OTP প্রস্তুত হচ্ছে'
-                    : 'DEMO code: $_demoCode',
+                _sendError ??
+                    (_demoCode == null
+                        ? 'DEMO · OTP প্রস্তুত হচ্ছে'
+                        : 'DEMO code: $_demoCode'),
                 textAlign: TextAlign.center,
                 style: _bengaliStyle(
                   fontSize: 17,

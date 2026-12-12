@@ -45,9 +45,22 @@ async def seed_roles(db: AsyncSession) -> None:
     print("Roles seeding complete!")
 
 
+async def seed_initial_data(db: AsyncSession) -> None:
+    from app.core.design_seeder import seed_design_batch2
+    from app.core.inventory_seeder import seed_inventory
+    from app.core.medicine_seeder import seed_medicines
+    from app.core.pharmacy_seeder import seed_pharmacies
+
+    await seed_roles(db)
+    await seed_medicines(db)
+    await seed_pharmacies(db)
+    await seed_inventory(db)
+    await seed_design_batch2(db)
+
+
 async def run_seeder():
     async with AsyncSessionLocal() as db:
-        await seed_roles(db)
+        await seed_initial_data(db)
 
 
 if __name__ == "__main__":

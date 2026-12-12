@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:healthbridge_bd/core/services/auth_service.dart';
+import 'package:healthbridge_bd/core/services/admin_service.dart';
 import 'package:healthbridge_bd/core/services/api_service.dart';
 import 'package:healthbridge_bd/core/services/demo_service.dart';
 import 'package:healthbridge_bd/core/services/global_search_service.dart';
@@ -11,9 +12,11 @@ import 'package:healthbridge_bd/core/services/location_service.dart';
 import 'package:healthbridge_bd/core/services/medicine_service.dart';
 import 'package:healthbridge_bd/core/services/pharmacy_service.dart';
 import 'package:healthbridge_bd/features/appointments/appointments_screen.dart';
+import 'package:healthbridge_bd/features/admin/admin_navigation.dart';
 import 'package:healthbridge_bd/features/auth/login_screen.dart';
 import 'package:healthbridge_bd/features/auth/otp_demo_screen.dart';
 import 'package:healthbridge_bd/features/doctor/doctor_screen.dart';
+import 'package:healthbridge_bd/features/doctor/doctor_workspace_screen.dart';
 import 'package:healthbridge_bd/features/doctor/doctor_booking_screen.dart';
 import 'package:healthbridge_bd/features/doctor/doctor_profile_screen.dart';
 import 'package:healthbridge_bd/features/doctor/waiting_room_screen.dart';
@@ -25,6 +28,7 @@ import 'package:healthbridge_bd/features/search/global_search_screen.dart';
 import 'package:healthbridge_bd/features/payments/demo_checkout_screen.dart';
 import 'package:healthbridge_bd/features/payments/payment_history_screen.dart';
 import 'package:healthbridge_bd/features/pharmacy/pharmacy_inventory_screen.dart';
+import 'package:healthbridge_bd/features/pharmacy/nearby_pharmacies_screen.dart';
 import 'package:healthbridge_bd/features/pharmacy/pharmacy_owner_home_screen.dart';
 import 'package:healthbridge_bd/features/pharmacy/pharmacy_owner_navigation.dart';
 import 'package:healthbridge_bd/features/pharmacy/pharmacy_owner_orders_screen.dart';
@@ -53,6 +57,29 @@ void main() {
     await appThemeController.setDarkMode(false);
     ApiService().connectionUnavailable.value = false;
     await appLocaleController.applyServerLanguage('bn');
+  });
+
+  test('Haversine distance and sample location use the Mirpur-1 fallback', () {
+    expect(UserLocation.sample.latitude, 23.7985);
+    expect(UserLocation.sample.longitude, 90.3537);
+    expect(
+      haversineDistanceKm(
+        fromLatitude: 23.7985,
+        fromLongitude: 90.3537,
+        toLatitude: 23.8012,
+        toLongitude: 90.3537,
+      ),
+      closeTo(0.3, 0.005),
+    );
+    expect(
+      haversineDistanceKm(
+        fromLatitude: 23.7985,
+        fromLongitude: 90.3537,
+        toLatitude: 23.8057,
+        toLongitude: 90.3537,
+      ),
+      closeTo(0.8, 0.005),
+    );
   });
 
   testWidgets('Home opens with the shared five-tab navigation',
@@ -204,6 +231,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Nearby pharmacy map filters by API stock and Haversine distance',
+      (WidgetTester tester) async {
+    final pharmacyService = _NearbyMockPharmacyService();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: NearbyPharmaciesScreen(
+          pharmacyService: pharmacyService,
+          inventoryService: _NearbyMockInventoryService(),
+          locationService: _MockLocationService(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(pharmacyService.requestedLatitude, UserLocation.mirpur1Latitude);
+    expect(pharmacyService.requestedLongitude, UserLocation.mirpur1Longitude);
+    expect(find.text('Sample in-stock pharmacy'), findsOneWidget);
+    expect(find.text('0.3 km দূরে / away'), findsOneWidget);
+
+    await tester.tap(find.text('কম মজুত / Low Stock'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sample in-stock pharmacy'), findsNothing);
+    expect(find.text('Sample low-stock pharmacy'), findsOneWidget);
+    expect(find.text('Sample medicine: Low Stock'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Appointments screen builds with a mocked service',
       (WidgetTester tester) async {
     await tester.pumpWidget(
@@ -321,6 +377,51 @@ void main() {
     await tester.tap(_ownerNavLabel('স্টক / Stock'));
     await tester.pumpAndSettle();
     expect(find.text('Owner stock tab'), findsOneWidget);
+  });
+
+  testWidgets('Admin navigation loads overview and can review a report',
+      (WidgetTester tester) async {
+    final service = _MockAdminService();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: AdminNavigation(service: service),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('অ্যাডমিন ওভারভিউ / Admin overview'), findsOneWidget);
+    expect(find.text('পর্যালোচনা বাকি / Pending review'), findsOneWidget);
+    await tester.tap(find.text('প্রতিবেদন / Reports'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('প্রতিবেদন পর্যালোচনা / Report review'), findsOneWidget);
+    expect(find.text('Sample medicine'), findsOneWidget);
+    await tester.tap(find.text('সন্দেহজনক চিহ্নিত / Mark suspicious'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('নিশ্চিত / Confirm'));
+    await tester.pumpAndSettle();
+
+    expect(service.reviewedReportId, 'report-1');
+    expect(service.lastReviewMarkedSuspicious, isTrue);
+    expect(find.text('সন্দেহজনক / Marked'), findsOneWidget);
+  });
+
+  testWidgets('Doctor role workspace shows sample availability read-only',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: DoctorWorkspaceScreen(service: _MockDoctorsDemoService()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('ডাক্তার ডেমো ওয়ার্কস্পেস / Doctor workspace'),
+        findsOneWidget);
+    expect(find.text('Sample general doctor'), findsNWidgets(2));
+    expect(find.text('খালি / Available'), findsNWidgets(3));
+    expect(find.textContaining('ব্যক্তিগত ডাক্তার প্রোফাইল'), findsOneWidget);
   });
 
   testWidgets('Pharmacy owner can advance a demo order through delivery',
@@ -782,6 +883,8 @@ void main() {
 
     expect(find.text('DEMO code: 123456'), findsOneWidget);
     expect(find.text('যাচাই করুন'), findsOneWidget);
+    final otpFields = tester.widgetList<TextField>(find.byType(TextField));
+    expect(otpFields.map((field) => field.controller!.text).join(), '123456');
   });
 
   testWidgets('Profile edit screen builds with a mocked service',
@@ -971,6 +1074,81 @@ class _MockPharmacyService extends PharmacyService {
     double radiusKm = 5.0,
   }) async =>
       [];
+}
+
+class _NearbyMockPharmacyService extends PharmacyService {
+  double? requestedLatitude;
+  double? requestedLongitude;
+
+  @override
+  Future<List<PharmacyModel>> getNearbyPharmacies({
+    double lat = 23.7985,
+    double lng = 90.3537,
+    double radiusKm = 5.0,
+  }) async {
+    requestedLatitude = lat;
+    requestedLongitude = lng;
+    return [
+      PharmacyModel(
+        id: 'pharmacy-in-stock',
+        name: 'Sample in-stock pharmacy',
+        isActive: true,
+        isVerified: false,
+        latitude: 23.8012,
+        longitude: 90.3537,
+        distanceKm: 99,
+      ),
+      PharmacyModel(
+        id: 'pharmacy-low-stock',
+        name: 'Sample low-stock pharmacy',
+        isActive: true,
+        isVerified: false,
+        latitude: 23.8057,
+        longitude: 90.3537,
+        distanceKm: 99,
+      ),
+    ];
+  }
+}
+
+class _NearbyMockInventoryService extends InventoryService {
+  @override
+  Future<PharmacyInventoryData> getPharmacyInventory(
+    String pharmacyId, {
+    String? stockStatusFilter,
+  }) async {
+    final inStock = pharmacyId == 'pharmacy-in-stock';
+    const stockItemId = 'inventory-sample';
+    return PharmacyInventoryData(
+      pharmacyId: pharmacyId,
+      pharmacyName:
+          inStock ? 'Sample in-stock pharmacy' : 'Sample low-stock pharmacy',
+      totalItems: 1,
+      inStockCount: inStock ? 1 : 0,
+      lowStockCount: inStock ? 0 : 1,
+      outOfStockCount: 0,
+      unknownCount: 0,
+      items: [
+        InventoryItem(
+          id: stockItemId,
+          pharmacyId: pharmacyId,
+          medicineId: 'medicine-sample',
+          medicine: MedicineInInventory(
+            id: 'medicine-sample',
+            brandName: 'Sample medicine',
+            genericName: 'Sample generic',
+          ),
+          stockStatus: inStock ? StockStatus.inStock : StockStatus.lowStock,
+          stockStatusLabel: inStock ? 'In Stock' : 'Low Stock',
+          stockStatusIcon: inStock ? '🟢' : '🟡',
+          stockStatusColor: inStock ? 'green' : 'orange',
+          quantity: inStock ? 5 : 1,
+          pricePerUnit: 10,
+          freshnessLabel: 'Sample stock',
+        ),
+      ],
+    );
+  }
 }
 
 class _MockLocationService extends LocationService {
@@ -1357,6 +1535,63 @@ class _MockMedicineService extends MedicineService {
           requiresPrescription: false,
         ),
       ];
+}
+
+class _MockAdminService extends AdminService {
+  String? reviewedReportId;
+  bool? lastReviewMarkedSuspicious;
+  List<AdminSuspiciousReport> reports = [
+    AdminSuspiciousReport(
+      id: 'report-1',
+      barcode: 'sample-barcode',
+      medicineName: 'Sample medicine',
+      reason: 'packaging_issue',
+      description: 'Sample report description',
+      pharmacyName: null,
+      locationArea: null,
+      isReviewed: false,
+      isMarkedSuspicious: false,
+      createdAt: DateTime(2026, 12, 1),
+    ),
+  ];
+
+  @override
+  Future<AdminStats> getStats() async => const AdminStats(
+        totalSuspiciousReports: 1,
+        confirmedReports: 0,
+        pendingReview: 1,
+        medicineCatalogCount: 12,
+        totalPharmacies: 3,
+        source: 'Sample data',
+      );
+
+  @override
+  Future<List<AdminSuspiciousReport>> getSuspiciousReports() async => reports;
+
+  @override
+  Future<void> reviewReport(
+    String reportId, {
+    required bool markSuspicious,
+  }) async {
+    reviewedReportId = reportId;
+    lastReviewMarkedSuspicious = markSuspicious;
+    reports = reports
+        .map(
+          (report) => AdminSuspiciousReport(
+            id: report.id,
+            barcode: report.barcode,
+            medicineName: report.medicineName,
+            reason: report.reason,
+            description: report.description,
+            pharmacyName: report.pharmacyName,
+            locationArea: report.locationArea,
+            isReviewed: true,
+            isMarkedSuspicious: markSuspicious,
+            createdAt: report.createdAt,
+          ),
+        )
+        .toList();
+  }
 }
 
 class _MockInventoryService extends InventoryService {

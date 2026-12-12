@@ -58,35 +58,61 @@ def test_health_returns_only_ok_status():
 
 
 @pytest.mark.anyio
-async def test_production_startup_skips_demo_seeders(monkeypatch):
+async def test_startup_runs_initial_seeders(monkeypatch):
     from app import main
-    from app.core import database, design_seeder, inventory_seeder
-    from app.core import medicine_seeder, pharmacy_seeder, seeder
+    from app.core import database, seeder
 
     db = AsyncMock()
     session = AsyncMock()
     session.__aenter__.return_value = db
     monkeypatch.setattr(database, "AsyncSessionLocal", lambda: session)
-    monkeypatch.setattr(main.settings, "SEED_DEMO_DATA", False)
-
-    seed_roles = AsyncMock()
-    demo_seeders = [
-        AsyncMock(),
-        AsyncMock(),
-        AsyncMock(),
-        AsyncMock(),
-    ]
-    monkeypatch.setattr(seeder, "seed_roles", seed_roles)
-    monkeypatch.setattr(medicine_seeder, "seed_medicines", demo_seeders[0])
-    monkeypatch.setattr(pharmacy_seeder, "seed_pharmacies", demo_seeders[1])
-    monkeypatch.setattr(inventory_seeder, "seed_inventory", demo_seeders[2])
-    monkeypatch.setattr(design_seeder, "seed_design_batch2", demo_seeders[3])
+    seed_initial_data = AsyncMock()
+    monkeypatch.setattr(seeder, "seed_initial_data", seed_initial_data)
 
     await main.startup_event()
 
-    seed_roles.assert_awaited_once_with(db)
-    for seed_demo_data in demo_seeders:
-        seed_demo_data.assert_not_awaited()
+    seed_initial_data.assert_awaited_once_with(db)
+
+
+@pytest.mark.anyio
+async def test_initial_seeder_runs_each_idempotent_seed_function(monkeypatch):
+    from app.core import design_seeder, inventory_seeder, medicine_seeder
+    from app.core import pharmacy_seeder, seeder
+
+    db = AsyncMock()
+    seed_functions = {
+        "roles": AsyncMock(),
+        "medicines": AsyncMock(),
+        "pharmacies": AsyncMock(),
+        "inventory": AsyncMock(),
+        "doctors": AsyncMock(),
+    }
+    monkeypatch.setattr(seeder, "seed_roles", seed_functions["roles"])
+    monkeypatch.setattr(
+        medicine_seeder,
+        "seed_medicines",
+        seed_functions["medicines"],
+    )
+    monkeypatch.setattr(
+        pharmacy_seeder,
+        "seed_pharmacies",
+        seed_functions["pharmacies"],
+    )
+    monkeypatch.setattr(
+        inventory_seeder,
+        "seed_inventory",
+        seed_functions["inventory"],
+    )
+    monkeypatch.setattr(
+        design_seeder,
+        "seed_design_batch2",
+        seed_functions["doctors"],
+    )
+
+    await seeder.seed_initial_data(db)
+
+    for seed_function in seed_functions.values():
+        seed_function.assert_awaited_once_with(db)
 
 
 @pytest.mark.anyio
@@ -160,6 +186,31 @@ async def test_triage_response_has_label_without_confidence(monkeypatch):
     assert payload["data_label"] == "Sample data - not a medical diagnosis"
     assert payload["red_flags"] == []
     assert payload["disclaimer"] == "Triage only."
+
+
+@pytest.mark.parametrize(
+    "symptom_text",
+    [
+        "কাশি, পেট ব্যথা, শ্বাসকষ্ট, দুর্বলতা",
+        "cough, stomach pain, shortness of breath, weakness",
+    ],
+)
+def test_triage_endpoint_handles_bengali_and_english_symptoms(symptom_text):
+    response = TestClient(app).post(
+        "/api/v1/ml/triage",
+        json={"symptom_text": symptom_text},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["triage_category"] in {
+        "emergency",
+        "urgent",
+        "routine",
+        "self_care",
+        "insufficient",
+    }
+    assert payload["data_label"] == "Sample data - not a medical diagnosis"
 
 
 @pytest.mark.anyio
