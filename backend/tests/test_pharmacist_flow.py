@@ -214,7 +214,8 @@ async def test_order_placement_assigns_pharmacy_and_increments_daily_orders():
     assert order.user_id == user_id
     assert order.pharmacy_id == pharmacy_id
     assert response["pharmacy_id"] == str(pharmacy_id)
-    assert response["notice"] == "Demo payment. No real money is charged."
+    assert response["payment_status"] == "unpaid"
+    assert response["notice"] == "Payment is pending; no charge has been made."
     metric_insert = db.execute.await_args.args[0]
     compiled = metric_insert.compile(dialect=postgresql.dialect())
     assert compiled.params["orders"] == 1
@@ -246,6 +247,7 @@ async def test_order_status_lifecycle_notifies_patient_and_rejects_invalid_trans
         user_id=uuid.uuid4(),
         pharmacy_id=owner.pharmacy_id,
         status="placed",
+        payment_status="paid",
     )
     pharmacy = _pharmacy(owner.pharmacy_id, owner.id)
 
@@ -284,6 +286,32 @@ async def test_order_status_lifecycle_notifies_patient_and_rejects_invalid_trans
             db,
         )
     assert error.value.status_code == 409
+
+
+@pytest.mark.anyio
+async def test_pharmacy_owner_cannot_accept_unpaid_order():
+    owner = _owner()
+    order = SimpleNamespace(
+        id=uuid.uuid4(),
+        user_id=uuid.uuid4(),
+        pharmacy_id=owner.pharmacy_id,
+        status="placed",
+        payment_status="unpaid",
+    )
+    pharmacy = _pharmacy(owner.pharmacy_id, owner.id)
+    db = AsyncMock()
+    db.execute.side_effect = [_Result(pharmacy), _Result(order)]
+
+    with pytest.raises(HTTPException) as error:
+        await update_owner_order_status(
+            order.id,
+            PharmacyOwnerOrderStatusUpdate(status="accepted"),
+            owner,
+            db,
+        )
+
+    assert error.value.status_code == 409
+    assert "payment is confirmed" in error.value.detail
     db.commit.assert_not_awaited()
 
 

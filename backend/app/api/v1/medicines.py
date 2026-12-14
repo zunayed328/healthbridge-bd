@@ -1,14 +1,23 @@
 import uuid
 from datetime import datetime
 from typing import Optional
+
+from geoalchemy2.functions import ST_DWithin, ST_Distance, ST_MakePoint, ST_SetSRID
+from geoalchemy2.types import Geography
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import func, or_, select
+
 from app.core.database import get_db
-from app.models.medicine import MedicineCatalog
+from app.models.medicine import MedicineCatalog, PharmacyInventory
+from app.models.pharmacy import Pharmacy
 from app.models.suspicious_report import SuspiciousReport
 from app.schemas.medicine import (
+    AlternativePharmacyResponse,
+    MedicineAlternativeResponse,
+    MedicineAlternativesResponse,
     MedicineCreate,
+    MedicineDetailResponse,
     MedicineResponse,
     MedicineSearchResponse,
 )
@@ -24,41 +33,251 @@ from app.schemas.scanner import (
 router = APIRouter(prefix="/medicines", tags=["Medicines"])
 
 
-@router.get("/search", response_model=MedicineSearchResponse)
-async def search_medicines(
-    q: str = Query(..., min_length=1, description="Search query"),
-    limit: int = Query(20, le=100),
-    offset: int = Query(0, ge=0),
+def _catalog_data_label(medicines: list[MedicineCatalog]) -> str:
+    sourced = [
+        bool(
+            getattr(medicine, "extra_data", None)
+            and medicine.extra_data.get("source_dataset")
+        )
+        for medicine in medicines
+    ]
+    if sourced and all(sourced):
+        return (
+            "Assorted Medicine Dataset snapshot; "
+            "source and licensing not independently verified"
+        )
+    if any(sourced):
+        return "Catalog data; source varies"
+    return "Sample data"
+
+
+async def _search_medicines(
+    q: str | None,
+    limit: int,
+    offset: int,
     db: AsyncSession = Depends(get_db),
 ):
-    search = f"%{q}%"
-    query = select(MedicineCatalog).where(
-        MedicineCatalog.is_active == True,
-        or_(
-            MedicineCatalog.brand_name.ilike(search),
-            MedicineCatalog.generic_name.ilike(search),
-            MedicineCatalog.manufacturer.ilike(search),
-        ),
-    )
+    query = select(MedicineCatalog).where(MedicineCatalog.is_active.is_(True))
+    if q is not None:
+        search = f"%{q}%"
+        query = query.where(
+            or_(
+                MedicineCatalog.brand_name.ilike(search),
+                MedicineCatalog.generic_name.ilike(search),
+                MedicineCatalog.manufacturer.ilike(search),
+            )
+        )
     count_result = await db.execute(
         select(func.count()).select_from(query.subquery())
     )
-    total = count_result.scalar()
+    total = count_result.scalar() or 0
 
-    result = await db.execute(query.offset(offset).limit(limit))
+    result = await db.execute(
+        query.order_by(
+            MedicineCatalog.brand_name.asc(),
+            MedicineCatalog.generic_name.asc(),
+            MedicineCatalog.id.asc(),
+        )
+        .offset(offset)
+        .limit(limit)
+    )
     medicines = result.scalars().all()
 
     return MedicineSearchResponse(
         total=total,
         medicines=medicines,
-        data_label="Sample data",
+        data_label=_catalog_data_label(medicines),
+        limit=limit,
+        offset=offset,
     )
 
 
-@router.get("/{medicine_id}", response_model=MedicineResponse)
+@router.get("", response_model=MedicineSearchResponse)
+async def get_medicines(
+    q: Optional[str] = Query(None, min_length=1, description="Search query"),
+    limit: int = Query(20, gt=0, le=100),
+    offset: int = Query(0, ge=0),
+    db: AsyncSession = Depends(get_db),
+):
+    return await _search_medicines(q, limit, offset, db)
+
+
+@router.get("/search", response_model=MedicineSearchResponse)
+async def search_medicines(
+    q: str = Query(..., min_length=1, description="Search query"),
+    limit: int = Query(20, gt=0, le=100),
+    offset: int = Query(0, ge=0),
+    db: AsyncSession = Depends(get_db),
+):
+    return await _search_medicines(q, limit, offset, db)
+
+
+@router.get(
+    "/{medicine_id}/alternatives",
+    response_model=MedicineAlternativesResponse,
+)
+async def get_medicine_alternatives(
+    medicine_id: uuid.UUID,
+    lat: Optional[float] = Query(None, ge=-90, le=90),
+    lng: Optional[float] = Query(None, ge=-180, le=180),
+    radius_km: float = Query(10.0, gt=0),
+    limit: int = Query(20, gt=0, le=100),
+    offset: int = Query(0, ge=0),
+    db: AsyncSession = Depends(get_db),
+):
+    if (lat is None) != (lng is None):
+        raise HTTPException(
+            status_code=422,
+            detail="Both lat and lng must be provided together",
+        )
+
+    medicine = (
+        await db.execute(
+            select(MedicineCatalog).where(
+                MedicineCatalog.id == medicine_id,
+                MedicineCatalog.is_active.is_(True),
+            )
+        )
+    ).scalar_one_or_none()
+    if medicine is None:
+        raise HTTPException(status_code=404, detail="Medicine not found")
+
+    alternatives_query = None
+    total = 0
+    if medicine.dosage_form:
+        alternatives_query = select(MedicineCatalog).where(
+            MedicineCatalog.is_active.is_(True),
+            MedicineCatalog.id != medicine.id,
+            func.lower(MedicineCatalog.generic_name)
+            == medicine.generic_name.lower(),
+            func.lower(MedicineCatalog.dosage_form)
+            == medicine.dosage_form.lower(),
+        )
+        count_result = await db.execute(
+            select(func.count()).select_from(alternatives_query.subquery())
+        )
+        total = count_result.scalar() or 0
+        alternative_medicines = (
+            await db.execute(
+                alternatives_query
+                .order_by(
+                    MedicineCatalog.mrp.asc().nulls_last(),
+                    MedicineCatalog.brand_name.asc(),
+                    MedicineCatalog.id.asc(),
+                )
+                .offset(offset)
+                .limit(limit)
+            )
+        ).scalars().all()
+    else:
+        alternative_medicines = []
+
+    pharmacy_by_medicine: dict[uuid.UUID, list[AlternativePharmacyResponse]] = {
+        alternative.id: [] for alternative in alternative_medicines
+    }
+
+    if alternative_medicines and lat is not None and lng is not None:
+        location = cast(
+            ST_SetSRID(ST_MakePoint(lng, lat), 4326),
+            Geography(srid=4326),
+        )
+        pharmacy_location = cast(Pharmacy.location, Geography(srid=4326))
+        distance = ST_Distance(pharmacy_location, location) / 1000
+        inventory_rows = (
+            await db.execute(
+                select(
+                    PharmacyInventory,
+                    Pharmacy,
+                    distance.label("distance_km"),
+                )
+                .join(
+                    Pharmacy,
+                    PharmacyInventory.pharmacy_id == Pharmacy.id,
+                )
+                .where(
+                    PharmacyInventory.medicine_id.in_(
+                        pharmacy_by_medicine.keys()
+                    ),
+                    Pharmacy.is_active.is_(True),
+                    ST_DWithin(
+                        pharmacy_location,
+                        location,
+                        radius_km * 1000,
+                    ),
+                )
+                .order_by(distance.asc())
+            )
+        ).all()
+
+        for inventory, pharmacy, distance_km in inventory_rows:
+            pharmacy_by_medicine[inventory.medicine_id].append(
+                AlternativePharmacyResponse(
+                    pharmacy_id=pharmacy.id,
+                    pharmacy_name=pharmacy.name,
+                    pharmacy_address=pharmacy.address,
+                    phone=pharmacy.phone,
+                    opening_hours=pharmacy.opening_hours,
+                    stock_status=inventory.stock_status,
+                    stock_status_label={
+                        "in_stock": "In Stock",
+                        "low_stock": "Low Stock",
+                        "out_of_stock": "Out of Stock",
+                    }.get(inventory.stock_status, "Status Unknown"),
+                    quantity=inventory.quantity,
+                    price_per_unit=(
+                        float(
+                            inventory.price_per_unit
+                            if inventory.price_per_unit is not None
+                            else inventory.price
+                        )
+                        if (
+                            inventory.price_per_unit is not None
+                            or inventory.price is not None
+                        )
+                        else None
+                    ),
+                    distance_km=(
+                        round(float(distance_km), 3)
+                        if distance_km is not None
+                        else None
+                    ),
+                    latitude=(
+                        float(pharmacy.latitude)
+                        if pharmacy.latitude is not None
+                        else None
+                    ),
+                    longitude=(
+                        float(pharmacy.longitude)
+                        if pharmacy.longitude is not None
+                        else None
+                    ),
+                )
+            )
+
+    return MedicineAlternativesResponse(
+        medicine_id=medicine.id,
+        generic_name=medicine.generic_name,
+        dosage_form=medicine.dosage_form,
+        alternatives=[
+            MedicineAlternativeResponse(
+                **MedicineResponse.model_validate(alternative).model_dump(),
+                pharmacy_availability=pharmacy_by_medicine[alternative.id],
+            )
+            for alternative in alternative_medicines
+        ],
+        total=total,
+        limit=limit,
+        offset=offset,
+        data_label=_catalog_data_label([medicine]),
+    )
+
+
+@router.get("/{medicine_id}", response_model=MedicineDetailResponse)
 async def get_medicine(
     medicine_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
+    limit: int = Query(20, gt=0, le=100),
+    offset: int = Query(0, ge=0),
 ):
     result = await db.execute(
         select(MedicineCatalog).where(
@@ -69,7 +288,44 @@ async def get_medicine(
     medicine = result.scalar_one_or_none()
     if not medicine:
         raise HTTPException(status_code=404, detail="Medicine not found")
-    return medicine
+
+    alternatives = []
+    alternatives_total = 0
+    if medicine.dosage_form:
+        alternatives_query = select(MedicineCatalog).where(
+            MedicineCatalog.is_active.is_(True),
+            MedicineCatalog.id != medicine.id,
+            func.lower(MedicineCatalog.generic_name)
+            == medicine.generic_name.lower(),
+            func.lower(MedicineCatalog.dosage_form)
+            == medicine.dosage_form.lower(),
+        )
+        count_result = await db.execute(
+            select(func.count()).select_from(alternatives_query.subquery())
+        )
+        alternatives_total = count_result.scalar() or 0
+        alternatives = (
+            await db.execute(
+                alternatives_query
+                .order_by(
+                    MedicineCatalog.mrp.asc().nulls_last(),
+                    MedicineCatalog.brand_name.asc(),
+                    MedicineCatalog.id.asc(),
+                )
+                .offset(offset)
+                .limit(limit)
+            )
+        ).scalars().all()
+    return MedicineDetailResponse(
+        **MedicineResponse.model_validate(medicine).model_dump(),
+        alternatives=[
+            MedicineResponse.model_validate(alternative)
+            for alternative in alternatives
+        ],
+        alternatives_total=alternatives_total,
+        alternatives_limit=limit,
+        alternatives_offset=offset,
+    )
 
 
 @router.get("/barcode/{barcode}", response_model=ScanResultResponse)

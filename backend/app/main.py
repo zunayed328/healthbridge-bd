@@ -1,5 +1,8 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.api.v1.auth import router as auth_router
 from app.api.v1.medicines import router as medicines_router
@@ -12,6 +15,11 @@ from app.api.v1.webhooks import router as webhooks_router
 from app.api.v1.demo import router as demo_router
 from app.api.v1.search import router as search_router
 from app.api.v1.pharmacy_owner import router as pharmacy_owner_router
+from app.api.v1.ai_assistant import router as ai_assistant_router
+from app.api.v1.doctors import router as doctors_router
+from app.api.v1.prescriptions import router as prescriptions_router
+from app.api.v1.payments import router as payments_router
+from app.api.v1.users import router as users_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -44,6 +52,14 @@ app.include_router(webhooks_router, prefix="/api/v1")
 app.include_router(demo_router, prefix="/api/v1")
 app.include_router(search_router, prefix="/api/v1")
 app.include_router(pharmacy_owner_router, prefix="/api/v1")
+app.include_router(ai_assistant_router, prefix="/api/v1")
+app.include_router(doctors_router, prefix="/api/v1")
+app.include_router(prescriptions_router, prefix="/api/v1")
+app.include_router(payments_router, prefix="/api/v1")
+app.include_router(users_router, prefix="/api/v1")
+uploads_directory = Path(settings.UPLOADS_DIR)
+uploads_directory.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=uploads_directory), name="uploads")
 
 
 @app.on_event("startup")

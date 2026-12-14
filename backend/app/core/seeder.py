@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.core.database import AsyncSessionLocal
@@ -48,11 +49,15 @@ async def seed_roles(db: AsyncSession) -> None:
 async def seed_initial_data(db: AsyncSession) -> None:
     from app.core.design_seeder import seed_design_batch2
     from app.core.inventory_seeder import seed_inventory
+    from app.core.bulk_medicine_importer import DATA_DIR, import_medicines
     from app.core.medicine_seeder import seed_medicines
     from app.core.pharmacy_seeder import seed_pharmacies
 
     await seed_roles(db)
-    await seed_medicines(db)
+    if (DATA_DIR / "medicine.csv").is_file():
+        await import_medicines(db, DATA_DIR)
+    else:
+        await seed_medicines(db)
     await seed_pharmacies(db)
     await seed_inventory(db)
     await seed_design_batch2(db)

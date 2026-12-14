@@ -50,6 +50,16 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 For local configuration, use placeholders such as `POSTGRES_PASSWORD=<your-local-password>` and `JWT_SECRET=<your-local-secret>` in an untracked environment file. `CORS_ORIGINS` must include `http://localhost:5000` when the admin app is served there.
 
+Optional backend integrations are configured only through environment variables:
+`GEMINI_API_KEY` enables Gemini health-information replies (the default model is
+`gemini-3.8-flash`; override with `GEMINI_MODEL` if needed);
+`SSLCOMMERZ_STORE_ID` and `SSLCOMMERZ_STORE_PASSWD` enable SSLCommerz checkout;
+`SSLCOMMERZ_IS_SANDBOX=true` selects the provider sandbox; and `PUBLIC_API_URL`
+must be the externally reachable HTTPS API origin for provider callbacks. Without
+SSLCommerz credentials, checkout uses a clearly labeled local sandbox simulation.
+Live charges are blocked for sample-doctor appointments and require an
+admin-verified partner pharmacy for orders. Never commit credentials.
+
 ### 3. Run the Flutter app
 
 ```powershell
@@ -78,15 +88,18 @@ Open `http://localhost:5000`. Use an administrator account created in the local 
 | Medicine search, pharmacy discovery, and availability | Works | Prototype API flow backed by sample records; stock is not a reservation |
 | Global search, notifications, doctor slots, and booking | Works | Implemented prototype flows; records and availability depend on the local backend |
 | Pharmacy owner dashboard, family records, and reminders | Works | Role-scoped prototype features backed by the local API/database |
+| AI health assistant | Prototype | Rule-based fallback is non-diagnostic; optional Gemini receives the submitted message when configured |
+| Doctor onboarding and e-prescriptions | Prototype | Registration is self-reported and requires internal admin review; this is not an official BMDC verification |
 | API connection banner | Works | Appears after a network-level API failure and retries the API health endpoint |
-| Payment history and monthly CSV export | Demo | Transactions are demo entries; the CSV is a browser download and contains no real payment records |
+| SSLCommerz checkout | Prototype | Built-in checkout is labeled **Sandbox - demo, no real money**; configured live checkout can charge real money and is gated to admin-verified partner pharmacies |
+| Payment history and monthly CSV export | Demo | History rows remain demo entries; the CSV is a browser download and is not a ledger of SSLCommerz transactions |
 | Barcode scanner | Demo | Camera/manual catalog flow; a match does not establish package authenticity |
 | Prescription image and parsed list | Demo | Image preview plus manually entered demo text; there is no OCR and every item requires confirmation |
 | Symptom checker | Demo | Triage guidance only; it does not diagnose or provide disease probabilities |
 | Mock WhatsApp webhook | Demo | Local API simulation only; no external messaging service is connected |
 | Admin dashboard | Demo | Local research dashboard with sample data |
 | Federated-learning simulation | Demo | Three simulated nodes using synthetic DS-1 data |
-| Live production inventory, real payments, OCR, and clinical validation | Future | Not implemented or claimed by this prototype |
+| Live production inventory, real doctor booking, OCR, and clinical validation | Future | Not implemented or claimed by this prototype |
 
 ## Honesty and limitations
 
@@ -96,6 +109,7 @@ Open `http://localhost:5000`. Use an administrator account created in the local 
 - Prescription text parsing is a demo, not OCR, and requires human confirmation before lookup.
 - The symptom checker provides a triage level, red flags, and a disclaimer; it does not provide diagnosis percentages or disease probability bars.
 - A barcode or catalog match does not prove package authenticity. Scanner results are informational categories, not laboratory confirmation.
-- Payment and checkout flows are demo-only; no real money is charged or refunded.
+- The built-in payment simulation is **Sandbox - demo, no real money**. If SSLCommerz live credentials are configured, eligible verified-pharmacy orders may charge real money; this prototype does not provide production financial reconciliation or refunds.
+- Gemini chat messages leave the backend for Google's Gemini service when `GEMINI_API_KEY` is configured. Do not submit identifiable health information unless the deployment has appropriate consent and privacy controls.
 - The app requires a reachable local API for API-backed features. A connectivity banner offers a health-check retry when the API cannot be reached.
 - This repository is a **BUBT capstone prototype**.

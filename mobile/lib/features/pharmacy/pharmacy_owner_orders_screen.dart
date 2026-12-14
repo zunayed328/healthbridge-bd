@@ -80,7 +80,10 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Chip(
-                label: Text('ডেমো অর্ডার · Demo orders; no real payment'),
+                label: Text(
+                  'পেমেন্ট নিশ্চিত না হওয়া পর্যন্ত পূরণ নয় · '
+                  'Fulfil only after payment is confirmed',
+                ),
               ),
             ),
           ),
@@ -98,6 +101,8 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
                   final order = _orders[index];
                   final id = order['id']?.toString() ?? '';
                   final status = order['status']?.toString() ?? 'placed';
+                  final paymentStatus =
+                      order['payment_status']?.toString() ?? 'unpaid';
                   final items = order['items'] as List<dynamic>? ?? [];
                   return Card(
                     child: Padding(
@@ -109,6 +114,7 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
                             '৳${order['total'] ?? 0} · ${_statusLabel(status)}',
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
+                          Text('Payment: $paymentStatus'),
                           const SizedBox(height: 4),
                           Text(
                             items
@@ -127,7 +133,7 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
                                   onPressed: () => _setStatus(id, 'rejected'),
                                   child: const Text('প্রত্যাখ্যান / Reject'),
                                 ),
-                              if (status == 'placed')
+                              if (status == 'placed' && paymentStatus == 'paid')
                                 FilledButton(
                                   onPressed: () => _setStatus(id, 'accepted'),
                                   child: const Text('গ্রহণ / Accept'),

@@ -52,6 +52,7 @@ class DemoAppointment {
   final String consultationType;
   final int fee;
   final String status;
+  final String paymentStatus;
 
   DemoAppointment({
     required this.id,
@@ -62,6 +63,7 @@ class DemoAppointment {
     required this.consultationType,
     required this.fee,
     required this.status,
+    this.paymentStatus = 'unpaid',
   });
 
   factory DemoAppointment.fromJson(Map<String, dynamic> json) =>
@@ -74,6 +76,7 @@ class DemoAppointment {
         consultationType: json['consultation_type']?.toString() ?? '',
         fee: (json['fee'] as num?)?.toInt() ?? 0,
         status: json['status']?.toString() ?? 'upcoming',
+        paymentStatus: json['payment_status']?.toString() ?? 'unpaid',
       );
 }
 

@@ -26,6 +26,8 @@ from app.models.design_batch2 import (
     BloodRequest,
     DoctorFeedback,
 )
+from app.models.clinical import DoctorProfile, Prescription, PrescriptionItem
+from app.models.payment import PaymentTransaction
 
 __all__ = [
     "Base",
@@ -43,4 +45,8 @@ __all__ = [
     "PharmacyDailyMetric",
     "NotificationRead",
     "NotifyMeRequest",
+    "DoctorProfile",
+    "Prescription",
+    "PrescriptionItem",
+    "PaymentTransaction",
 ]

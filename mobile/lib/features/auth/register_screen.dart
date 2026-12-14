@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/services/auth_service.dart';
 import '../../shared/theme/app_colors.dart';
+import 'otp_demo_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -31,23 +32,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
 
     try {
-      await _authService.register(
+      final registration = await _authService.register(
         email: _emailController.text.trim(),
         password: _passwordController.text,
         fullName: _fullNameController.text.trim(),
         phoneNumber: _phoneController.text.trim(),
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Registration successful! Please login',
-            style: GoogleFonts.poppins(),
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => OtpDemoScreen(
+            email: _emailController.text.trim(),
+            autoSendOnOpen: false,
+            registrationFlow: true,
+            initialResendSeconds:
+                registration['resend_after_seconds'] as int? ?? 60,
           ),
-          backgroundColor: AppColors.success,
         ),
       );
-      Navigator.of(context).pop();
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -197,12 +199,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
       keyboardType: TextInputType.phone,
       textInputAction: TextInputAction.next,
       decoration: const InputDecoration(
-        labelText: 'Phone Number',
+        labelText: 'মোবাইল নম্বর / Mobile number',
         prefixIcon: Icon(Icons.phone_outlined),
       ),
       validator: (value) {
-        if ((value?.trim() ?? '').isEmpty) return 'Enter your phone number';
-        return null;
+        try {
+          AuthService.normalizeBangladeshPhone(value ?? '');
+          return null;
+        } on Exception {
+          return 'বাংলাদেশের বৈধ মোবাইল নম্বর দিন / '
+              'Enter a valid Bangladesh mobile number';
+        }
       },
     );
   }

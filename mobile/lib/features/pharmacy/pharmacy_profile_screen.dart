@@ -29,6 +29,9 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _addressController = TextEditingController();
+  final _areaController = TextEditingController();
+  final _cityController = TextEditingController();
+  final _licenseController = TextEditingController();
   final _phoneController = TextEditingController();
   final _hoursController = TextEditingController();
   final _mapController = MapController();
@@ -36,6 +39,7 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
   bool _mapReady = false;
   bool _loading = true;
   bool _saving = false;
+  bool _isNewProfile = false;
   String? _error;
   static const _sampleCenter = LatLng(23.7461, 90.3742);
 
@@ -49,6 +53,9 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
   void dispose() {
     _nameController.dispose();
     _addressController.dispose();
+    _areaController.dispose();
+    _cityController.dispose();
+    _licenseController.dispose();
     _phoneController.dispose();
     _hoursController.dispose();
     _mapController.dispose();
@@ -61,10 +68,21 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
       _error = null;
     });
     try {
-      final profile = await _pharmacy.getOwnerProfile();
+      final profile = await _pharmacy.getMyPharmacy();
       if (!mounted) return;
+      if (profile == null) {
+        setState(() {
+          _isNewProfile = true;
+          _loading = false;
+        });
+        return;
+      }
       _nameController.text = profile['name']?.toString() ?? '';
       _addressController.text = profile['address']?.toString() ?? '';
+      _areaController.text = profile['area']?.toString() ?? '';
+      _cityController.text = profile['city']?.toString() ?? '';
+      _licenseController.text =
+          profile['dgda_license_number']?.toString() ?? '';
       _phoneController.text = profile['phone']?.toString() ?? '';
       _hoursController.text = profile['opening_hours']?.toString() ?? '';
       final latitude = (profile['latitude'] as num?)?.toDouble();
@@ -131,18 +149,28 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
     }
     setState(() => _saving = true);
     try {
-      await _pharmacy.updateOwnerProfile(
+      final saveProfile = _isNewProfile
+          ? _pharmacy.registerMyPharmacy
+          : _pharmacy.updateMyPharmacy;
+      await saveProfile(
         name: _nameController.text.trim(),
         address: _addressController.text.trim(),
+        area: _areaController.text.trim(),
+        city: _cityController.text.trim(),
+        dgdaLicenseNumber: _licenseController.text.trim(),
         phone: _phoneController.text.trim(),
         openingHours: _hoursController.text.trim(),
         latitude: position.latitude,
         longitude: position.longitude,
       );
       if (!mounted) return;
+      setState(() => _isNewProfile = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('ফার্মেসি প্রোফাইল সংরক্ষিত · Pharmacy profile saved'),
+          content: Text(
+            'প্রোফাইল সংরক্ষিত; লাইসেন্স যাচাই হয়নি · '
+            'Profile saved; license not verified',
+          ),
         ),
       );
     } catch (error) {
@@ -161,7 +189,11 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ফার্মেসি প্রোফাইল / Pharmacy profile'),
+        title: Text(
+          _isNewProfile
+              ? 'ফার্মেসি নিবন্ধন / Register pharmacy'
+              : 'ফার্মেসি প্রোফাইল / Pharmacy profile',
+        ),
       ),
       body: ListStateView(
         loading: _loading,
@@ -185,6 +217,33 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
                 controller: _addressController,
                 decoration:
                     const InputDecoration(labelText: 'ঠিকানা / Address'),
+                validator: _required,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _areaController,
+                decoration: const InputDecoration(
+                  labelText: 'এলাকা / Area',
+                ),
+                validator: _required,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _cityController,
+                decoration: const InputDecoration(
+                  labelText: 'শহর / City or district',
+                ),
+                validator: _required,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _licenseController,
+                decoration: const InputDecoration(
+                  labelText: 'DGDA লাইসেন্স নম্বর / DGDA license number',
+                  helperText:
+                      'নম্বরটি স্ব-প্রদত্ত; স্বয়ংক্রিয়ভাবে যাচাই হয় না / '
+                      'Self-reported; not automatically verified',
+                ),
                 validator: _required,
               ),
               const SizedBox(height: 12),

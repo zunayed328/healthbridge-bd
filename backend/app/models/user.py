@@ -1,5 +1,6 @@
 import uuid
-from sqlalchemy import String, Boolean, ForeignKey, Text
+from datetime import datetime
+from sqlalchemy import String, Boolean, DateTime, ForeignKey, Integer, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base, TimestampMixin
@@ -46,7 +47,22 @@ class User(Base, TimestampMixin):
         String(255), nullable=True
     )
     phone_number: Mapped[str] = mapped_column(
-        String(20), nullable=True
+        String(20), nullable=True, unique=True, index=True
+    )
+    address: Mapped[str] = mapped_column(Text, nullable=True)
+    blood_group: Mapped[str] = mapped_column(String(10), nullable=True)
+    allergies: Mapped[str] = mapped_column(Text, nullable=True)
+    emergency_contact: Mapped[str] = mapped_column(String(30), nullable=True)
+    avatar_url: Mapped[str] = mapped_column(String(500), nullable=True)
+    email_otp_hash: Mapped[str] = mapped_column(String(64), nullable=True)
+    email_otp_expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    email_otp_last_sent_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    email_otp_attempts: Mapped[int] = mapped_column(
+        Integer, default=0, nullable=False
     )
     is_active: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False

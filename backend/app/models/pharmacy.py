@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import String, Text, Boolean, Numeric
+from sqlalchemy import Boolean, Index, Numeric, String, Text, text
 from sqlalchemy.dialects.postgresql import UUID
 from geoalchemy2 import Geometry
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -8,6 +8,14 @@ from app.models.base import Base, TimestampMixin
 
 class Pharmacy(Base, TimestampMixin):
     __tablename__ = "pharmacies"
+    __table_args__ = (
+        Index(
+            "uq_pharmacies_owner_id",
+            "owner_id",
+            unique=True,
+            postgresql_where=text("owner_id IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
@@ -29,6 +37,9 @@ class Pharmacy(Base, TimestampMixin):
     )
     phone: Mapped[str] = mapped_column(
         String(20), nullable=True
+    )
+    dgda_license_number: Mapped[str | None] = mapped_column(
+        String(100), nullable=True
     )
     opening_hours: Mapped[str | None] = mapped_column(
         String(255), nullable=True

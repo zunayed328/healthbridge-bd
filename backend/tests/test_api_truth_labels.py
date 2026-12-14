@@ -11,7 +11,12 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.main import app
-from app.api.v1.medicines import search_medicines
+from app.api.v1.medicines import (
+    get_medicine_alternatives,
+    get_medicine,
+    get_medicines,
+    search_medicines,
+)
 from app.api.v1.inventory import update_pharmacy_inventory
 from app.api.v1.ml import triage_symptoms
 from app.api.v1.pharmacies import find_nearby_pharmacies
@@ -76,8 +81,8 @@ async def test_startup_runs_initial_seeders(monkeypatch):
 
 @pytest.mark.anyio
 async def test_initial_seeder_runs_each_idempotent_seed_function(monkeypatch):
-    from app.core import design_seeder, inventory_seeder, medicine_seeder
-    from app.core import pharmacy_seeder, seeder
+    from app.core import bulk_medicine_importer, design_seeder
+    from app.core import inventory_seeder, pharmacy_seeder, seeder
 
     db = AsyncMock()
     seed_functions = {
@@ -89,8 +94,8 @@ async def test_initial_seeder_runs_each_idempotent_seed_function(monkeypatch):
     }
     monkeypatch.setattr(seeder, "seed_roles", seed_functions["roles"])
     monkeypatch.setattr(
-        medicine_seeder,
-        "seed_medicines",
+        bulk_medicine_importer,
+        "import_medicines",
         seed_functions["medicines"],
     )
     monkeypatch.setattr(
@@ -111,8 +116,14 @@ async def test_initial_seeder_runs_each_idempotent_seed_function(monkeypatch):
 
     await seeder.seed_initial_data(db)
 
-    for seed_function in seed_functions.values():
-        seed_function.assert_awaited_once_with(db)
+    for name, seed_function in seed_functions.items():
+        if name == "medicines":
+            seed_function.assert_awaited_once_with(
+                db,
+                bulk_medicine_importer.DATA_DIR,
+            )
+        else:
+            seed_function.assert_awaited_once_with(db)
 
 
 @pytest.mark.anyio
@@ -148,6 +159,9 @@ class _ScalarResult:
     def scalar(self):
         return self.value
 
+    def scalar_one_or_none(self):
+        return self.value
+
 
 class _MappingResult:
     def __init__(self, rows):
@@ -158,6 +172,41 @@ class _MappingResult:
 
     def all(self):
         return self.rows
+
+
+@pytest.mark.anyio
+async def test_medicine_list_returns_paginated_search_metadata():
+    medicine = SimpleNamespace(
+        id=uuid.UUID("fbe92059-2780-4be7-b4a8-b61673c8cd2a"),
+        brand_name="Ace",
+        generic_name="Paracetamol 500mg",
+        manufacturer="Square Pharmaceuticals PLC",
+        strength="500mg",
+        dosage_form="Tablet",
+        barcode=None,
+        mrp=1.2,
+        indications="Pain and fever relief",
+        requires_prescription=False,
+        is_active=True,
+    )
+    db = AsyncMock()
+    db.execute.side_effect = [
+        _ScalarResult(value=25),
+        _ScalarResult(values=[medicine]),
+    ]
+
+    response = await get_medicines(
+        q="paracetamol",
+        limit=10,
+        offset=20,
+        db=db,
+    )
+
+    assert response.total == 25
+    assert response.limit == 10
+    assert response.offset == 20
+    assert response.medicines[0].brand_name == "Ace"
+    assert db.execute.await_count == 2
 
 
 @pytest.mark.anyio
@@ -239,8 +288,183 @@ async def test_medicine_search_response_has_data_label():
     assert response.total == 1
 
 
+def test_seeded_medicines_cover_catalog_and_have_indications():
+    from app.core.medicine_seeder import SAMPLE_MEDICINES
+
+    assert len(SAMPLE_MEDICINES) >= 150
+    assert all(
+        medicine["brand_name"]
+        and medicine["generic_name"]
+        and medicine["dosage_form"]
+        and medicine["manufacturer"]
+        and medicine["mrp"] > 0
+        and medicine["extra_data"]["indications"]
+        for medicine in SAMPLE_MEDICINES
+    )
+    paracetamol_brands = {
+        medicine["brand_name"]
+        for medicine in SAMPLE_MEDICINES
+        if medicine["generic_name"] == "Paracetamol 500mg"
+        and medicine["dosage_form"] == "Tablet"
+    }
+    assert {"Napa", "Ace", "Renova", "Fast"} <= paracetamol_brands
+
+
+def test_seeded_pharmacies_cover_requested_dhaka_areas():
+    from app.core.pharmacy_seeder import SAMPLE_PHARMACIES
+
+    assert len(SAMPLE_PHARMACIES) >= 60
+    areas = {pharmacy["area"] for pharmacy in SAMPLE_PHARMACIES}
+    assert {
+        "Mirpur-1",
+        "Mirpur-2",
+        "Mirpur-10",
+        "Mirpur-11",
+        "Mirpur-12",
+        "Dhanmondi",
+        "Uttara",
+        "Gulshan",
+        "Banani",
+        "Mohammadpur",
+        "Panthapath",
+        "Shahbagh",
+        "Motijheel",
+        "Badda",
+        "Rampura",
+        "Jatrabari",
+    } <= areas
+    assert all(
+        pharmacy["phone"]
+        and pharmacy["opening_hours"]
+        and -90 <= pharmacy["latitude"] <= 90
+        and -180 <= pharmacy["longitude"] <= 180
+        for pharmacy in SAMPLE_PHARMACIES
+    )
+
+
 @pytest.mark.anyio
-async def test_nearby_pharmacies_response_has_data_label():
+async def test_medicine_alternatives_match_exact_generic_and_form():
+    source = SimpleNamespace(
+        id=uuid.UUID("eae92059-2780-4be7-b4a8-b61673c8cd2a"),
+        brand_name="Napa",
+        generic_name="Paracetamol 500mg",
+        manufacturer="Beximco Pharmaceuticals Ltd.",
+        strength="500mg",
+        dosage_form="Tablet",
+        barcode=None,
+        mrp=1.5,
+        indications="Pain and fever relief",
+        requires_prescription=False,
+        is_active=True,
+    )
+    alternative = SimpleNamespace(
+        id=uuid.UUID("fbe92059-2780-4be7-b4a8-b61673c8cd2a"),
+        brand_name="Ace",
+        generic_name="Paracetamol 500mg",
+        manufacturer="Square Pharmaceuticals PLC",
+        strength="500mg",
+        dosage_form="Tablet",
+        barcode=None,
+        mrp=1.2,
+        indications="Pain and fever relief",
+        requires_prescription=False,
+        is_active=True,
+    )
+    pharmacy = SimpleNamespace(
+        id=uuid.UUID("ee992059-2780-4be7-b4a8-b61673c8cd2a"),
+        name="Sample Pharmacy",
+        address="Sample address",
+        phone="01XXXXXXXX1 (sample)",
+        opening_hours="09:00-21:00 (sample)",
+        latitude=23.8,
+        longitude=90.3,
+    )
+    inventory = SimpleNamespace(
+        medicine_id=alternative.id,
+        stock_status="in_stock",
+        quantity=5,
+        price_per_unit=1.2,
+        price=1.2,
+    )
+    db = AsyncMock()
+    db.execute.side_effect = [
+        _ScalarResult(value=source),
+        _ScalarResult(value=1),
+        _ScalarResult(values=[alternative]),
+        SimpleNamespace(all=lambda: [(inventory, pharmacy, 0.3)]),
+    ]
+
+    response = await get_medicine_alternatives(
+        source.id,
+        lat=23.8,
+        lng=90.3,
+        radius_km=10,
+        limit=20,
+        offset=0,
+        db=db,
+    )
+
+    assert response.generic_name == source.generic_name
+    assert [item.brand_name for item in response.alternatives] == ["Ace"]
+    assert response.total == 1
+    assert response.limit == 20
+    assert response.offset == 0
+    stock = response.alternatives[0].pharmacy_availability[0]
+    assert stock.pharmacy_name == pharmacy.name
+    assert stock.stock_status == "in_stock"
+    assert stock.distance_km == 0.3
+    assert response.data_label == "Sample data"
+
+
+@pytest.mark.anyio
+async def test_medicine_detail_includes_same_generic_alternatives():
+    source = SimpleNamespace(
+        id=uuid.UUID("eae92059-2780-4be7-b4a8-b61673c8cd2a"),
+        brand_name="Napa",
+        generic_name="Paracetamol 500mg",
+        manufacturer="Beximco Pharmaceuticals Ltd.",
+        strength="500mg",
+        dosage_form="Tablet",
+        barcode=None,
+        mrp=1.5,
+        indications="Pain and fever relief",
+        requires_prescription=False,
+        is_active=True,
+    )
+    alternative = SimpleNamespace(
+        id=uuid.UUID("fbe92059-2780-4be7-b4a8-b61673c8cd2a"),
+        brand_name="Ace",
+        generic_name="Paracetamol 500mg",
+        manufacturer="Square Pharmaceuticals PLC",
+        strength="500mg",
+        dosage_form="Tablet",
+        barcode=None,
+        mrp=1.2,
+        indications="Pain and fever relief",
+        requires_prescription=False,
+        is_active=True,
+    )
+    db = AsyncMock()
+    db.execute.side_effect = [
+        _ScalarResult(value=source),
+        _ScalarResult(value=1),
+        _ScalarResult(values=[alternative]),
+    ]
+
+    response = await get_medicine(source.id, db, limit=20, offset=0)
+
+    assert [item.brand_name for item in response.alternatives] == ["Ace"]
+
+
+@pytest.mark.anyio
+async def test_nearby_pharmacies_response_has_data_label(monkeypatch):
+    from app.api.v1 import pharmacies as pharmacy_api
+
+    monkeypatch.setattr(
+        pharmacy_api,
+        "_fetch_osm_pharmacies",
+        AsyncMock(return_value=[]),
+    )
     pharmacy = {
         "id": "eae92059-2780-4be7-b4a8-b61673c8cd2a",
         "name": "Demo Pharmacy",
@@ -259,7 +483,9 @@ async def test_nearby_pharmacies_response_has_data_label():
 
     response = await find_nearby_pharmacies(23.8103, 90.4125, 5.0, db)
 
-    assert response.data_label == "Sample data"
+    assert response.data_label == (
+        "Sample pharmacy entries; registered partner data may vary"
+    )
     assert response.pharmacies[0].latitude == 23.8103
 
 
@@ -374,7 +600,8 @@ async def test_demo_order_creation_requires_no_real_payment():
     )
 
     assert response["status"] == "placed"
-    assert response["notice"] == "Demo payment. No real money is charged."
+    assert response["payment_status"] == "unpaid"
+    assert response["notice"] == "Payment is pending; no charge has been made."
 
 
 @pytest.mark.anyio
@@ -429,6 +656,7 @@ async def test_demo_order_history_includes_created_date():
         items='[{"name":"Sample medicine","quantity":1}]',
         total=12,
         status="placed",
+        payment_status="unpaid",
         demo_payment_notice="Demo payment. No real money is charged.",
         created_at=created_at,
     )

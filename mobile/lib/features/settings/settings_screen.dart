@@ -6,6 +6,7 @@ import '../../shared/theme/app_theme_controller.dart';
 import '../../shared/localization/app_locale_controller.dart';
 import '../../shared/localization/app_strings.dart';
 import '../payments/payment_history_screen.dart';
+import '../auth/login_screen.dart';
 import '../appointments/appointments_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../orders/orders_screen.dart';
@@ -13,6 +14,8 @@ import '../sos/blood_request_screen.dart';
 import '../sos/sos_screen.dart';
 import '../pharmacy/pharmacy_profile_screen.dart';
 import 'edit_profile_screen.dart';
+import 'legal_documents_screen.dart';
+import 'password_reset_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final DemoService? demoService;
@@ -37,11 +40,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _loading = true;
   bool _notifications = true;
   String? _error;
+  Map<String, dynamic> _profile = AuthService.profile.value ?? {};
 
   @override
   void initState() {
     super.initState();
+    AuthService.profile.addListener(_onProfileChanged);
     _load();
+    _loadProfile();
+  }
+
+  void _onProfileChanged() {
+    if (mounted) setState(() => _profile = AuthService.profile.value ?? {});
+  }
+
+  @override
+  void dispose() {
+    AuthService.profile.removeListener(_onProfileChanged);
+    super.dispose();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await _auth.getMe();
+      if (mounted) setState(() => _profile = profile);
+    } catch (_) {
+      // Settings remain usable if profile details cannot be loaded.
+    }
   }
 
   Future<void> _load() async {
@@ -199,6 +224,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
     next.dispose();
   }
 
+  Future<void> _forgotPassword() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PasswordResetScreen(authService: _auth),
+      ),
+    );
+  }
+
+  Future<void> _deleteAccount() async {
+    final confirmation = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('অ্যাকাউন্ট মুছুন / Delete account'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'এতে এই অ্যাকাউন্টের প্রবেশ বন্ধ হবে এবং প্রোফাইলের তথ্য মুছে যাবে। '
+                'চালিয়ে যেতে DELETE লিখুন।',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: confirmation,
+                onChanged: (_) => setDialogState(() {}),
+                decoration: const InputDecoration(labelText: 'DELETE'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('বাতিল / Cancel'),
+            ),
+            TextButton(
+              onPressed: confirmation.text.trim() == 'DELETE'
+                  ? () => Navigator.pop(dialogContext, true)
+                  : null,
+              child: const Text('অ্যাকাউন্ট মুছুন / Delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    confirmation.dispose();
+    if (confirmed != true || !mounted) return;
+    try {
+      await _auth.deleteAccount();
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+        (_) => false,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('অ্যাকাউন্ট মুছতে ব্যর্থ হয়েছে')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -244,17 +332,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (widget.role != 'pharmacy')
             Card(
               child: ListTile(
-                leading: const CircleAvatar(
+                leading: CircleAvatar(
                   backgroundColor: AppColors.primaryLight,
-                  child: Icon(Icons.person_outline, color: AppColors.primary),
+                  backgroundImage: AuthService.mediaUrl(
+                              _profile['avatar_url']?.toString()) ==
+                          null
+                      ? null
+                      : NetworkImage(
+                          AuthService.mediaUrl(
+                              _profile['avatar_url']?.toString())!,
+                        ),
+                  child: _profile['avatar_url'] == null
+                      ? const Icon(Icons.person_outline,
+                          color: AppColors.primary)
+                      : null,
                 ),
                 title: Text(AppStrings.text(context, 'settings.edit_profile')),
-                subtitle:
-                    const Text('আপনার প্রোফাইল তথ্য দেখুন ও সম্পাদনা করুন'),
+                subtitle: Text(
+                  _profile['full_name']?.toString() ??
+                      'আপনার প্রোফাইল তথ্য দেখুন ও সম্পাদনা করুন',
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => EditProfileScreen(service: _demo),
+                    builder: (_) => EditProfileScreen(authService: _auth),
                   ),
                 ),
               ),
@@ -309,6 +410,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _locale.languageCode == 'bn'
                   ? 'পাসওয়ার্ড পরিবর্তন'
                   : 'Change password',
+            ),
+          ),
+          OutlinedButton(
+            onPressed: _forgotPassword,
+            child: Text(
+              _locale.languageCode == 'bn'
+                  ? 'পাসওয়ার্ড ভুলে গেছেন?'
+                  : 'Forgot password?',
+            ),
+          ),
+          const Divider(height: 32),
+          _legalEntry(
+            context,
+            'গোপনীয়তা নীতি / Privacy Policy',
+            LegalDocumentType.privacy,
+            Icons.privacy_tip_outlined,
+          ),
+          _legalEntry(
+            context,
+            'ব্যবহারের শর্তাবলি / Terms',
+            LegalDocumentType.terms,
+            Icons.description_outlined,
+          ),
+          _legalEntry(
+            context,
+            'চিকিৎসা সংক্রান্ত সতর্কতা / Medical Disclaimer',
+            LegalDocumentType.medicalDisclaimer,
+            Icons.medical_information_outlined,
+          ),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+            onPressed: _deleteAccount,
+            child: Text(
+              _locale.languageCode == 'bn'
+                  ? 'অ্যাকাউন্ট মুছুন'
+                  : 'Delete account',
             ),
           ),
           if (widget.role != 'pharmacy') ...[
@@ -366,6 +503,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(builder: (_) => screen),
+        ),
+      ),
+    );
+  }
+
+  Widget _legalEntry(
+    BuildContext context,
+    String title,
+    LegalDocumentType type,
+    IconData icon,
+  ) {
+    return Card(
+      child: ListTile(
+        leading: Icon(icon, color: AppColors.primary),
+        title: Text(title),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => LegalDocumentScreen(type: type),
+          ),
         ),
       ),
     );

@@ -3,6 +3,7 @@ Admin and DGDA Trust Intelligence API Router.
 """
 
 import json
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
@@ -12,19 +13,89 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.core.database import get_db
 from app.core.dependencies import require_admin
 from app.models.audit import AuditEvent
+from app.models.clinical import DoctorProfile
 from app.models.medicine import MedicineCatalog
 from app.models.pharmacy import Pharmacy
 from app.models.suspicious_report import SuspiciousReport
+from app.schemas.clinical import DoctorProfileReview
 
 router = APIRouter(
     prefix="/admin",
     tags=["Admin Trust Intelligence"],
     dependencies=[Depends(require_admin)],
 )
+
+
+@router.patch("/doctors/{doctor_profile_id}/review")
+async def review_doctor_profile(
+    doctor_profile_id: str,
+    payload: DoctorProfileReview,
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        profile_uuid = uuid.UUID(doctor_profile_id)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail="Invalid doctor profile ID") from error
+    profile = await db.get(DoctorProfile, profile_uuid)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Doctor profile not found")
+    profile.verification_status = payload.verification_status
+    await db.commit()
+    return {
+        "id": str(profile.id),
+        "verification_status": profile.verification_status,
+        "notice": (
+            "This is an internal admin review status; it is not an official "
+            "BMDC verification claim."
+        ),
+    }
+
+
+@router.get("/doctors")
+async def list_doctor_profiles(
+    verification_status: str | None = Query(
+        default="pending_admin_review",
+        pattern="^(pending_admin_review|admin_approved|rejected)$",
+    ),
+    limit: int = Query(50, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(DoctorProfile).options(joinedload(DoctorProfile.user))
+    if verification_status is not None:
+        query = query.where(
+            DoctorProfile.verification_status == verification_status
+        )
+    profiles = (
+        await db.execute(
+            query.order_by(DoctorProfile.created_at.asc()).limit(limit)
+        )
+    ).scalars().unique().all()
+    return {
+        "profiles": [
+            {
+                "id": str(profile.id),
+                "name": profile.user.full_name,
+                "email": profile.user.email,
+                "bmdc_registration_number": profile.bmdc_registration_number,
+                "specialty": profile.specialty,
+                "qualifications": profile.qualifications,
+                "chamber_address": profile.chamber_address,
+                "consultation_fee": profile.consultation_fee,
+                "available_time_slots": profile.available_time_slots,
+                "verification_status": profile.verification_status,
+                "notice": (
+                    "Self-reported registration details; review status is not "
+                    "an official BMDC verification."
+                ),
+            }
+            for profile in profiles
+        ]
+    }
 
 
 class AdminStatsResponse(BaseModel):

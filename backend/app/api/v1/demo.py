@@ -306,7 +306,7 @@ async def create_appointment(payload: AppointmentCreate, current_user: User = De
     )
     await db.commit()
     await db.refresh(item)
-    return {"id": str(item.id), "doctor_id": str(doctor.id), "doctor_name": doctor.name, "specialty": doctor.specialty, "date": item.date, "time": item.time, "consultation_type": item.consultation_type, "fee": item.fee, "status": item.status, "data_label": "নমুনা ডেটা · Sample data"}
+    return {"id": str(item.id), "doctor_id": str(doctor.id), "doctor_name": doctor.name, "specialty": doctor.specialty, "date": item.date, "time": item.time, "consultation_type": item.consultation_type, "fee": item.fee, "status": item.status, "payment_status": item.payment_status, "data_label": "নমুনা ডেটা · Sample data"}
 
 
 @router.get("/appointments")
@@ -316,7 +316,7 @@ async def list_appointments(current_user: User = Depends(get_current_user), db: 
     output = []
     for item in rows:
         doctor = await db.get(DemoDoctor, item.doctor_id)
-        output.append({"id": str(item.id), "doctor_name": doctor.name if doctor else "নমুনা ডাক্তারের তালিকা", "specialty": doctor.specialty if doctor else "", "date": item.date, "time": item.time, "consultation_type": item.consultation_type, "fee": item.fee, "status": item.status, "data_label": "নমুনা ডেটা · Sample data"})
+        output.append({"id": str(item.id), "doctor_name": doctor.name if doctor else "নমুনা ডাক্তারের তালিকা", "specialty": doctor.specialty if doctor else "", "date": item.date, "time": item.time, "consultation_type": item.consultation_type, "fee": item.fee, "status": item.status, "payment_status": item.payment_status, "data_label": "নমুনা ডেটা · Sample data"})
     return {"data_label": "নমুনা ডেটা · Sample data", "appointments": output}
 
 
@@ -616,19 +616,19 @@ async def create_order(payload: OrderCreate, current_user: User = Depends(get_cu
         pharmacy = await db.get(Pharmacy, payload.pharmacy_id)
         if pharmacy is None or not pharmacy.is_active:
             raise HTTPException(status_code=404, detail="Pharmacy not found")
-    item = MedicineOrder(user_id=current_user.id, pharmacy_id=payload.pharmacy_id, items=json.dumps(payload.items), total=payload.total, status="placed")
+    item = MedicineOrder(user_id=current_user.id, pharmacy_id=payload.pharmacy_id, items=json.dumps(payload.items), total=payload.total, status="placed", payment_status="unpaid", demo_payment_notice="Payment is pending; no charge has been made.")
     db.add(item)
     if payload.pharmacy_id is not None:
         await increment_pharmacy_metric(db, payload.pharmacy_id, "orders")
     await db.commit()
     await db.refresh(item)
-    return {"id": str(item.id), "pharmacy_id": str(item.pharmacy_id) if item.pharmacy_id else None, "status": item.status, "total": item.total, "notice": "Demo payment. No real money is charged.", "data_label": "নমুনা ডেটা · Sample data"}
+    return {"id": str(item.id), "pharmacy_id": str(item.pharmacy_id) if item.pharmacy_id else None, "status": item.status, "payment_status": item.payment_status, "total": item.total, "notice": item.demo_payment_notice, "data_label": "নমুনা ডেটা · Sample data"}
 
 
 @router.get("/orders")
 async def list_orders(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(MedicineOrder).where(MedicineOrder.user_id == current_user.id).order_by(MedicineOrder.created_at.desc()))
-    return {"data_label": "নমুনা ডেটা · Sample data", "orders": [{"id": str(r.id), "pharmacy_id": str(getattr(r, "pharmacy_id", None)) if getattr(r, "pharmacy_id", None) else None, "items": json.loads(r.items), "total": r.total, "status": r.status, "notice": r.demo_payment_notice, "created_at": r.created_at.isoformat() if r.created_at else None} for r in result.scalars().all()] }
+    return {"data_label": "নমুনা ডেটা · Sample data", "orders": [{"id": str(r.id), "pharmacy_id": str(getattr(r, "pharmacy_id", None)) if getattr(r, "pharmacy_id", None) else None, "items": json.loads(r.items), "total": r.total, "status": r.status, "payment_status": r.payment_status, "notice": r.demo_payment_notice, "created_at": r.created_at.isoformat() if r.created_at else None} for r in result.scalars().all()] }
 
 
 @router.post("/sos")

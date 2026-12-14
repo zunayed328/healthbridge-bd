@@ -1,10 +1,9 @@
 """
-Inventory Seeder
-Seeds sample pharmacy inventory data for demonstration.
-This is SAMPLE DATA clearly labeled for capstone defense.
+Seeds clearly labeled sample pharmacy inventory for demonstration.
 """
 
 import logging
+import re
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,83 +13,170 @@ from app.models.pharmacy import Pharmacy
 
 logger = logging.getLogger(__name__)
 
-SAMPLE_INVENTORY = [
-    ("Dhaka Medical Pharmacy", "Napa", "in_stock", 150, 1.50),
-    ("Dhaka Medical Pharmacy", "Napa Extra", "in_stock", 80, 2.00),
-    ("Dhaka Medical Pharmacy", "Ace", "low_stock", 12, 3.50),
-    ("Dhaka Medical Pharmacy", "Histacin", "in_stock", 60, 5.00),
-    ("Dhaka Medical Pharmacy", "Insulin Mixtard", "low_stock", 8, 450.00),
-    ("Square Pharmacy Dhanmondi", "Napa", "in_stock", 200, 1.50),
-    ("Square Pharmacy Dhanmondi", "Seclo", "in_stock", 45, 8.00),
-    ("Square Pharmacy Dhanmondi", "Amoxil", "out_of_stock", 0, 12.00),
-    ("Square Pharmacy Dhanmondi", "ORS", "in_stock", 100, 15.00),
-    ("Square Pharmacy Dhanmondi", "Insulin Mixtard", "out_of_stock", 0, 450.00),
-    ("Popular Pharmacy Gulshan", "Napa", "low_stock", 15, 1.50),
-    ("Popular Pharmacy Gulshan", "Napa Extra", "out_of_stock", 0, 2.00),
-    ("Popular Pharmacy Gulshan", "Histacin", "in_stock", 30, 5.00),
-    ("Ibn Sina Pharmacy Mirpur", "Napa", "in_stock", 120, 1.50),
-    ("Ibn Sina Pharmacy Mirpur", "Ace", "in_stock", 55, 3.50),
-    ("Ibn Sina Pharmacy Mirpur", "Amoxil", "in_stock", 40, 12.00),
-    ("Ibn Sina Pharmacy Mirpur", "Seclo", "low_stock", 10, 8.00),
-    ("Ibn Sina Pharmacy Mirpur", "ORS", "in_stock", 80, 15.00),
-    ("Lazz Pharma Uttara", "Napa", "in_stock", 180, 1.50),
-    ("Lazz Pharma Uttara", "Napa Extra", "in_stock", 90, 2.00),
-    ("Lazz Pharma Uttara", "Histacin", "in_stock", 50, 5.00),
-    ("Lazz Pharma Uttara", "Insulin Mixtard", "in_stock", 25, 450.00),
-    ("Lazz Pharma Uttara", "ORS", "in_stock", 120, 15.00),
-]
+_INVENTORY_PRODUCTS = {
+    "Napa": ("Paracetamol 500 mg", "Tablet"),
+    "Ace": ("Paracetamol 500 mg", "Tablet"),
+    "Renova": ("Paracetamol 500 mg", "Tablet"),
+    "Fast": ("Paracetamol 500 mg", "Tablet"),
+    "Napa Extra": ("Paracetamol + Caffeine 500 mg + 65 mg", "Tablet"),
+    "Ace Plus": ("Paracetamol + Caffeine 500 mg + 65 mg", "Tablet"),
+    "Seclo": ("Omeprazole 20 mg", "Capsule"),
+    "Losectil": ("Omeprazole 20 mg", "Capsule"),
+    "Omenix": ("Omeprazole 20 mg", "Capsule"),
+    "Sergel": ("Esomeprazole 20 mg", "Capsule"),
+    "Maxpro": ("Esomeprazole 20 mg", "Tablet"),
+    "Exium": ("Esomeprazole 20 mg", "Capsule"),
+    "Zimax": ("Azithromycin 500 mg", "Tablet"),
+    "Cef-3": ("Cefixime 200 mg", "Capsule"),
+    "Comet": ("Metformin 500 mg", "Tablet"),
+    "Bigmet": ("Metformin 500 mg", "Tablet"),
+    "Amdocal": ("Amlodipine 5 mg", "Tablet"),
+    "Amlopin": ("Amlodipine 5 mg", "Tablet"),
+    "Monas": ("Montelukast Sodium 10 mg", "Tablet"),
+    "Montair": ("Montelukast 10 mg", "Tablet"),
+    "Alatrol": ("Cetirizine 10 mg", "Tablet"),
+    "Acitrin": ("Cetirizine 10 mg", "Tablet"),
+    "Orsaline-N": ("Oral Rehydration Salts 27.9 g", "Powder"),
+    "Orsaline": ("Oral Rehydration Salts 27.9 g", "Powder"),
+}
+
+_STOCK_STATUSES = ("in_stock", "in_stock", "low_stock", "out_of_stock")
+
+
+def _normalise_product(value: str | None) -> str:
+    return re.sub(r"\s+", "", (value or "").casefold())
+
+
+def _select_inventory_medicines(
+    medicines: list[MedicineCatalog],
+) -> list[MedicineCatalog]:
+    by_brand: dict[str, list[MedicineCatalog]] = {}
+    for medicine in medicines:
+        by_brand.setdefault(medicine.brand_name, []).append(medicine)
+
+    selected = []
+    for brand_name, (generic_name, dosage_form) in _INVENTORY_PRODUCTS.items():
+        candidates = by_brand.get(brand_name, [])
+        target_generic = _normalise_product(generic_name)
+        target_form = _normalise_product(dosage_form)
+        matching = [
+            medicine
+            for medicine in candidates
+            if target_generic
+            in {
+                _normalise_product(medicine.generic_name),
+                _normalise_product(
+                    f"{medicine.generic_name} {medicine.strength or ''}"
+                ),
+            }
+            and _normalise_product(medicine.dosage_form).startswith(target_form)
+        ]
+        if matching:
+            selected.append(matching[0])
+        elif candidates:
+            selected.append(candidates[0])
+        else:
+            logger.warning(
+                "Sample inventory seed skipped: medicine=%s",
+                brand_name,
+            )
+    return selected
 
 
 async def seed_inventory(db: AsyncSession) -> None:
-    inserted = 0
-    skipped = 0
-    for pharmacy_name, medicine_name, stock_status, quantity, price in SAMPLE_INVENTORY:
-        pharmacy_result = await db.execute(
-            select(Pharmacy).where(Pharmacy.name == pharmacy_name)
+    pharmacy_result = await db.execute(
+        select(Pharmacy)
+        .where(Pharmacy.name.like("Sample Pharmacy - %"))
+        .order_by(Pharmacy.city.asc(), Pharmacy.area.asc(), Pharmacy.name.asc())
+    )
+    pharmacies = pharmacy_result.scalars().all()
+    medicine_result = await db.execute(
+        select(MedicineCatalog).where(
+            MedicineCatalog.brand_name.in_(_INVENTORY_PRODUCTS),
+            MedicineCatalog.is_active.is_(True),
+        ).order_by(
+            MedicineCatalog.brand_name.asc(),
+            MedicineCatalog.mrp.asc().nulls_last(),
+            MedicineCatalog.source_brand_id.asc().nulls_last(),
         )
-        pharmacy = pharmacy_result.scalar_one_or_none()
-        medicine_result = await db.execute(
-            select(MedicineCatalog).where(
-                MedicineCatalog.brand_name == medicine_name
-            )
-        )
-        medicine = medicine_result.scalar_one_or_none()
-        if pharmacy is None or medicine is None:
-            logger.warning(
-                "Inventory seed skipped: pharmacy=%s medicine=%s",
-                pharmacy_name,
-                medicine_name,
-            )
-            skipped += 1
-            continue
-
+    )
+    medicines = medicine_result.scalars().all()
+    selected_medicines = _select_inventory_medicines(medicines)
+    existing_rows = []
+    if pharmacies and medicines:
         existing_result = await db.execute(
             select(PharmacyInventory).where(
-                PharmacyInventory.pharmacy_id == pharmacy.id,
-                PharmacyInventory.medicine_id == medicine.id,
+                PharmacyInventory.pharmacy_id.in_(
+                    [pharmacy.id for pharmacy in pharmacies]
+                ),
+                PharmacyInventory.medicine_id.in_(
+                    [medicine.id for medicine in medicines]
+                ),
             )
         )
-        if existing_result.scalar_one_or_none() is not None:
-            skipped += 1
-            continue
+        existing_rows = existing_result.scalars().all()
+    existing_by_pair = {
+        (inventory.pharmacy_id, inventory.medicine_id): inventory
+        for inventory in existing_rows
+    }
 
-        db.add(
-            PharmacyInventory(
-                pharmacy_id=pharmacy.id,
-                medicine_id=medicine.id,
-                stock_status=stock_status,
-                quantity=quantity,
-                price=price,
-                price_per_unit=price,
-                notes="Sample data - for demonstration only",
-                is_available=stock_status != "out_of_stock",
-            )
-        )
-        inserted += 1
+    inserted = 0
+    refreshed = 0
+    skipped = 0
+    for pharmacy_index, pharmacy in enumerate(pharmacies):
+        for medicine_index, medicine in enumerate(selected_medicines):
+
+            stock_status = _STOCK_STATUSES[
+                (pharmacy_index + medicine_index) % len(_STOCK_STATUSES)
+            ]
+            quantity = {
+                "in_stock": 24 + (pharmacy_index * 7 + medicine_index * 3) % 120,
+                "low_stock": 1 + (pharmacy_index + medicine_index) % 8,
+                "out_of_stock": 0,
+            }[stock_status]
+            price = float(medicine.mrp) if medicine.mrp is not None else None
+            existing = existing_by_pair.get((pharmacy.id, medicine.id))
+
+            if existing is None:
+                db.add(
+                    PharmacyInventory(
+                        pharmacy_id=pharmacy.id,
+                        medicine_id=medicine.id,
+                        stock_status=stock_status,
+                        quantity=quantity,
+                        price=price,
+                        price_per_unit=price,
+                        notes=(
+                            "Sample data - illustrative stock and price; "
+                            "confirm availability with the pharmacy."
+                        ),
+                        is_available=stock_status != "out_of_stock",
+                    )
+                )
+                inserted += 1
+                continue
+
+            if existing.notes and existing.notes.startswith("Sample data"):
+                existing.stock_status = stock_status
+                existing.quantity = quantity
+                existing.price = price
+                existing.price_per_unit = price
+                existing.is_available = stock_status != "out_of_stock"
+                existing.notes = (
+                    "Sample data - illustrative stock and price; "
+                    "confirm availability with the pharmacy."
+                )
+                refreshed += 1
+            else:
+                skipped += 1
 
     await db.commit()
     logger.info(
-        "Sample data inventory seeding complete: inserted=%s skipped=%s",
+        "Sample data inventory seeding complete: "
+        "inserted=%s refreshed=%s skipped=%s pharmacies=%s medicines=%s",
         inserted,
+        refreshed,
         skipped,
+        len(pharmacies),
+        len(selected_medicines),
     )

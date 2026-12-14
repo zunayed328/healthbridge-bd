@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+
+import '../../core/services/auth_service.dart';
+
+class PasswordResetScreen extends StatefulWidget {
+  final AuthService? authService;
+
+  const PasswordResetScreen({super.key, this.authService});
+
+  @override
+  State<PasswordResetScreen> createState() => _PasswordResetScreenState();
+}
+
+class _PasswordResetScreenState extends State<PasswordResetScreen> {
+  late final AuthService _auth = widget.authService ?? AuthService();
+  final _email = TextEditingController();
+  final _code = TextEditingController();
+  final _password = TextEditingController();
+  bool _sending = false;
+  bool _resetting = false;
+  bool _codeSent = false;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _code.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendCode() async {
+    setState(() => _sending = true);
+    try {
+      await _auth.requestPasswordReset(_email.text.trim());
+      if (!mounted) return;
+      setState(() => _codeSent = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'যদি অ্যাকাউন্টটি থাকে, ইমেইলে কোড পাঠানো হয়েছে · '
+            'If the account exists, a code was sent',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('কোড পাঠানো যায়নি · Could not send code')),
+      );
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    if (_password.text.length < 8) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে'),
+        ),
+      );
+      return;
+    }
+    setState(() => _resetting = true);
+    try {
+      await _auth.resetPassword(
+        email: _email.text.trim(),
+        code: _code.text.trim(),
+        newPassword: _password.text,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('পাসওয়ার্ড পরিবর্তিত হয়েছে · Password reset'),
+        ),
+      );
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content:
+              Text('কোড বা পাসওয়ার্ড যাচাই করুন · Could not reset password'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _resetting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('পাসওয়ার্ড রিসেট / Reset password'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(labelText: 'ইমেইল / Email'),
+          ),
+          const SizedBox(height: 12),
+          ElevatedButton(
+            onPressed: _sending ? null : _sendCode,
+            child: _sending
+                ? const CircularProgressIndicator()
+                : const Text('ইমেইলে কোড পাঠান / Send code'),
+          ),
+          if (_codeSent) ...[
+            const SizedBox(height: 24),
+            TextField(
+              controller: _code,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'ইমেইল OTP / Email code',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _password,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'নতুন পাসওয়ার্ড / New password',
+              ),
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              onPressed: _resetting ? null : _resetPassword,
+              child: _resetting
+                  ? const CircularProgressIndicator()
+                  : const Text('পাসওয়ার্ড রিসেট করুন / Reset password'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

@@ -1,14 +1,21 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../core/services/demo_service.dart';
+import '../../core/services/payment_service.dart';
 import '../../shared/theme/app_colors.dart';
-import '../payments/demo_checkout_screen.dart';
+import '../payments/payment_checkout_screen.dart';
 
 class DoctorBookingScreen extends StatefulWidget {
   final DemoDoctor doctor;
   final DemoService? service;
+  final PaymentService? paymentService;
 
-  const DoctorBookingScreen({super.key, required this.doctor, this.service});
+  const DoctorBookingScreen({
+    super.key,
+    required this.doctor,
+    this.service,
+    this.paymentService,
+  });
 
   @override
   State<DoctorBookingScreen> createState() => _DoctorBookingScreenState();
@@ -220,11 +227,12 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                       if (!context.mounted) return;
                       Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => DemoCheckoutScreen(
-                            appointmentId: appointment.id,
-                            fee: appointment.fee,
-                            doctorName: appointment.doctorName,
-                            service: _service,
+                          builder: (_) => PaymentCheckoutScreen(
+                            targetType: 'appointment',
+                            targetId: appointment.id,
+                            amount: appointment.fee.toDouble(),
+                            title: appointment.doctorName,
+                            service: widget.paymentService,
                           ),
                         ),
                       );

@@ -3,10 +3,12 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/services/inventory_service.dart';
 import '../../core/services/location_service.dart';
 import '../../core/services/medicine_service.dart';
+import '../../core/services/payment_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
 import '../orders/orders_screen.dart';
 import '../../core/services/demo_service.dart';
+import '../payments/payment_checkout_screen.dart';
 import 'medicine_details_screen.dart';
 
 class MedicineFinderScreen extends StatefulWidget {
@@ -14,6 +16,7 @@ class MedicineFinderScreen extends StatefulWidget {
   final InventoryService? inventoryService;
   final LocationService? locationService;
   final DemoService? demoService;
+  final PaymentService? paymentService;
 
   const MedicineFinderScreen({
     super.key,
@@ -21,6 +24,7 @@ class MedicineFinderScreen extends StatefulWidget {
     this.inventoryService,
     this.locationService,
     this.demoService,
+    this.paymentService,
   });
 
   @override
@@ -37,6 +41,12 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
   bool _isLoading = false;
   String? _error;
   bool _hasSearched = false;
+
+  String get _catalogDataLabel {
+    if (_medicines.isEmpty) return 'নমুনা ডেটা · Sample data';
+    final labels = _medicines.map((medicine) => medicine.dataLabel).toSet();
+    return labels.length == 1 ? labels.single : 'Catalog data; source varies';
+  }
 
   Future<void> _search(String query) async {
     if (query.trim().isEmpty) return;
@@ -112,7 +122,7 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
       );
       if (pharmacy == null || !mounted) return;
 
-      await _demoService.createOrder(
+      final order = await _demoService.createOrder(
         pharmacyId: pharmacy.pharmacyId,
         items: [
           {'name': medicine.brandName, 'quantity': 1},
@@ -120,10 +130,14 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
         total: medicine.mrp?.toInt() ?? 0,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'ডেমো অর্ডার তৈরি হয়েছে · Demo order; no real payment',
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PaymentCheckoutScreen(
+            targetType: 'order',
+            targetId: order['id'].toString(),
+            amount: (order['total'] as num?)?.toDouble() ?? medicine.mrp ?? 0,
+            title: medicine.brandName,
+            service: widget.paymentService,
           ),
         ),
       );
@@ -176,17 +190,23 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
-              child: Chip(
-                label: Text(
-                  'নমুনা ডেটা · Sample data',
-                  style: GoogleFonts.poppins(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
+              child: Tooltip(
+                message: _catalogDataLabel,
+                child: Chip(
+                  label: Text(
+                    _catalogDataLabel == 'Sample data' ||
+                            _catalogDataLabel == 'নমুনা ডেটা · Sample data'
+                        ? 'নমুনা ডেটা · Sample data'
+                        : 'ডেটার উৎস যাচাই হয়নি / Source not verified',
+                    style: GoogleFonts.poppins(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
+                  backgroundColor: AppColors.warningLight,
+                  side: BorderSide.none,
+                  visualDensity: VisualDensity.compact,
                 ),
-                backgroundColor: AppColors.warningLight,
-                side: BorderSide.none,
-                visualDensity: VisualDensity.compact,
               ),
             ),
             const SizedBox(height: 16),
@@ -393,6 +413,7 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
           medicine: medicine,
           inventoryService: _inventoryService,
           locationService: widget.locationService,
+          medicineService: _medicineService,
         ),
       ),
     );

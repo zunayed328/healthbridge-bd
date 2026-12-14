@@ -136,6 +136,7 @@ class PharmacyOwnerOrder(BaseModel):
     items: list[dict]
     total: int
     status: str
+    payment_status: str
     notice: str
     created_at: str | None
 

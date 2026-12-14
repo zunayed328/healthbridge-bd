@@ -61,7 +61,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
               child: ListTile(
                 title: Text('Demo Order · ৳${order['total']}'),
                 subtitle: Text(
-                  'Status: ${order['status']}\n${order['notice']}\n'
+                  'Status: ${order['status']} · '
+                  'Payment: ${order['payment_status'] ?? 'unpaid'}\n'
+                  '${order['notice']}\n'
                   '${items.length} item(s)',
                 ),
               ),

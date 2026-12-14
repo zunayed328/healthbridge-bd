@@ -289,6 +289,7 @@ async def list_owner_orders(
                 "items": json.loads(order.items),
                 "total": order.total,
                 "status": order.status,
+                "payment_status": order.payment_status,
                 "notice": order.demo_payment_notice,
                 "created_at": (
                     order.created_at.isoformat() if order.created_at else None
@@ -323,6 +324,11 @@ async def _transition_owner_order(
         raise HTTPException(status_code=404, detail="Order not found")
     if order.status not in allowed_statuses:
         raise HTTPException(status_code=409, detail="Order status cannot be changed")
+    if next_status in {"accepted", "ready", "delivered"} and order.payment_status != "paid":
+        raise HTTPException(
+            status_code=409,
+            detail="Order cannot be fulfilled until payment is confirmed",
+        )
 
     order.status = next_status
     db.add(

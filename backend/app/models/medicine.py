@@ -31,6 +31,9 @@ class MedicineCatalog(Base, TimestampMixin):
     barcode: Mapped[str] = mapped_column(
         String(100), unique=True, nullable=True, index=True
     )
+    source_brand_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, unique=True, index=True
+    )
     mrp: Mapped[float] = mapped_column(
         Numeric(10, 2), nullable=True
     )
@@ -54,6 +57,18 @@ class MedicineCatalog(Base, TimestampMixin):
 
     def __repr__(self):
         return f"<Medicine {self.brand_name} {self.strength}>"
+
+    @property
+    def indications(self) -> str | None:
+        if self.extra_data and self.extra_data.get("indications"):
+            return self.extra_data["indications"]
+        return self.description
+
+    @property
+    def data_label(self) -> str:
+        if self.extra_data and self.extra_data.get("data_label"):
+            return self.extra_data["data_label"]
+        return "Sample data"
 
 
 class PharmacyInventory(Base, TimestampMixin):

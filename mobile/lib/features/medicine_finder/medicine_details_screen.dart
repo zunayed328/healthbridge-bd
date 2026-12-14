@@ -9,17 +9,22 @@ import '../../core/services/medicine_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
 import '../../shared/widgets/live_location_map.dart';
+import '../pharmacy/nearby_pharmacies_screen.dart';
+import '../pharmacy/pharmacy_inventory_screen.dart';
+import 'generic_alternatives_section.dart';
 
 class MedicineDetailsScreen extends StatefulWidget {
   final MedicineModel medicine;
   final InventoryService? inventoryService;
   final LocationService? locationService;
+  final MedicineService? medicineService;
 
   const MedicineDetailsScreen({
     super.key,
     required this.medicine,
     this.inventoryService,
     this.locationService,
+    this.medicineService,
   });
 
   @override
@@ -32,8 +37,12 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
       widget.inventoryService ?? InventoryService();
   late final LocationService _locationService =
       widget.locationService ?? LocationService();
+  late final MedicineService _medicineService =
+      widget.medicineService ?? MedicineService();
   late final TabController _tabs = TabController(length: 2, vsync: this);
   late Future<List<MedicineAvailability>> _availability;
+  late Future<List<MedicineAlternativeModel>> _alternatives;
+  Future<UserLocation>? _locationFuture;
   Timer? _availabilityTimer;
   UserLocation? _location;
   bool _notifyRequested = false;
@@ -42,6 +51,7 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
   void initState() {
     super.initState();
     _loadAvailability();
+    _loadAlternatives();
     _availabilityTimer = Timer.periodic(
       const Duration(seconds: 15),
       (_) {
@@ -51,11 +61,32 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
   }
 
   void _loadAvailability() {
-    _availability = _loadAtCurrentLocation();
+    _locationFuture = _locationService.getUserLocation();
+    _availability = _loadAtCurrentLocation(_locationFuture!);
   }
 
-  Future<List<MedicineAvailability>> _loadAtCurrentLocation() async {
-    final location = await _locationService.getUserLocation();
+  void _loadAlternatives() {
+    final locationFuture =
+        _locationFuture ??= _locationService.getUserLocation();
+    _alternatives = _loadAlternativesAtCurrentLocation(locationFuture);
+  }
+
+  Future<List<MedicineAlternativeModel>> _loadAlternativesAtCurrentLocation(
+    Future<UserLocation> locationFuture,
+  ) async {
+    final location = await locationFuture;
+    return _medicineService.getGenericAlternatives(
+      widget.medicine.id,
+      lat: location.latitude,
+      lng: location.longitude,
+      radiusKm: 10,
+    );
+  }
+
+  Future<List<MedicineAvailability>> _loadAtCurrentLocation(
+    Future<UserLocation> locationFuture,
+  ) async {
+    final location = await locationFuture;
     if (mounted) setState(() => _location = location);
     return _inventory.getMedicineAvailability(
       widget.medicine.id,
@@ -145,11 +176,20 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
               ),
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Chip(label: Text('নমুনা ডেটা · Sample data')),
+              child: Tooltip(
+                message: medicine.dataLabel,
+                child: Chip(
+                  label: Text(
+                    medicine.dataLabel == 'Sample data'
+                        ? 'নমুনা ডেটা · Sample data'
+                        : 'ডেটার উৎস যাচাই হয়নি / Source not verified',
+                  ),
+                ),
+              ),
             ),
           ),
           TabBar(
@@ -183,6 +223,8 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
             _infoCard('Dosage form', medicine.dosageForm!),
           if (medicine.strength != null)
             _infoCard('Strength', medicine.strength!),
+          if (medicine.indications != null)
+            _infoCard('ব্যবহার / Indications', medicine.indications!),
           _infoCard(
             'Prescription',
             medicine.requiresPrescription
@@ -259,10 +301,10 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
                   child: ListView(
                     padding: const EdgeInsets.all(12),
                     children: [
-                      if (showMapWhileLoading)
-                        const LinearProgressIndicator(),
+                      if (showMapWhileLoading) const LinearProgressIndicator(),
                       _availabilityMap(pharmacies),
                       const SizedBox(height: 8),
+                      _genericAlternatives(pharmacies),
                       if (noPharmacies)
                         const Card(
                           child: ListTile(
@@ -299,6 +341,90 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
           );
         },
       );
+
+  Widget _genericAlternatives(List<MedicineAvailability> pharmacies) =>
+      FutureBuilder<List<MedicineAlternativeModel>>(
+        future: _alternatives,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          if (snapshot.hasError) {
+            return Card(
+              child: ListTile(
+                title: const Text(
+                  'বিকল্পের তথ্য লোড হয়নি / Could not load alternatives',
+                ),
+                trailing: IconButton(
+                  onPressed: () => setState(_loadAlternatives),
+                  icon: const Icon(Icons.refresh),
+                ),
+              ),
+            );
+          }
+
+          final alternatives =
+              snapshot.data ?? const <MedicineAlternativeModel>[];
+          final outOfStock = pharmacies.every(
+            (item) => item.stockStatus != StockStatus.inStock,
+          );
+          final cheaper = alternatives.any(
+            (item) =>
+                widget.medicine.mrp != null &&
+                item.medicine.mrp != null &&
+                item.medicine.mrp! < widget.medicine.mrp!,
+          );
+          return Column(
+            children: [
+              GenericAlternativesSection(
+                selectedMedicine: widget.medicine,
+                alternatives: alternatives,
+                emphasize: outOfStock || cheaper,
+                onViewPharmacy: _viewAlternativePharmacy,
+              ),
+              if (alternatives.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => NearbyPharmaciesScreen(
+                          medicine: widget.medicine,
+                          inventoryService: _inventory,
+                          locationService: _locationService,
+                          medicineService: _medicineService,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(Icons.map_outlined),
+                    label: const Text(
+                      'কাছের ফার্মেসি দেখুন / View nearby pharmacies',
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      );
+
+  Future<void> _viewAlternativePharmacy(
+    AlternativePharmacyModel pharmacy,
+  ) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PharmacyInventoryScreen(
+          pharmacyId: pharmacy.pharmacyId,
+          pharmacyName: pharmacy.pharmacyName,
+          inventoryService: _inventory,
+        ),
+      ),
+    );
+  }
 
   Widget _availabilityMap(List<MedicineAvailability> pharmacies) {
     final location = _location;

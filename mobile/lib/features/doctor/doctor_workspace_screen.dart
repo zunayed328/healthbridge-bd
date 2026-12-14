@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
+import 'doctor_onboarding_screen.dart';
+import 'issue_prescription_screen.dart';
 
 class DoctorWorkspaceScreen extends StatefulWidget {
   final DemoService? service;
@@ -90,6 +92,24 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
         appBar: AppBar(
           title: const Text('ডাক্তার ডেমো ওয়ার্কস্পেস / Doctor workspace'),
           actions: [
+            IconButton(
+              tooltip: 'My doctor profile',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const DoctorOnboardingScreen(),
+                ),
+              ),
+              icon: const Icon(Icons.badge_outlined),
+            ),
+            IconButton(
+              tooltip: 'Issue e-prescription',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const IssuePrescriptionScreen(),
+                ),
+              ),
+              icon: const Icon(Icons.edit_note_outlined),
+            ),
             IconButton(
               tooltip: 'রিফ্রেশ / Refresh',
               onPressed: _loadDoctors,

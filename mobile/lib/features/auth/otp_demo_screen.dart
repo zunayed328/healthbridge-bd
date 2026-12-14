@@ -5,15 +5,22 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../main.dart';
 import '../../core/services/auth_service.dart';
 import '../../shared/theme/app_colors.dart';
+import 'login_screen.dart';
 
 class OtpDemoScreen extends StatefulWidget {
   final String email;
   final AuthService? authService;
+  final bool autoSendOnOpen;
+  final bool registrationFlow;
+  final int initialResendSeconds;
 
   const OtpDemoScreen({
     super.key,
     this.email = 'demo@healthbridge.local',
     this.authService,
+    this.autoSendOnOpen = true,
+    this.registrationFlow = false,
+    this.initialResendSeconds = 0,
   });
 
   @override
@@ -24,63 +31,61 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
   final _controllers = List.generate(6, (_) => TextEditingController());
   final _focusNodes = List.generate(6, (_) => FocusNode());
   late final AuthService _auth = widget.authService ?? AuthService();
-  String? _demoCode;
   String? _sendError;
-  int _seconds = 30;
+  int _seconds = 0;
+  bool _sending = false;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _send();
+    if (widget.autoSendOnOpen) {
+      _send();
+    } else {
+      _startCooldown(widget.initialResendSeconds);
+    }
   }
 
   Future<void> _send() async {
     _timer?.cancel();
     setState(() {
-      _demoCode = null;
+      _sending = true;
       _sendError = null;
-      _seconds = 0;
       for (final controller in _controllers) {
         controller.clear();
       }
     });
     try {
-      final response = await _auth.sendDemoOtp(widget.email);
-      final code = response['demo_code']?.toString();
-      if (code == null || !RegExp(r'^\d{6}$').hasMatch(code)) {
-        throw const FormatException('Invalid demo OTP response');
-      }
+      final response = await _auth.sendOtp(widget.email);
       if (!mounted) return;
       setState(() {
-        _demoCode = code;
-        for (var index = 0; index < _controllers.length; index++) {
-          _controllers[index].text = code[index];
-        }
-        _seconds = 30;
+        _sending = false;
       });
-      _timer?.cancel();
-      _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-        if (!mounted) {
-          timer.cancel();
-          return;
-        }
-        if (_seconds <= 0) {
-          timer.cancel();
-          return;
-        }
-        setState(() => _seconds--);
-      });
-    } on Exception {
+      _startCooldown(
+        (response['resend_after_seconds'] as num?)?.toInt() ?? 60,
+      );
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _sendError = 'ডেমো OTP পাঠানো যায়নি';
+        _sendError = 'OTP পাঠানো যায়নি / Could not send OTP: $error';
+        _sending = false;
         _seconds = 0;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ডেমো OTP পাঠানো যায়নি')),
-      );
     }
+  }
+
+  void _startCooldown(int seconds) {
+    _timer?.cancel();
+    setState(() => _seconds = seconds);
+    if (seconds <= 0) return;
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || _seconds <= 1) {
+        timer.cancel();
+        if (mounted) setState(() => _seconds = 0);
+        return;
+      }
+      setState(() => _seconds--);
+    });
   }
 
   @override
@@ -97,22 +102,33 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
 
   Future<void> _verify() async {
     final code = _controllers.map((controller) => controller.text).join();
-    late final Map<String, dynamic> user;
     try {
-      user = await _auth.getMe();
-    } catch (_) {
+      await _auth.verifyOtp(widget.email, code);
+    } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('লগইন সেশন যাচাই করা যায়নি')),
+        SnackBar(
+          content: Text('OTP যাচাই হয়নি / Verification failed: $error'),
+        ),
       );
       return;
     }
+    if (!mounted) return;
+    if (widget.registrationFlow) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
+      return;
+    }
+    late final Map<String, dynamic> user;
     try {
-      await _auth.verifyDemoOtp(widget.email, code);
-    } catch (_) {
+      user = await _auth.getMe();
+    } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ডেমো OTP সঠিক নয়')),
+        SnackBar(
+            content: Text('সেশন যাচাই হয়নি / Session check failed: $error')),
       );
       return;
     }
@@ -144,9 +160,8 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
               const SizedBox(height: 20),
               Text(
                 _sendError ??
-                    (_demoCode == null
-                        ? 'DEMO · OTP প্রস্তুত হচ্ছে'
-                        : 'DEMO code: $_demoCode'),
+                    'ইমেইলে পাঠানো ৬ সংখ্যার OTP লিখুন / '
+                        'Enter the 6-digit code sent to your email',
                 textAlign: TextAlign.center,
                 style: _bengaliStyle(
                   fontSize: 17,
@@ -156,9 +171,11 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
               ),
               const SizedBox(height: 28),
               TextButton(
-                onPressed: _seconds == 0 ? _send : null,
+                onPressed: _seconds == 0 && !_sending ? _send : null,
                 child: Text(_seconds == 0
-                    ? 'OTP আবার পাঠান'
+                    ? (_sending
+                        ? 'OTP পাঠানো হচ্ছে…'
+                        : 'OTP আবার পাঠান / Resend')
                     : 'আবার পাঠান: $_seconds সেকেন্ড'),
               ),
               const SizedBox(height: 8),

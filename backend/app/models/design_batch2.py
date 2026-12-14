@@ -51,6 +51,9 @@ class Appointment(Base, TimestampMixin):
     consultation_type: Mapped[str] = mapped_column(String(30), nullable=False)
     fee: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="upcoming")
+    payment_status: Mapped[str] = mapped_column(
+        String(20), default="unpaid", nullable=False
+    )
 
 
 class DemoNotification(Base, TimestampMixin):
@@ -108,6 +111,9 @@ class MedicineOrder(Base, TimestampMixin):
     items: Mapped[str] = mapped_column(Text, nullable=False)
     total: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(30), default="placed")
+    payment_status: Mapped[str] = mapped_column(
+        String(20), default="unpaid", nullable=False
+    )
     demo_payment_notice: Mapped[str] = mapped_column(String(255), default="Demo payment. No real money is charged.")
 
 

@@ -4,22 +4,28 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/inventory_service.dart';
 import '../../core/services/location_service.dart';
+import '../../core/services/medicine_service.dart';
 import '../../core/services/pharmacy_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
 import '../../shared/widgets/live_location_map.dart';
+import '../medicine_finder/generic_alternatives_section.dart';
 import 'pharmacy_inventory_screen.dart';
 
 class NearbyPharmaciesScreen extends StatefulWidget {
   final PharmacyService? pharmacyService;
   final InventoryService? inventoryService;
   final LocationService? locationService;
+  final MedicineService? medicineService;
+  final MedicineModel? medicine;
 
   const NearbyPharmaciesScreen({
     super.key,
     this.pharmacyService,
     this.inventoryService,
     this.locationService,
+    this.medicineService,
+    this.medicine,
   });
 
   @override
@@ -27,18 +33,19 @@ class NearbyPharmaciesScreen extends StatefulWidget {
 }
 
 class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
-  late final _pharmacyService =
-      widget.pharmacyService ?? PharmacyService();
-  late final _inventoryService =
-      widget.inventoryService ?? InventoryService();
-  late final _locationService =
-      widget.locationService ?? LocationService();
+  late final _pharmacyService = widget.pharmacyService ?? PharmacyService();
+  late final _inventoryService = widget.inventoryService ?? InventoryService();
+  late final _locationService = widget.locationService ?? LocationService();
+  late final _medicineService = widget.medicineService ?? MedicineService();
   List<PharmacyModel> _pharmacies = [];
+  List<MedicineAlternativeModel> _alternatives = [];
   final Map<String, PharmacyInventoryData> _inventoryByPharmacy = {};
   final Map<String, String> _inventoryErrors = {};
   UserLocation? _location;
   bool _isLoading = true;
+  bool _alternativesLoading = false;
   String? _error;
+  String? _alternativesError;
   String? _stockFilter;
   static const _radiusKm = 10.0;
 
@@ -57,6 +64,32 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
       final location = await _locationService.getUserLocation();
       if (!mounted) return;
       setState(() => _location = location);
+      if (widget.medicine != null) {
+        setState(() {
+          _alternativesLoading = true;
+          _alternativesError = null;
+        });
+        try {
+          final alternatives = await _medicineService.getGenericAlternatives(
+            widget.medicine!.id,
+            lat: location.latitude,
+            lng: location.longitude,
+            radiusKm: _radiusKm,
+          );
+          if (!mounted) return;
+          setState(() {
+            _alternatives = alternatives;
+            _alternativesLoading = false;
+          });
+        } catch (error) {
+          if (!mounted) return;
+          setState(() {
+            _alternativesError =
+                error.toString().replaceFirst('Exception: ', '');
+            _alternativesLoading = false;
+          });
+        }
+      }
       final pharmacies = await _pharmacyService.getNearbyPharmacies(
         lat: location.latitude,
         lng: location.longitude,
@@ -64,11 +97,15 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
       );
       if (!mounted) return;
       pharmacies.sort(
-        (a, b) => _distanceFor(a, location).compareTo(_distanceFor(b, location)),
+        (a, b) =>
+            _distanceFor(a, location).compareTo(_distanceFor(b, location)),
       );
 
       final inventoryResults = await Future.wait(
         pharmacies.map((pharmacy) async {
+          if (pharmacy.source == 'unverified_osm') {
+            return (pharmacy.id, null, null);
+          }
           try {
             final inventory =
                 await _inventoryService.getPharmacyInventory(pharmacy.id);
@@ -127,6 +164,7 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
     final filtered = _stockFilter == null
         ? List<PharmacyModel>.of(_pharmacies)
         : _pharmacies.where((pharmacy) {
+            if (pharmacy.source == 'unverified_osm') return false;
             final inventory = _inventoryByPharmacy[pharmacy.id];
             return inventory?.items.any(
                   (item) => item.stockStatus == _stockFilter,
@@ -135,7 +173,8 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
           }).toList();
     if (location != null) {
       filtered.sort(
-        (a, b) => _distanceFor(a, location).compareTo(_distanceFor(b, location)),
+        (a, b) =>
+            _distanceFor(a, location).compareTo(_distanceFor(b, location)),
       );
     }
     return filtered;
@@ -206,13 +245,27 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
                     size: 16, color: AppColors.primary),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(
-                    '${_location?.label ?? 'অবস্থান খোঁজা হচ্ছে / Locating'}'
-                    ' · $_radiusKm km · stock snapshot',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.primaryDark,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${_location?.label ?? 'অবস্থান খোঁজা হচ্ছে / Locating'}'
+                        ' · $_radiusKm km · stock snapshot',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                      const Text(
+                        'অংশীদার ৫টির কম হলে অবস্থানের স্থানাঙ্ক '
+                        'OpenStreetMap-এ পাঠানো হবে / Coordinates are sent '
+                        'to OpenStreetMap if fewer than five partners are found',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -240,7 +293,8 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
               alignment: Alignment.centerLeft,
               child: Chip(
                 label: Text(
-                  'নমুনা ডেটা · Sample data',
+                  'নিবন্ধিত, নমুনা ও কমিউনিটি মানচিত্র · '
+                  'Partner, sample & community map',
                   style: TextStyle(fontSize: 11),
                 ),
                 visualDensity: VisualDensity.compact,
@@ -260,6 +314,10 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
                 padding: const EdgeInsets.all(12),
                 children: [
                   _buildMap(pharmacies),
+                  if (widget.medicine != null) ...[
+                    const SizedBox(height: 8),
+                    _buildGenericAlternatives(),
+                  ],
                   const SizedBox(height: 12),
                   ...pharmacies.map(_buildPharmacyCard),
                   const SizedBox(height: 8),
@@ -314,7 +372,9 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
                 message: '${pharmacy.name} · ${_stockLabel(pharmacy)}',
                 child: Icon(
                   Icons.location_on,
-                  color: _stockColor(pharmacy),
+                  color: pharmacy.source == 'unverified_osm'
+                      ? AppColors.textHint
+                      : _stockColor(pharmacy),
                   size: 36,
                 ),
               ),
@@ -325,7 +385,68 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
     );
   }
 
+  Widget _buildGenericAlternatives() {
+    final medicine = widget.medicine!;
+    if (_alternativesLoading) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_alternativesError != null) {
+      return Card(
+        child: ListTile(
+          title: const Text(
+            'বিকল্পের তথ্য লোড হয়নি / Could not load alternatives',
+          ),
+          subtitle: Text(_alternativesError!),
+          trailing: IconButton(
+            onPressed: _loadPharmacies,
+            icon: const Icon(Icons.refresh),
+          ),
+        ),
+      );
+    }
+
+    final currentItems = _inventoryByPharmacy.values
+        .expand((inventory) => inventory.items)
+        .where((item) => item.medicineId == medicine.id);
+    final outOfStock = !currentItems.any(
+      (item) => item.stockStatus == StockStatus.inStock,
+    );
+    final cheaper = _alternatives.any(
+      (item) =>
+          medicine.mrp != null &&
+          item.medicine.mrp != null &&
+          item.medicine.mrp! < medicine.mrp!,
+    );
+    return GenericAlternativesSection(
+      selectedMedicine: medicine,
+      alternatives: _alternatives,
+      emphasize: outOfStock || cheaper,
+      onViewPharmacy: _viewAlternativePharmacy,
+    );
+  }
+
+  Future<void> _viewAlternativePharmacy(
+    AlternativePharmacyModel pharmacy,
+  ) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PharmacyInventoryScreen(
+          pharmacyId: pharmacy.pharmacyId,
+          pharmacyName: pharmacy.pharmacyName,
+          inventoryService: _inventoryService,
+        ),
+      ),
+    );
+  }
+
   String _stockLabel(PharmacyModel pharmacy) {
+    if (pharmacy.source == 'unverified_osm') {
+      return 'Community Map · স্টক তথ্য নেই';
+    }
     final items = _inventoryByPharmacy[pharmacy.id]?.items ?? const [];
     if (items.any((item) => item.stockStatus == StockStatus.inStock)) {
       return 'In Stock';
@@ -349,7 +470,9 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
 
   Widget _buildPharmacyCard(PharmacyModel pharmacy) {
     final location = _location;
-    final km = location == null ? pharmacy.distanceKm : _distanceFor(pharmacy, location);
+    final km = location == null
+        ? pharmacy.distanceKm
+        : _distanceFor(pharmacy, location);
     final distance = km == null || !km.isFinite
         ? 'Nearby'
         : '${km.toStringAsFixed(1)} km দূরে / away';
@@ -360,98 +483,199 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
         )
         .take(3)
         .toList();
+    final isCommunity = pharmacy.source == 'unverified_osm';
+    final isPartner = pharmacy.source == 'partner';
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => PharmacyInventoryScreen(
-              pharmacyId: pharmacy.id,
-              pharmacyName: pharmacy.name,
-            ),
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              const CircleAvatar(
-                radius: 26,
-                backgroundColor: AppColors.primaryLight,
-                child: Icon(Icons.local_pharmacy, color: AppColors.primary),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      pharmacy.name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    if (pharmacy.address != null)
-                      Text(
-                        pharmacy.address!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: isCommunity
+                  ? null
+                  : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PharmacyInventoryScreen(
+                            pharmacyId: pharmacy.id,
+                            pharmacyName: pharmacy.name,
+                          ),
                         ),
                       ),
-                    const SizedBox(height: 4),
-                    Text(
-                      distance,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    if (inventory != null)
-                      for (final item in matchingItems)
-                        Text(
-                          '${item.medicine?.brandName ?? 'ওষুধ / Medicine'}: '
-                          '${item.stockStatusLabel}',
-                          style: const TextStyle(fontSize: 12),
-                        )
-                    else
-                      Text(
-                        _inventoryErrors[pharmacy.id] == null
-                            ? 'স্টক তথ্য নেই · No stock data'
-                            : 'স্টক লোড হয়নি · '
-                                '${_inventoryErrors[pharmacy.id]}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Column(
+              child: Row(
                 children: [
-                  IconButton(
-                    tooltip: 'দিকনির্দেশনা / Directions',
-                    onPressed: () => _openDirections(pharmacy),
-                    icon: const Icon(
-                      Icons.directions_outlined,
-                      color: AppColors.primary,
+                  const CircleAvatar(
+                    radius: 26,
+                    backgroundColor: AppColors.primaryLight,
+                    child: Icon(Icons.local_pharmacy, color: AppColors.primary),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          pharmacy.name,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          pharmacy.statusBadge,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isCommunity
+                                ? AppColors.textSecondary
+                                : AppColors.primary,
+                          ),
+                        ),
+                        if (pharmacy.address != null)
+                          Text(
+                            pharmacy.address!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        const SizedBox(height: 4),
+                        Text(
+                          distance,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        if (inventory != null)
+                          for (final item in matchingItems)
+                            Text(
+                              '${item.medicine?.brandName ?? 'ওষুধ / Medicine'}: '
+                              '${item.stockStatusLabel}',
+                              style: const TextStyle(fontSize: 12),
+                            )
+                        else
+                          Text(
+                            isCommunity
+                                ? pharmacy.statusBadge
+                                : _inventoryErrors[pharmacy.id] == null
+                                    ? 'স্টক তথ্য নেই · No stock data'
+                                    : 'স্টক লোড হয়নি · '
+                                        '${_inventoryErrors[pharmacy.id]}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right, color: AppColors.textHint),
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 4,
+              children: [
+                TextButton.icon(
+                  onPressed: () => _openDirections(pharmacy),
+                  icon: const Icon(Icons.directions_outlined),
+                  label: const Text('দিকনির্দেশনা / Directions'),
+                ),
+                if (isCommunity)
+                  TextButton.icon(
+                    onPressed: pharmacy.phone == null
+                        ? null
+                        : () => _callPharmacy(pharmacy),
+                    icon: const Icon(Icons.call_outlined),
+                    label: const Text('কল / Call'),
+                  ),
+                if (isPartner && pharmacy.phone?.isNotEmpty == true) ...[
+                  TextButton.icon(
+                    onPressed: () => _callPharmacy(pharmacy),
+                    icon: const Icon(Icons.call_outlined),
+                    label: const Text('কল / Call'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _openWhatsApp(pharmacy),
+                    icon: const Icon(Icons.chat_outlined),
+                    label: const Text('WhatsApp'),
+                  ),
+                ],
+                if (!isCommunity)
+                  TextButton.icon(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PharmacyInventoryScreen(
+                          pharmacyId: pharmacy.id,
+                          pharmacyName: pharmacy.name,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(Icons.shopping_bag_outlined),
+                    label: const Text('অর্ডার / মজুত দেখুন'),
+                  ),
+              ],
+            ),
+          ],
         ),
       ),
     );
+  }
+
+  Future<void> _callPharmacy(PharmacyModel pharmacy) async {
+    final phone = pharmacy.phone;
+    if (phone == null || phone.trim().isEmpty) return;
+    await _launchContact(
+      Uri(scheme: 'tel', path: phone),
+      'ফোন অ্যাপ খোলা যায়নি · Could not open phone app',
+    );
+  }
+
+  Future<void> _openWhatsApp(PharmacyModel pharmacy) async {
+    final phone = pharmacy.phone;
+    if (phone == null || phone.trim().isEmpty) return;
+    var number = phone.replaceAll(RegExp(r'\D'), '');
+    if (number.startsWith('0')) {
+      number = '88${number.substring(1)}';
+    }
+    if (number.length < 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('ফোন নম্বরটি সঠিক নয় · Invalid phone number'),
+        ),
+      );
+      return;
+    }
+    await _launchContact(
+      Uri.https('wa.me', '/$number'),
+      'WhatsApp খোলা যায়নি · Could not open WhatsApp',
+    );
+  }
+
+  Future<void> _launchContact(Uri uri, String errorLabel) async {
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errorLabel)),
+        );
+      }
+    } on Exception catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$errorLabel · $error')),
+      );
+    }
   }
 }

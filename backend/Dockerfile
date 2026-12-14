@@ -11,6 +11,7 @@ RUN python -c "from pathlib import Path; p = Path('requirements.txt'); p.write_t
     && pip install --no-cache-dir -r requirements.txt
 
 COPY backend/app ./app
+COPY backend/data ./data
 COPY backend/alembic ./alembic
 COPY backend/alembic.ini ./alembic.ini
 COPY ml/datasets/bengali_triage/examples.json ./ml/datasets/bengali_triage/examples.json

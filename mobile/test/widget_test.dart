@@ -11,10 +11,12 @@ import 'package:healthbridge_bd/core/services/inventory_service.dart';
 import 'package:healthbridge_bd/core/services/location_service.dart';
 import 'package:healthbridge_bd/core/services/medicine_service.dart';
 import 'package:healthbridge_bd/core/services/pharmacy_service.dart';
+import 'package:healthbridge_bd/core/services/payment_service.dart';
 import 'package:healthbridge_bd/features/appointments/appointments_screen.dart';
 import 'package:healthbridge_bd/features/admin/admin_navigation.dart';
 import 'package:healthbridge_bd/features/auth/login_screen.dart';
 import 'package:healthbridge_bd/features/auth/otp_demo_screen.dart';
+import 'package:healthbridge_bd/features/auth/register_screen.dart';
 import 'package:healthbridge_bd/features/doctor/doctor_screen.dart';
 import 'package:healthbridge_bd/features/doctor/doctor_workspace_screen.dart';
 import 'package:healthbridge_bd/features/doctor/doctor_booking_screen.dart';
@@ -29,6 +31,7 @@ import 'package:healthbridge_bd/features/payments/demo_checkout_screen.dart';
 import 'package:healthbridge_bd/features/payments/payment_history_screen.dart';
 import 'package:healthbridge_bd/features/pharmacy/pharmacy_inventory_screen.dart';
 import 'package:healthbridge_bd/features/pharmacy/nearby_pharmacies_screen.dart';
+import 'package:healthbridge_bd/features/pharmacy/pharmacy_profile_screen.dart';
 import 'package:healthbridge_bd/features/pharmacy/pharmacy_owner_home_screen.dart';
 import 'package:healthbridge_bd/features/pharmacy/pharmacy_owner_navigation.dart';
 import 'package:healthbridge_bd/features/pharmacy/pharmacy_owner_orders_screen.dart';
@@ -57,6 +60,46 @@ void main() {
     await appThemeController.setDarkMode(false);
     ApiService().connectionUnavailable.value = false;
     await appLocaleController.applyServerLanguage('bn');
+  });
+
+  test('Bangladesh mobile formats normalize to the canonical form', () {
+    expect(
+        AuthService.normalizeBangladeshPhone('01712345678'), '+8801712345678');
+    expect(AuthService.normalizeBangladeshPhone('8801712345678'),
+        '+8801712345678');
+    expect(AuthService.normalizeBangladeshPhone('+8801712345678'),
+        '+8801712345678');
+    expect(
+      () => AuthService.normalizeBangladeshPhone('01112345678'),
+      throwsException,
+    );
+  });
+
+  testWidgets('Registration shows bilingual Bangladesh phone validation',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const RegisterScreen(),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Sample Patient');
+    await tester.enterText(
+        find.byType(TextFormField).at(1), 'patient@example.com');
+    await tester.enterText(find.byType(TextFormField).at(2), '01112345678');
+    await tester.enterText(find.byType(TextFormField).at(3), 'password123');
+    await tester.ensureVisible(find.text('Register'));
+    await tester.tap(find.text('Register'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'বাংলাদেশের বৈধ মোবাইল নম্বর দিন / '
+        'Enter a valid Bangladesh mobile number',
+      ),
+      findsOneWidget,
+    );
   });
 
   test('Haversine distance and sample location use the Mirpur-1 fallback', () {
@@ -260,6 +303,100 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('OSM pharmacy displays community status and no-stock actions',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: NearbyPharmaciesScreen(
+          pharmacyService: _OsmMockPharmacyService(),
+          inventoryService: _NearbyMockInventoryService(),
+          locationService: _MockLocationService(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Community Map Pharmacy'), findsOneWidget);
+    expect(find.text('Community Map · স্টক তথ্য নেই'), findsNWidgets(2));
+    expect(find.text('দিকনির্দেশনা / Directions'), findsOneWidget);
+    expect(find.text('কল / Call'), findsOneWidget);
+    final callButton = tester.widget<TextButton>(
+      find.ancestor(
+        of: find.text('কল / Call'),
+        matching: find.byType(TextButton),
+      ),
+    );
+    expect(callButton.onPressed, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Pharmacist can open self-registration with GPS pin controls',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: PharmacyProfileScreen(
+          pharmacyService: _NewPharmacyProfileService(),
+          locationService: _MockLocationService(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('ফার্মেসি নিবন্ধন / Register pharmacy'), findsOneWidget);
+    expect(
+      find.text('DGDA লাইসেন্স নম্বর / DGDA license number'),
+      findsOneWidget,
+    );
+    final gpsButton = find.textContaining('Use my current location');
+    await tester.scrollUntilVisible(
+      gpsButton,
+      350,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      gpsButton,
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Nearby pharmacies shows same-generic in-stock alternatives',
+      (WidgetTester tester) async {
+    final selectedMedicine = MedicineModel(
+      id: 'medicine-sample',
+      brandName: 'Sample selected medicine',
+      genericName: 'Paracetamol 500mg',
+      manufacturer: 'Sample manufacturer',
+      dosageForm: 'Tablet',
+      mrp: 5,
+      requiresPrescription: false,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: NearbyPharmaciesScreen(
+          pharmacyService: _NearbyMockPharmacyService(),
+          inventoryService: _NearbyMockInventoryService(),
+          locationService: _MockLocationService(),
+          medicineService: _NearbyMockMedicineService(),
+          medicine: selectedMedicine,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('একই জেনেরিকের বিকল্প ওষুধ / Generic Alternatives'),
+      findsOneWidget,
+    );
+    expect(find.text('Sample alternative brand'), findsOneWidget);
+    expect(find.textContaining('৳২.০০ কম / cheaper'), findsOneWidget);
+    expect(find.textContaining('Sample in-stock pharmacy'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Appointments screen builds with a mocked service',
       (WidgetTester tester) async {
     await tester.pumpWidget(
@@ -444,7 +581,10 @@ void main() {
     await tester.tap(find.text('ডেলিভার / Mark delivered'));
     await tester.pumpAndSettle();
     expect(find.textContaining('ডেলিভার্ড / Delivered'), findsOneWidget);
-    expect(find.textContaining('no real payment'), findsOneWidget);
+    expect(
+      find.textContaining('Fulfil only after payment is confirmed'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Pharmacy owner SOS tab retains the Call 999 action',
@@ -801,6 +941,7 @@ void main() {
           inventoryService: _MockInventoryService(),
           locationService: _MockLocationService(),
           demoService: service,
+          paymentService: _MockPaymentService(),
         ),
       ),
     );
@@ -813,7 +954,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(service.createdOrder?['pharmacy_id'], 'pharmacy-1');
-    expect(find.textContaining('no real payment'), findsOneWidget);
+    expect(find.text('Sandbox - demo, no real money'), findsOneWidget);
   });
 
   testWidgets('Doctor booking layout builds with a mocked service',
@@ -868,7 +1009,7 @@ void main() {
     expect(find.textContaining('Google দিয়ে এগিয়ে যান'), findsNothing);
   });
 
-  testWidgets('OTP demo layout builds with a mocked auth service',
+  testWidgets('Email OTP layout builds with a mocked auth service',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -881,10 +1022,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('DEMO code: 123456'), findsOneWidget);
+    expect(
+      find.textContaining('Enter the 6-digit code sent to your email'),
+      findsOneWidget,
+    );
     expect(find.text('যাচাই করুন'), findsOneWidget);
     final otpFields = tester.widgetList<TextField>(find.byType(TextField));
-    expect(otpFields.map((field) => field.controller!.text).join(), '123456');
+    expect(otpFields.map((field) => field.controller!.text).join(), '');
   });
 
   testWidgets('Profile edit screen builds with a mocked service',
@@ -1111,6 +1255,32 @@ class _NearbyMockPharmacyService extends PharmacyService {
   }
 }
 
+class _OsmMockPharmacyService extends PharmacyService {
+  @override
+  Future<List<PharmacyModel>> getNearbyPharmacies({
+    double lat = 23.7985,
+    double lng = 90.3537,
+    double radiusKm = 5.0,
+  }) async =>
+      [
+        PharmacyModel(
+          id: 'osm:node:100',
+          name: 'Community Map Pharmacy',
+          isActive: true,
+          isVerified: false,
+          latitude: 23.8,
+          longitude: 90.3,
+          source: 'unverified_osm',
+          statusBadge: 'Community Map · স্টক তথ্য নেই',
+        ),
+      ];
+}
+
+class _NewPharmacyProfileService extends PharmacyService {
+  @override
+  Future<Map<String, dynamic>?> getMyPharmacy() async => null;
+}
+
 class _NearbyMockInventoryService extends InventoryService {
   @override
   Future<PharmacyInventoryData> getPharmacyInventory(
@@ -1151,6 +1321,39 @@ class _NearbyMockInventoryService extends InventoryService {
   }
 }
 
+class _NearbyMockMedicineService extends MedicineService {
+  @override
+  Future<List<MedicineAlternativeModel>> getGenericAlternatives(
+    String medicineId, {
+    double? lat,
+    double? lng,
+    double radiusKm = 10,
+  }) async =>
+      [
+        MedicineAlternativeModel(
+          medicine: MedicineModel(
+            id: 'alternative-medicine',
+            brandName: 'Sample alternative brand',
+            genericName: 'Paracetamol 500mg',
+            manufacturer: 'Sample manufacturer',
+            dosageForm: 'Tablet',
+            mrp: 3,
+            requiresPrescription: false,
+          ),
+          pharmacyAvailability: const [
+            AlternativePharmacyModel(
+              pharmacyId: 'pharmacy-in-stock',
+              pharmacyName: 'Sample in-stock pharmacy',
+              stockStatus: StockStatus.inStock,
+              stockStatusLabel: 'In Stock',
+              quantity: 5,
+              distanceKm: 0.3,
+            ),
+          ],
+        ),
+      ];
+}
+
 class _MockLocationService extends LocationService {
   @override
   Future<UserLocation> getUserLocation() async => UserLocation.sample;
@@ -1185,6 +1388,7 @@ class _MockDemoService extends DemoService {
       'id': 'owner-order-1',
       'total': 200,
       'status': 'placed',
+      'payment_status': 'paid',
       'items': [
         {'name': 'Sample medicine', 'quantity': 1},
       ],
@@ -1514,11 +1718,11 @@ class _MockCompletedDemoService extends _MockDemoService {
 
 class _MockAuthService extends AuthService {
   @override
-  Future<Map<String, dynamic>> sendDemoOtp(String email) async =>
-      {'demo_code': '123456'};
+  Future<Map<String, dynamic>> sendOtp(String email) async =>
+      {'resend_after_seconds': 0};
 
   @override
-  Future<void> verifyDemoOtp(String email, String code) async {}
+  Future<void> verifyOtp(String email, String code) async {}
 }
 
 class _MockMedicineService extends MedicineService {
@@ -1535,6 +1739,15 @@ class _MockMedicineService extends MedicineService {
           requiresPrescription: false,
         ),
       ];
+
+  @override
+  Future<List<MedicineAlternativeModel>> getGenericAlternatives(
+    String medicineId, {
+    double? lat,
+    double? lng,
+    double radiusKm = 10,
+  }) async =>
+      [];
 }
 
 class _MockAdminService extends AdminService {
@@ -1670,6 +1883,22 @@ class _MockInventoryService extends InventoryService {
   }) async {
     stockStatusUpdates.add(stockStatus);
   }
+}
+
+class _MockPaymentService extends PaymentService {
+  @override
+  Future<Map<String, dynamic>> initialize({
+    required String targetType,
+    required String targetId,
+  }) async =>
+      {
+        'payment_id': 'payment-1',
+        'amount': 15,
+        'status': 'pending',
+        'mode': 'sandbox_simulation',
+        'checkout_url': null,
+        'notice': 'Sandbox - demo, no real money.',
+      };
 }
 
 final _sampleDoctor = DemoDoctor(

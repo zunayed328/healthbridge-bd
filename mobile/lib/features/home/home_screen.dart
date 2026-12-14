@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../core/services/auth_service.dart';
 import '../../core/services/demo_service.dart';
 import '../../core/services/global_search_service.dart';
 import '../../core/services/pharmacy_service.dart';
@@ -21,6 +22,8 @@ import '../health_records/health_records_screen.dart';
 import '../sos/blood_request_screen.dart';
 import '../pharmacy/nearby_pharmacies_screen.dart';
 import '../search/global_search_screen.dart';
+import '../ai_assistant/health_assistant_screen.dart';
+import '../prescriptions/prescriptions_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final PharmacyService? pharmacyService;
@@ -41,7 +44,9 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late final _pharmacyService = widget.pharmacyService ?? PharmacyService();
   late final _demoService = widget.demoService ?? DemoService();
+  final _authService = AuthService();
   late final _searchService = widget.searchService ?? GlobalSearchService();
+  Map<String, dynamic> _userProfile = {};
   List<PharmacyModel> _pharmacies = [];
   bool _isLoadingPharmacies = false;
   String? _pharmacyError;
@@ -69,8 +74,57 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _userProfile = AuthService.profile.value ?? {};
+    AuthService.profile.addListener(_onProfileChanged);
+    _loadUserProfile();
     _loadPharmacies();
     _loadUnreadNotificationCount();
+  }
+
+  void _onProfileChanged() {
+    if (!mounted) return;
+    setState(() => _userProfile = AuthService.profile.value ?? {});
+  }
+
+  @override
+  void dispose() {
+    AuthService.profile.removeListener(_onProfileChanged);
+    super.dispose();
+  }
+
+  Future<void> _loadUserProfile() async {
+    try {
+      final profile = await _authService.getMe();
+      if (!mounted) return;
+      setState(() => _userProfile = profile);
+    } catch (_) {
+      // Keep the generic greeting when the account profile is unavailable.
+    }
+  }
+
+  Widget _profileAvatar({double radius = 25}) {
+    final avatarUrl =
+        AuthService.mediaUrl(_userProfile['avatar_url']?.toString());
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: AppColors.primaryLight,
+      child: avatarUrl == null
+          ? Icon(Icons.person_outline,
+              color: AppColors.primary, size: radius * 1.12)
+          : ClipOval(
+              child: Image.network(
+                avatarUrl,
+                width: radius * 2,
+                height: radius * 2,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Icon(
+                  Icons.person_outline,
+                  color: AppColors.primary,
+                  size: radius * 1.12,
+                ),
+              ),
+            ),
+    );
   }
 
   Future<void> _loadUnreadNotificationCount() async {
@@ -216,12 +270,7 @@ class _HomeScreenState extends State<HomeScreen> {
               builder: (_) => const AppointmentsScreen(),
             ),
           ),
-          child: const CircleAvatar(
-            radius: 16,
-            backgroundColor: AppColors.primaryLight,
-            child:
-                Icon(Icons.person_outline, color: AppColors.primary, size: 19),
-          ),
+          child: _profileAvatar(radius: 16),
         ),
         const SizedBox(width: 10),
         GestureDetector(
@@ -267,36 +316,23 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 25,
-            backgroundColor: Colors.white.withValues(alpha: 0.2),
-            child:
-                const Icon(Icons.person_outline, color: Colors.white, size: 28),
-          ),
+          _profileAvatar(),
           const SizedBox(width: 12),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Text(
-                    AppStrings.text(context, 'home.greeting'),
-                    style: GoogleFonts.poppins(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  const Chip(
-                    label: Text(
-                      'নমুনা ডেটা · Sample data',
-                      style: TextStyle(fontSize: 9),
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                  ),
-                ],
+              Text(
+                (_userProfile['full_name']?.toString().trim().isNotEmpty ??
+                        false)
+                    ? _userProfile['full_name'].toString()
+                    : AppStrings.text(context, 'home.greeting'),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                style: GoogleFonts.poppins(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
               ),
               Row(
                 children: [
@@ -448,11 +484,25 @@ class _HomeScreenState extends State<HomeScreen> {
       Widget page
     })>[
       (
+        label: 'AI health assistant',
+        icon: Icons.chat_bubble_outline,
+        color: AppColors.teal,
+        background: const Color(0xFFE0F2F1),
+        page: const HealthAssistantScreen()
+      ),
+      (
         label: 'home.doctors',
         icon: Icons.medical_services,
         color: AppColors.primary,
         background: AppColors.primaryLight,
         page: const DoctorScreen()
+      ),
+      (
+        label: 'E-prescriptions',
+        icon: Icons.medical_information_outlined,
+        color: AppColors.success,
+        background: AppColors.successLight,
+        page: const PrescriptionsScreen()
       ),
       (
         label: 'home.medicine',
@@ -610,7 +660,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(width: 7),
             Text(
-              'নমুনা ডেটা · Sample data',
+              'মানচিত্রের তথ্য · Map listings',
               style: GoogleFonts.poppins(
                 fontSize: 10,
                 color: AppColors.textSecondary,

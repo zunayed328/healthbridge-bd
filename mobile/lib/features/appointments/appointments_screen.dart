@@ -120,7 +120,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                   title: Text(item.doctorName),
                   subtitle: Text(
                     '${item.specialty}\n${item.date} · ${item.time}\n'
-                    '${item.consultationType} · ৳${item.fee}',
+                    '${item.consultationType} · ৳${item.fee} · '
+                    'Payment: ${item.paymentStatus}',
                   ),
                   isThreeLine: true,
                 ),
