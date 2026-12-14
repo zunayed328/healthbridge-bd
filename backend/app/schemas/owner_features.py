@@ -137,6 +137,9 @@ class PharmacyOwnerOrder(BaseModel):
     total: int
     status: str
     payment_status: str
+    payment_method: str = "sslcommerz"
+    delivery_method: str = "delivery"
+    delivery_address: str | None = None
     notice: str
     created_at: str | None
 

@@ -7,8 +7,10 @@ import '../../core/services/location_service.dart';
 import '../../core/services/medicine_service.dart';
 import '../../core/services/pharmacy_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/list_state.dart';
 import '../../shared/widgets/live_location_map.dart';
+import '../../shared/widgets/responsive_layout.dart';
 import '../medicine_finder/generic_alternatives_section.dart';
 import 'pharmacy_inventory_screen.dart';
 
@@ -218,9 +220,9 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final pharmacies = _filteredPharmacies;
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(
           'কাছের ফার্মেসি / Nearby pharmacies',
@@ -228,110 +230,117 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadPharmacies,
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            color: AppColors.primaryLight,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-            child: Row(
-              children: [
-                const Icon(Icons.location_on,
-                    size: 16, color: AppColors.primary),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${_location?.label ?? 'অবস্থান খোঁজা হচ্ছে / Locating'}'
-                        ' · $_radiusKm km · stock snapshot',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.primaryDark,
-                        ),
+      body: ResponsivePageContainer(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+              child: GlassCard(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                borderRadius: 18,
+                tintColor: AppColors.primaryTealLight.withValues(alpha: 0.72),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on_rounded,
+                      size: 18,
+                      color: AppColors.primaryTeal,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${_location?.label ?? 'অবস্থান খোঁজা হচ্ছে / Locating'}'
+                            ' · $_radiusKm km · stock snapshot',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: AppColors.primaryTealDark,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'অংশীদার ৫টির কম হলে অবস্থানের স্থানাঙ্ক '
+                            'OpenStreetMap-এ পাঠানো হবে / Coordinates are sent '
+                            'to OpenStreetMap if fewer than five partners are found',
+                            style: theme.textTheme.labelSmall,
+                          ),
+                        ],
                       ),
-                      const Text(
-                        'অংশীদার ৫টির কম হলে অবস্থানের স্থানাঙ্ক '
-                        'OpenStreetMap-এ পাঠানো হবে / Coordinates are sent '
-                        'to OpenStreetMap if fewer than five partners are found',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: 48,
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              scrollDirection: Axis.horizontal,
-              children: [
-                _stockFilterChip('সব / All', null),
-                _stockFilterChip('মজুত আছে / In Stock', StockStatus.inStock),
-                _stockFilterChip('কম মজুত / Low Stock', StockStatus.lowStock),
-                _stockFilterChip(
-                  'মজুত নেই / Out of Stock',
-                  StockStatus.outOfStock,
-                ),
-              ],
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(12, 10, 12, 0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Chip(
-                label: Text(
-                  'নিবন্ধিত, নমুনা ও কমিউনিটি মানচিত্র · '
-                  'Partner, sample & community map',
-                  style: TextStyle(fontSize: 11),
-                ),
-                visualDensity: VisualDensity.compact,
               ),
             ),
-          ),
-          Expanded(
-            child: ListStateView(
-              loading: _isLoading,
-              error: _error,
-              isEmpty: !_isLoading && _error == null && pharmacies.isEmpty,
-              onRetry: _loadPharmacies,
-              emptyMessage: _stockFilter == null
-                  ? 'কাছাকাছি ফার্মেসি নেই · No nearby pharmacies'
-                  : 'এই স্টক অবস্থায় ফার্মেসি নেই · No matching pharmacies',
+            SizedBox(
+              height: 48,
               child: ListView(
-                padding: const EdgeInsets.all(12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                scrollDirection: Axis.horizontal,
                 children: [
-                  _buildMap(pharmacies),
-                  if (widget.medicine != null) ...[
-                    const SizedBox(height: 8),
-                    _buildGenericAlternatives(),
-                  ],
-                  const SizedBox(height: 12),
-                  ...pharmacies.map(_buildPharmacyCard),
-                  const SizedBox(height: 8),
-                  const Center(
-                    child: Text(
-                      'BUBT capstone prototype',
-                      style: TextStyle(color: AppColors.textSecondary),
-                    ),
+                  _stockFilterChip('সব / All', null),
+                  _stockFilterChip('মজুত আছে / In Stock', StockStatus.inStock),
+                  _stockFilterChip(
+                    'কম মজুত / Low Stock',
+                    StockStatus.lowStock,
+                  ),
+                  _stockFilterChip(
+                    'মজুত নেই / Out of Stock',
+                    StockStatus.outOfStock,
                   ),
                 ],
               ),
             ),
-          ),
-        ],
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 6, 12, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: StatusPillBadge.verified(
+                  label: 'নিবন্ধিত, নমুনা ও কমিউনিটি মানচিত্র · '
+                      'Partner, sample & community map',
+                  compact: true,
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListStateView(
+                loading: _isLoading,
+                error: _error,
+                isEmpty: !_isLoading && _error == null && pharmacies.isEmpty,
+                onRetry: _loadPharmacies,
+                emptyMessage: _stockFilter == null
+                    ? 'কাছাকাছি ফার্মেসি নেই · No nearby pharmacies'
+                    : 'এই স্টক অবস্থায় ফার্মেসি নেই · No matching pharmacies',
+                child: ListView(
+                  padding: const EdgeInsets.all(12),
+                  children: [
+                    _buildMap(pharmacies),
+                    if (widget.medicine != null) ...[
+                      const SizedBox(height: 10),
+                      _buildGenericAlternatives(),
+                    ],
+                    const SizedBox(height: 12),
+                    ...pharmacies.map(_buildPharmacyCard),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: Text(
+                        'BUBT capstone prototype',
+                        style: theme.textTheme.labelSmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -341,6 +350,8 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
         child: FilterChip(
           label: Text(label),
           selected: _stockFilter == status,
+          selectedColor: AppColors.primaryTealLight,
+          checkmarkColor: AppColors.primaryTeal,
           onSelected: (_) => setState(() => _stockFilter = status),
         ),
       );
@@ -357,31 +368,35 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
         .where((pharmacy) =>
             pharmacy.latitude != null && pharmacy.longitude != null)
         .toList();
-    return LiveLocationMap(
-      location: location,
-      markers: mappedPharmacies
-          .map(
-            (pharmacy) => Marker(
-              point: LatLng(
-                pharmacy.latitude!,
-                pharmacy.longitude!,
-              ),
-              width: 42,
-              height: 42,
-              child: Tooltip(
-                message: '${pharmacy.name} · ${_stockLabel(pharmacy)}',
-                child: Icon(
-                  Icons.location_on,
-                  color: pharmacy.source == 'unverified_osm'
-                      ? AppColors.textHint
-                      : _stockColor(pharmacy),
-                  size: 36,
+    return GlassCard(
+      padding: EdgeInsets.zero,
+      borderRadius: 20,
+      child: LiveLocationMap(
+        location: location,
+        markers: mappedPharmacies
+            .map(
+              (pharmacy) => Marker(
+                point: LatLng(
+                  pharmacy.latitude!,
+                  pharmacy.longitude!,
+                ),
+                width: 42,
+                height: 42,
+                child: Tooltip(
+                  message: '${pharmacy.name} · ${_stockLabel(pharmacy)}',
+                  child: Icon(
+                    Icons.location_on,
+                    color: pharmacy.source == 'unverified_osm'
+                        ? AppColors.textHint
+                        : _stockColor(pharmacy),
+                    size: 36,
+                  ),
                 ),
               ),
-            ),
-          )
-          .toList(),
-      height: 240,
+            )
+            .toList(),
+        height: 240,
+      ),
     );
   }
 
@@ -394,7 +409,8 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
       );
     }
     if (_alternativesError != null) {
-      return Card(
+      return GlassCard(
+        padding: const EdgeInsets.all(4),
         child: ListTile(
           title: const Text(
             'বিকল্পের তথ্য লোড হয়নি / Could not load alternatives',
@@ -469,6 +485,7 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
   }
 
   Widget _buildPharmacyCard(PharmacyModel pharmacy) {
+    final theme = Theme.of(context);
     final location = _location;
     final km = location == null
         ? pharmacy.distanceKm
@@ -485,10 +502,13 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
         .toList();
     final isCommunity = pharmacy.source == 'unverified_osm';
     final isPartner = pharmacy.source == 'partner';
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
+    final stockSummary = _stockLabel(pharmacy);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GlassCard(
         padding: const EdgeInsets.all(16),
+        borderRadius: 20,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -506,31 +526,49 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
                         ),
                       ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const CircleAvatar(
-                    radius: 26,
-                    backgroundColor: AppColors.primaryLight,
-                    child: Icon(Icons.local_pharmacy, color: AppColors.primary),
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryTealLight,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.local_pharmacy_rounded,
+                      color: AppColors.primaryTeal,
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          pharmacy.name,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                pharmacy.name,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            if (!isCommunity)
+                              StatusPillBadge.fromStatus(
+                                stockSummary,
+                                compact: true,
+                              ),
+                          ],
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           pharmacy.statusBadge,
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: theme.textTheme.labelSmall?.copyWith(
                             color: isCommunity
                                 ? AppColors.textSecondary
-                                : AppColors.primary,
+                                : AppColors.primaryTeal,
                           ),
                         ),
                         if (pharmacy.address != null)
@@ -538,17 +576,13 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
                             pharmacy.address!,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
+                            style: theme.textTheme.bodySmall,
                           ),
                         const SizedBox(height: 4),
                         Text(
                           distance,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.primary,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: AppColors.primaryTeal,
                           ),
                         ),
                         if (inventory != null)
@@ -556,7 +590,7 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
                             Text(
                               '${item.medicine?.brandName ?? 'ওষুধ / Medicine'}: '
                               '${item.stockStatusLabel}',
-                              style: const TextStyle(fontSize: 12),
+                              style: theme.textTheme.bodySmall,
                             )
                         else
                           Text(
@@ -568,10 +602,7 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
                                         '${_inventoryErrors[pharmacy.id]}',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
+                            style: theme.textTheme.bodySmall,
                           ),
                       ],
                     ),

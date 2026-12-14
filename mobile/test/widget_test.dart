@@ -582,7 +582,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('ডেলিভার্ড / Delivered'), findsOneWidget);
     expect(
-      find.textContaining('Fulfil only after payment is confirmed'),
+      find.textContaining('Fulfil SSLCommerz after confirmation'),
       findsOneWidget,
     );
   });
@@ -930,7 +930,7 @@ void main() {
     expect(find.textContaining('Sample location'), findsOneWidget);
   });
 
-  testWidgets('Medicine order is addressed to the selected pharmacy',
+  testWidgets('Medicine finder adds to a multi-item pharmacy cart',
       (WidgetTester tester) async {
     final service = _MockDemoService();
     await tester.pumpWidget(
@@ -948,13 +948,26 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'sample');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('অর্ডার'));
+    await tester.tap(find.text('যোগ'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sample pharmacy'));
+    await tester.tap(find.byTooltip('কার্ট / Cart'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sample medicine'), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextField),
+      'Sample delivery address',
+    );
+    await tester.ensureVisible(find.text('অর্ডার করুন · Place order'));
+    await tester.tap(find.text('অর্ডার করুন · Place order'));
     await tester.pumpAndSettle();
 
     expect(service.createdOrder?['pharmacy_id'], 'pharmacy-1');
-    expect(find.text('Sandbox - demo, no real money'), findsOneWidget);
+    expect(service.createdOrder?['delivery_method'], 'delivery');
+    expect(service.createdOrder?['payment_method'], 'cod');
+    expect(
+      service.createdOrder?['items'],
+      isA<List<Map<String, dynamic>>>(),
+    );
   });
 
   testWidgets('Doctor booking layout builds with a mocked service',
@@ -1044,7 +1057,7 @@ void main() {
     expect(find.text('প্রোফাইল সম্পাদনা / Edit profile'), findsOneWidget);
   });
 
-  testWidgets('Settings language picker presents both languages',
+  testWidgets('Settings language toggle changes language immediately',
       (WidgetTester tester) async {
     await _pumpMainNavigation(tester);
     await tester.tap(_navLabel('আরও'));
@@ -1052,15 +1065,6 @@ void main() {
     await tester.tap(find.text('ভাষা'));
     await tester.pumpAndSettle();
 
-    final languageSheet = find.byType(BottomSheet);
-    expect(
-      find.descendant(of: languageSheet, matching: find.text('বাংলা')),
-      findsOneWidget,
-    );
-    await tester.tap(
-      find.descendant(of: languageSheet, matching: find.text('English')),
-    );
-    await tester.pumpAndSettle();
     expect(find.text('Profile & settings'), findsOneWidget);
     await tester.tap(_navLabel('Home'));
     await tester.pumpAndSettle();
@@ -1565,11 +1569,17 @@ class _MockDemoService extends DemoService {
     required String pharmacyId,
     required List<Map<String, dynamic>> items,
     required int total,
+    String deliveryMethod = 'pickup',
+    String paymentMethod = 'sslcommerz',
+    String? deliveryAddress,
   }) async {
     createdOrder = {
       'pharmacy_id': pharmacyId,
       'items': items,
       'total': total,
+      'delivery_method': deliveryMethod,
+      'payment_method': paymentMethod,
+      'delivery_address': deliveryAddress,
     };
     return {'id': 'sample-order'};
   }

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/services/demo_service.dart';
 import '../../core/services/payment_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/glass_components.dart';
+import '../../shared/widgets/responsive_layout.dart';
 import '../payments/payment_checkout_screen.dart';
 
 class DoctorBookingScreen extends StatefulWidget {
@@ -72,193 +74,272 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final now = DateTime.now();
+
     return Scaffold(
       appBar: AppBar(title: const Text('ডাক্তার ও বুকিং / Doctor & booking')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Container(
-            width: double.infinity,
-            color: AppColors.warningLight,
-            padding: const EdgeInsets.all(8),
-            child: const Text(
-              'নমুনা ডেটা · Sample data',
-              textAlign: TextAlign.center,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1020),
+              child: ElevatedButton(
+                onPressed: _booking ||
+                        _loadingSlots ||
+                        _selectedTime.isEmpty ||
+                        _slotError != null
+                    ? null
+                    : () async {
+                        setState(() => _booking = true);
+                        try {
+                          final date = _dateForOffset(_selectedDate);
+                          final appointment = await _service.createAppointment(
+                            doctorId: widget.doctor.id,
+                            date: date,
+                            time: _selectedTime,
+                            consultationType: _consultationType,
+                          );
+                          if (!context.mounted) return;
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => PaymentCheckoutScreen(
+                                targetType: 'appointment',
+                                targetId: appointment.id,
+                                amount: appointment.fee.toDouble(),
+                                title: appointment.doctorName,
+                                service: widget.paymentService,
+                              ),
+                            ),
+                          );
+                        } catch (error) {
+                          if (!context.mounted) return;
+                          final message = error is DioException &&
+                                  error.response?.statusCode == 409
+                              ? 'এই সময়টি ইতিমধ্যে বুক হয়েছে / Slot just booked'
+                              : 'বুকিং সম্পন্ন হয়নি / Booking failed: $error';
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(message)),
+                          );
+                          await _loadSlots();
+                        } finally {
+                          if (mounted) setState(() => _booking = false);
+                        }
+                      },
+                child: _booking
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('বুকিং করুন'),
+              ),
             ),
           ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
+        ),
+      ),
+      body: ResponsivePageContainer(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const GlassNotificationBanner.warning(
+              message: 'নমুনা ডেটা · Sample data',
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
+            const SizedBox(height: 12),
+            LiquidWaveHeader(
+              borderRadius: 22,
               padding: const EdgeInsets.all(16),
-              child: Row(
+              child: GlassCard(
+                padding: const EdgeInsets.all(14),
+                borderRadius: 18,
+                tintColor: Colors.white.withValues(alpha: 0.16),
+                borderColor: Colors.white.withValues(alpha: 0.35),
+                shadows: const [],
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 28,
+                      backgroundColor: Colors.white.withValues(alpha: 0.22),
+                      child: const Icon(
+                        Icons.person_rounded,
+                        color: Colors.white,
+                        size: 30,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.doctor.name,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            widget.doctor.specialty,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: Colors.white.withValues(alpha: 0.90),
+                            ),
+                          ),
+                          Text(
+                            widget.doctor.hospital,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              const StatusPillBadge.verified(
+                                label: 'Verified',
+                                compact: true,
+                                foregroundColor: Colors.white,
+                                backgroundColor: Color(0x2EFFFFFF),
+                                borderColor: Color(0x59FFFFFF),
+                              ),
+                              StatusPillBadge.inStock(
+                                label:
+                                    '${widget.doctor.experienceYears} বছর · ★ ${widget.doctor.rating}',
+                                compact: true,
+                                foregroundColor: Colors.white,
+                                backgroundColor: const Color(0x2EFFFFFF),
+                                borderColor: const Color(0x59FFFFFF),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '৳${widget.doctor.fee}',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            GlassCard(
+              padding: const EdgeInsets.all(16),
+              borderRadius: 20,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const CircleAvatar(
-                    radius: 30,
-                    backgroundColor: AppColors.primaryLight,
-                    child:
-                        Icon(Icons.person, color: AppColors.primary, size: 32),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(widget.doctor.name,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 16)),
-                        Text(widget.doctor.specialty,
-                            style: const TextStyle(color: AppColors.primary)),
-                        Text(widget.doctor.hospital,
-                            style: const TextStyle(
-                                color: AppColors.textSecondary, fontSize: 12)),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${widget.doctor.experienceYears} বছর · '
-                          '${widget.doctor.distanceKm} km · '
-                          '★ ${widget.doctor.rating}',
-                          style: const TextStyle(
-                              color: AppColors.textSecondary, fontSize: 12),
-                        ),
-                      ],
+                  Text(
+                    'তারিখ নির্বাচন',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Text('৳${widget.doctor.fee}',
-                      style: const TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 72,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: 7,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (_, index) {
+                        final date = now.add(Duration(days: index));
+                        final selected = _selectedDate == index;
+                        return ChoiceChip(
+                          labelPadding:
+                              const EdgeInsets.symmetric(horizontal: 8),
+                          selectedColor: AppColors.primaryTealLight,
+                          label: Text('${date.day}\n${[
+                            'রবি',
+                            'সোম',
+                            'মঙ্গল',
+                            'বুধ',
+                            'বৃহঃ',
+                            'শুক্র',
+                            'শনি'
+                          ][date.weekday % 7]}'),
+                          selected: selected,
+                          onSelected: (_) {
+                            setState(() => _selectedDate = index);
+                            _loadSlots();
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'সময়',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (_loadingSlots)
+                    const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: LinearProgressIndicator(),
+                    )
+                  else if (_slotError != null)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(_slotError!),
+                      trailing: TextButton(
+                        onPressed: _loadSlots,
+                        child: const Text('Retry'),
+                      ),
+                    )
+                  else
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: _slots.map((slot) {
+                        return ChoiceChip(
+                          key: ValueKey('doctor-slot-${slot.time}'),
+                          selectedColor: AppColors.primaryTealLight,
+                          label: Text(slot.time),
+                          selected: _selectedTime == slot.time,
+                          onSelected: slot.available
+                              ? (_) =>
+                                  setState(() => _selectedTime = slot.time)
+                              : null,
+                        );
+                      }).toList(),
+                    ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'পরামর্শের ধরন',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'ভিডিও', label: Text('ভিডিও')),
+                      ButtonSegment(value: 'ক্লিনিক', label: Text('ক্লিনিক')),
+                    ],
+                    selected: {_consultationType},
+                    onSelectionChanged: (value) =>
+                        setState(() => _consultationType = value.first),
+                  ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          const Text('তারিখ নির্বাচন',
-              style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 72,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: 7,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (_, index) {
-                final date = now.add(Duration(days: index));
-                final selected = _selectedDate == index;
-                return ChoiceChip(
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 8),
-                  label: Text('${date.day}\n${[
-                    'রবি',
-                    'সোম',
-                    'মঙ্গল',
-                    'বুধ',
-                    'বৃহঃ',
-                    'শুক্র',
-                    'শনি'
-                  ][date.weekday % 7]}'),
-                  selected: selected,
-                  onSelected: (_) {
-                    setState(() => _selectedDate = index);
-                    _loadSlots();
-                  },
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Text('সময়', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          if (_loadingSlots)
-            const Padding(
-              padding: EdgeInsets.all(12),
-              child: LinearProgressIndicator(),
-            )
-          else if (_slotError != null)
-            ListTile(
-              title: Text(_slotError!),
-              trailing: TextButton(
-                onPressed: _loadSlots,
-                child: const Text('Retry'),
-              ),
-            )
-          else
-            Wrap(
-              spacing: 8,
-              children: _slots.map((slot) {
-                return ChoiceChip(
-                  key: ValueKey('doctor-slot-${slot.time}'),
-                  label: Text(slot.time),
-                  selected: _selectedTime == slot.time,
-                  onSelected: slot.available
-                      ? (_) => setState(() => _selectedTime = slot.time)
-                      : null,
-                );
-              }).toList(),
-            ),
-          const SizedBox(height: 12),
-          const Text('পরামর্শের ধরন',
-              style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'ভিডিও', label: Text('ভিডিও')),
-              ButtonSegment(value: 'ক্লিনিক', label: Text('ক্লিনিক')),
-            ],
-            selected: {_consultationType},
-            onSelectionChanged: (value) =>
-                setState(() => _consultationType = value.first),
-          ),
-          const SizedBox(height: 20),
-          ElevatedButton(
-            onPressed: _booking ||
-                    _loadingSlots ||
-                    _selectedTime.isEmpty ||
-                    _slotError != null
-                ? null
-                : () async {
-                    setState(() => _booking = true);
-                    try {
-                      final date = _dateForOffset(_selectedDate);
-                      final appointment = await _service.createAppointment(
-                        doctorId: widget.doctor.id,
-                        date: date,
-                        time: _selectedTime,
-                        consultationType: _consultationType,
-                      );
-                      if (!context.mounted) return;
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => PaymentCheckoutScreen(
-                            targetType: 'appointment',
-                            targetId: appointment.id,
-                            amount: appointment.fee.toDouble(),
-                            title: appointment.doctorName,
-                            service: widget.paymentService,
-                          ),
-                        ),
-                      );
-                    } catch (error) {
-                      if (!context.mounted) return;
-                      final message = error is DioException &&
-                              error.response?.statusCode == 409
-                          ? 'এই সময়টি ইতিমধ্যে বুক হয়েছে / Slot just booked'
-                          : 'বুকিং সম্পন্ন হয়নি / Booking failed: $error';
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(message)),
-                      );
-                      await _loadSlots();
-                    } finally {
-                      if (mounted) setState(() => _booking = false);
-                    }
-                  },
-            child: _booking
-                ? const SizedBox(
-                    height: 18,
-                    width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('বুকিং করুন'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

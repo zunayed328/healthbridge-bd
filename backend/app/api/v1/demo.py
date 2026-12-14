@@ -4,7 +4,7 @@ from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -85,9 +85,21 @@ class RecordUpdate(BaseModel):
 
 
 class OrderCreate(BaseModel):
-    items: list[dict]
-    total: int
+    items: list[dict] = Field(min_length=1)
+    total: int = Field(ge=0)
     pharmacy_id: uuid.UUID | None = None
+    delivery_method: Literal["delivery", "pickup"] = "pickup"
+    payment_method: Literal["cod", "sslcommerz"] = "sslcommerz"
+    delivery_address: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def require_delivery_address(self):
+        if (
+            self.delivery_method == "delivery"
+            and not (self.delivery_address or "").strip()
+        ):
+            raise ValueError("A delivery address is required for home delivery")
+        return self
 
 
 class DemoPaymentCreate(BaseModel):
@@ -616,19 +628,73 @@ async def create_order(payload: OrderCreate, current_user: User = Depends(get_cu
         pharmacy = await db.get(Pharmacy, payload.pharmacy_id)
         if pharmacy is None or not pharmacy.is_active:
             raise HTTPException(status_code=404, detail="Pharmacy not found")
-    item = MedicineOrder(user_id=current_user.id, pharmacy_id=payload.pharmacy_id, items=json.dumps(payload.items), total=payload.total, status="placed", payment_status="unpaid", demo_payment_notice="Payment is pending; no charge has been made.")
+    item = MedicineOrder(
+        user_id=current_user.id,
+        pharmacy_id=payload.pharmacy_id,
+        items=json.dumps(payload.items),
+        total=payload.total,
+        status="placed",
+        payment_status="unpaid",
+        delivery_method=payload.delivery_method,
+        delivery_address=payload.delivery_address,
+        payment_method=payload.payment_method,
+        demo_payment_notice=(
+            (
+                "Cash on delivery selected; payment is due when the order arrives."
+                if payload.delivery_method == "delivery"
+                else "Cash payment is due when the order is collected."
+            )
+            if payload.payment_method == "cod"
+            else "Payment is pending; no charge has been made."
+        ),
+    )
     db.add(item)
     if payload.pharmacy_id is not None:
         await increment_pharmacy_metric(db, payload.pharmacy_id, "orders")
     await db.commit()
     await db.refresh(item)
-    return {"id": str(item.id), "pharmacy_id": str(item.pharmacy_id) if item.pharmacy_id else None, "status": item.status, "payment_status": item.payment_status, "total": item.total, "notice": item.demo_payment_notice, "data_label": "নমুনা ডেটা · Sample data"}
+    return {
+        "id": str(item.id),
+        "pharmacy_id": str(item.pharmacy_id) if item.pharmacy_id else None,
+        "status": item.status,
+        "payment_status": item.payment_status,
+        "payment_method": item.payment_method,
+        "delivery_method": item.delivery_method,
+        "delivery_address": item.delivery_address,
+        "total": item.total,
+        "notice": item.demo_payment_notice,
+        "data_label": "নমুনা ডেটা · Sample data",
+    }
 
 
 @router.get("/orders")
 async def list_orders(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(MedicineOrder).where(MedicineOrder.user_id == current_user.id).order_by(MedicineOrder.created_at.desc()))
-    return {"data_label": "নমুনা ডেটা · Sample data", "orders": [{"id": str(r.id), "pharmacy_id": str(getattr(r, "pharmacy_id", None)) if getattr(r, "pharmacy_id", None) else None, "items": json.loads(r.items), "total": r.total, "status": r.status, "payment_status": r.payment_status, "notice": r.demo_payment_notice, "created_at": r.created_at.isoformat() if r.created_at else None} for r in result.scalars().all()] }
+    return {
+        "data_label": "নমুনা ডেটা · Sample data",
+        "orders": [
+            {
+                "id": str(order.id),
+                "pharmacy_id": (
+                    str(order.pharmacy_id)
+                    if getattr(order, "pharmacy_id", None)
+                    else None
+                ),
+                "items": json.loads(order.items),
+                "total": order.total,
+                "status": order.status,
+                "payment_status": order.payment_status,
+                "payment_method": getattr(order, "payment_method", "sslcommerz"),
+                "delivery_method": getattr(order, "delivery_method", "pickup"),
+                "delivery_address": getattr(order, "delivery_address", None),
+                "notice": order.demo_payment_notice,
+                "created_at": (
+                    order.created_at.isoformat() if order.created_at else None
+                ),
+            }
+            for order in result.scalars().all()
+        ],
+    }
 
 
 @router.post("/sos")

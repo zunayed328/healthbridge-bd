@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
+import 'package:healthbridge_bd/features/reminders/medicine_reminder_service.dart';
+import 'package:healthbridge_bd/core/services/medicine_cart_service.dart';
 import 'core/services/auth_service.dart';
-import 'shared/theme/app_theme.dart';
+import 'core/theme/app_theme.dart';
 import 'shared/theme/app_theme_controller.dart';
 import 'shared/localization/app_locale_controller.dart';
 import 'shared/localization/app_strings.dart';
@@ -18,8 +20,14 @@ import 'features/pharmacy/pharmacy_owner_navigation.dart';
 import 'features/doctor/doctor_workspace_screen.dart';
 import 'features/admin/admin_navigation.dart';
 
-void main() {
+final _navigatorKey = GlobalKey<NavigatorState>();
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await appLocaleController.loadLocal();
+  await appThemeController.loadLocal();
+  await medicineCartService.load();
+  await MedicineReminderService.instance.initialize(_navigatorKey);
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
   ]);
@@ -35,6 +43,7 @@ class HealthBridgeApp extends StatelessWidget {
       builder: (context) => AppThemeBuilder(
         builder: (context, themeMode) => MaterialApp(
           title: 'HealthBridge BD',
+          navigatorKey: _navigatorKey,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
@@ -83,8 +92,6 @@ class _StartupScreenState extends State<StartupScreen> {
   @override
   void initState() {
     super.initState();
-    appLocaleController.loadLocal();
-    appThemeController.loadLocal();
     _checkAuthentication();
   }
 

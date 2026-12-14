@@ -204,6 +204,34 @@ async def test_missing_gateway_credentials_use_explicit_sandbox_simulation(monke
 
 
 @pytest.mark.anyio
+async def test_cash_on_delivery_order_cannot_start_sslcommerz_payment():
+    from app.api.v1.payments import init_sslcommerz_payment
+
+    user = SimpleNamespace(id=uuid.uuid4(), phone_number=None)
+    target = SimpleNamespace(
+        payment_status="unpaid",
+        payment_method="cod",
+        total=450,
+    )
+    db = AsyncMock()
+    db.scalar.return_value = target
+
+    with pytest.raises(HTTPException) as error:
+        await init_sslcommerz_payment(
+            PaymentInitRequest(
+                target_type="order",
+                target_id=uuid.uuid4(),
+            ),
+            user,
+            db,
+        )
+
+    assert error.value.status_code == 409
+    assert "cash-on-delivery" in error.value.detail.lower()
+    db.commit.assert_not_awaited()
+
+
+@pytest.mark.anyio
 async def test_live_charges_are_blocked_for_sample_doctor_appointments(monkeypatch):
     from app.api.v1 import payments
 

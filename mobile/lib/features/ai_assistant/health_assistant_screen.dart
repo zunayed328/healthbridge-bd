@@ -3,6 +3,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/services/health_chat_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/glass_components.dart';
+import '../../shared/widgets/responsive_layout.dart';
 
 class HealthAssistantScreen extends StatefulWidget {
   final HealthChatService? service;
@@ -86,41 +88,99 @@ class _HealthAssistantScreenState extends State<HealthAssistantScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: const Text('AI স্বাস্থ্য সহকারী / AI Health Assistant'),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: AppColors.primaryTealLight,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.auto_awesome_rounded,
+                size: 18,
+                color: AppColors.primaryTeal,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Flexible(
+              child: Text(
+                'AI স্বাস্থ্য সহকারী / AI Health Assistant',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
-        body: Column(
+      ),
+      body: ResponsivePageContainer(
+        child: Column(
           children: [
             const Padding(
-              padding: EdgeInsets.fromLTRB(12, 8, 12, 4),
-              child: Card(
-                color: AppColors.warningLight,
-                child: Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Text(
-                    'এটি ডাক্তারের বিকল্প নয়। Do not use for diagnosis or '
+              padding: EdgeInsets.fromLTRB(12, 8, 12, 6),
+              child: GlassNotificationBanner.warning(
+                icon: Icons.health_and_safety_outlined,
+                title: 'চিকিৎসা সতর্কতা · Medical Notice',
+                message: 'এটি ডাক্তারের বিকল্প নয়। Do not use for diagnosis or '
                     'prescriptions. Messages may be sent to Gemini if enabled '
                     'by the service configuration.',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
+                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               ),
             ),
             if (_entries.isEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: _prompts
-                      .map(
-                        (prompt) => ActionChip(
-                          label: Text(prompt),
-                          onPressed: _sending ? null : () => _send(prompt),
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(left: 2, bottom: 6),
+                      child: Text(
+                        'দ্রুত প্রশ্ন · Quick Prompts',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: isDark ? Colors.white70 : AppColors.slateMuted,
                         ),
-                      )
-                      .toList(),
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: _prompts
+                          .map(
+                            (prompt) => ActionChip(
+                              avatar: const Icon(
+                                Icons.chat_bubble_outline_rounded,
+                                size: 15,
+                                color: AppColors.primaryTeal,
+                              ),
+                              backgroundColor: isDark
+                                  ? AppColors.darkSurfaceElevated
+                                  : Colors.white.withValues(alpha: 0.85),
+                              side: BorderSide(
+                                color: AppColors.primaryTeal
+                                    .withValues(alpha: 0.22),
+                              ),
+                              label: Text(
+                                prompt,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: isDark
+                                      ? Colors.white
+                                      : AppColors.slateInk,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              onPressed: _sending ? null : () => _send(prompt),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ],
                 ),
               ),
             Expanded(
@@ -130,112 +190,220 @@ class _HealthAssistantScreenState extends State<HealthAssistantScreen> {
                 itemCount: _entries.length,
                 itemBuilder: (context, index) {
                   final entry = _entries[index];
-                  return Align(
-                    alignment: entry.isUser
-                        ? Alignment.centerRight
-                        : Alignment.centerLeft,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 360),
-                      child: Card(
-                        color: entry.isUser
-                            ? AppColors.primaryLight
-                            : Colors.white,
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(entry.message),
-                              if (!entry.isUser) ...[
-                                if (entry.emergency) ...[
-                                  const SizedBox(height: 8),
-                                  FilledButton.icon(
-                                    onPressed: () async {
-                                      await launchUrl(
-                                        Uri(scheme: 'tel', path: '999'),
-                                      );
-                                    },
-                                    icon: const Icon(Icons.call),
-                                    label: const Text('Call 999'),
-                                  ),
-                                ],
-                                for (final medicine in entry.medicines)
-                                  ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    title: Text(
-                                      medicine['brand_name']?.toString() ?? '',
-                                    ),
-                                    subtitle: Text(
-                                      '${medicine['generic_name'] ?? ''}'
-                                      ' · ${medicine['data_label'] ?? 'Catalog data'}',
-                                    ),
-                                  ),
-                                for (final doctor in entry.doctors)
-                                  ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    leading: const Icon(Icons.person_outline),
-                                    title: Text(
-                                      doctor['specialty']?.toString() ?? '',
-                                    ),
-                                    subtitle: Text(
-                                      '${doctor['name'] ?? ''} · '
-                                      '${doctor['data_label'] ?? 'Sample data'}',
-                                    ),
-                                  ),
-                                if (entry.disclaimer.isNotEmpty)
-                                  Text(
-                                    entry.disclaimer,
-                                    style: const TextStyle(
-                                      color: AppColors.textSecondary,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
+                  return _buildChatBubble(context, entry);
                 },
               ),
             ),
             if (_error != null)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(_error!, style: const TextStyle(color: Colors.red)),
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+                child: GlassNotificationBanner.emergency(
+                  message: _error!,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
               ),
-            if (_sending) const LinearProgressIndicator(),
+            if (_sending)
+              const LinearProgressIndicator(
+                color: AppColors.primaryTeal,
+                backgroundColor: AppColors.primaryTealLight,
+              ),
             SafeArea(
+              top: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _controller,
-                        minLines: 1,
-                        maxLines: 4,
-                        onSubmitted: (_) => _send(),
-                        decoration: const InputDecoration(
-                          hintText: 'আপনার প্রশ্ন লিখুন / Ask a question',
-                          border: OutlineInputBorder(),
+                child: GlassCard(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+                  borderRadius: 24,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _controller,
+                          minLines: 1,
+                          maxLines: 4,
+                          onSubmitted: (_) => _send(),
+                          decoration: const InputDecoration(
+                            filled: false,
+                            hintText: 'আপনার প্রশ্ন লিখুন / Ask a question',
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 10,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.filled(
-                      onPressed: _sending ? null : () => _send(),
-                      icon: const Icon(Icons.send),
-                      tooltip: 'Send',
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        onPressed: _sending ? null : () => _send(),
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppColors.primaryTeal,
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: const Icon(Icons.send_rounded),
+                        tooltip: 'Send',
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildChatBubble(BuildContext context, _ChatEntry entry) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    if (entry.isUser) {
+      return Align(
+        alignment: Alignment.centerRight,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Container(
+            margin: const EdgeInsets.symmetric(vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [AppColors.primaryTeal, AppColors.primaryTealDark],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(18),
+                topRight: Radius.circular(18),
+                bottomLeft: Radius.circular(18),
+                bottomRight: Radius.circular(6),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primaryTeal.withValues(alpha: 0.22),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Text(
+              entry.message,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
       );
+    }
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 5),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: isDark
+                ? AppColors.darkSurface.withValues(alpha: 0.92)
+                : Colors.white.withValues(alpha: 0.92),
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(18),
+              topRight: Radius.circular(18),
+              bottomRight: Radius.circular(18),
+              bottomLeft: Radius.circular(6),
+            ),
+            border: Border.all(
+              color: entry.emergency
+                  ? AppColors.emergencyCoral.withValues(alpha: 0.45)
+                  : (isDark ? AppColors.glassBorderDark : AppColors.border),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.slateInk.withValues(alpha: isDark ? 0.2 : 0.05),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (entry.emergency) ...[
+                const StatusPillBadge.emergency(
+                  label: 'Urgent Triage · জরুরি সতর্কতা',
+                  compact: true,
+                ),
+                const SizedBox(height: 8),
+              ],
+              Text(entry.message, style: theme.textTheme.bodyMedium),
+              if (entry.emergency) ...[
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: () async {
+                    await launchUrl(
+                      Uri(scheme: 'tel', path: '999'),
+                    );
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.emergencyCoral,
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: const Icon(Icons.call_rounded),
+                  label: const Text('Call 999'),
+                ),
+              ],
+              for (final medicine in entry.medicines)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.medication_outlined,
+                    color: AppColors.primaryTeal,
+                  ),
+                  title: Text(
+                    medicine['brand_name']?.toString() ?? '',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  subtitle: Text(
+                    '${medicine['generic_name'] ?? ''}'
+                    ' · ${medicine['data_label'] ?? 'Catalog data'}',
+                  ),
+                ),
+              for (final doctor in entry.doctors)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.person_outline_rounded,
+                    color: AppColors.primaryTeal,
+                  ),
+                  title: Text(
+                    doctor['specialty']?.toString() ?? '',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  subtitle: Text(
+                    '${doctor['name'] ?? ''} · '
+                    '${doctor['data_label'] ?? 'Sample data'}',
+                  ),
+                ),
+              if (entry.disclaimer.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  entry.disclaimer,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: isDark ? Colors.white60 : AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _ChatEntry {

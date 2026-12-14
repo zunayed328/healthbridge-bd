@@ -3,6 +3,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/glass_components.dart';
+import '../../shared/widgets/responsive_layout.dart';
 
 class EditProfileScreen extends StatefulWidget {
   final DemoService? service;
@@ -111,7 +113,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (image == null || !mounted) return;
     setState(() => _uploadingAvatar = true);
     try {
-      _profile = await _auth.uploadAvatar(image);
+      final updated = await _auth.uploadAvatar(image);
+      if (!mounted) return;
+      setState(() => _profile = updated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('ছবি আপলোড হয়েছে · Photo updated')),
+      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -132,104 +139,114 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final avatarUrl = AuthService.mediaUrl(_profile['avatar_url']?.toString());
+
     return Scaffold(
       appBar: AppBar(title: const Text('প্রোফাইল সম্পাদনা / Edit profile')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_error!),
-                      TextButton(
-                        onPressed: _load,
-                        child: const Text('আবার চেষ্টা করুন'),
-                      ),
-                    ],
-                  ),
-                )
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Center(
-                      child: Stack(
-                        alignment: Alignment.bottomRight,
+      body: ResponsivePageContainer(
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+                ? Center(
+                    child: GlassCard(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          CircleAvatar(
-                            radius: 42,
-                            backgroundColor: AppColors.primaryLight,
-                            backgroundImage: AuthService.mediaUrl(
-                                        _profile['avatar_url']?.toString()) ==
-                                    null
-                                ? null
-                                : NetworkImage(
-                                    AuthService.mediaUrl(
-                                        _profile['avatar_url']?.toString())!,
-                                  ),
-                            child: _profile['avatar_url'] == null
-                                ? const Icon(Icons.person_outline,
-                                    size: 42, color: AppColors.primary)
-                                : null,
-                          ),
-                          IconButton(
-                            tooltip: 'Upload profile photo',
-                            onPressed: _uploadingAvatar ? null : _pickAvatar,
-                            icon: _uploadingAvatar
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2),
-                                  )
-                                : const Icon(Icons.camera_alt),
-                            style: IconButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: AppColors.primary,
-                            ),
+                          Text(_error!),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: _load,
+                            child: const Text('আবার চেষ্টা করুন'),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    for (final entry in _controllers.entries)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: TextField(
-                          controller: entry.value,
-                          decoration: InputDecoration(
-                            labelText: _fields[entry.key],
+                  )
+                : ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      LiquidWaveHeader(
+                        borderRadius: 22,
+                        padding: const EdgeInsets.symmetric(vertical: 20),
+                        child: Center(
+                          child: Stack(
+                            alignment: Alignment.bottomRight,
+                            children: [
+                              GlassAvatar(
+                                imageUrl: avatarUrl,
+                                radius: 44,
+                              ),
+                              IconButton(
+                                tooltip: 'Upload profile photo',
+                                onPressed:
+                                    _uploadingAvatar ? null : _pickAvatar,
+                                icon: _uploadingAvatar
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.camera_alt_rounded),
+                                style: IconButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: AppColors.primaryTeal,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                    const Card(
-                      color: AppColors.warningLight,
-                      child: ListTile(
-                        leading:
-                            Icon(Icons.lock_outline, color: AppColors.warning),
-                        title: Text('গোপনীয়তা'),
-                        subtitle: Text(
-                          'এই সংবেদনশীল তথ্য আপনার অ্যাকাউন্টে সংরক্ষিত হবে। '
-                          'শুধু প্রয়োজনীয় তথ্য দিন।',
+                      const SizedBox(height: 16),
+                      GlassCard(
+                        padding: const EdgeInsets.all(16),
+                        borderRadius: 20,
+                        child: Column(
+                          children: [
+                            for (final entry in _controllers.entries)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: TextField(
+                                  controller: entry.value,
+                                  decoration: InputDecoration(
+                                    labelText: _fields[entry.key],
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                    ),
-                    CheckboxListTile(
-                      value: _privacyAcknowledged,
-                      onChanged: (value) =>
-                          setState(() => _privacyAcknowledged = value ?? false),
-                      title: const Text('তথ্য সংরক্ষণে সম্মতি দিচ্ছি'),
-                      controlAffinity: ListTileControlAffinity.leading,
-                    ),
-                    ElevatedButton(
-                      onPressed:
-                          _privacyAcknowledged && !_saving ? _save : null,
-                      child: _saving
-                          ? const CircularProgressIndicator()
-                          : const Text('সংরক্ষণ করুন / Save'),
-                    ),
-                  ],
-                ),
+                      const SizedBox(height: 12),
+                      const GlassNotificationBanner.warning(
+                        icon: Icons.lock_outline_rounded,
+                        title: 'গোপনীয়তা',
+                        message:
+                            'এই সংবেদনশীল তথ্য আপনার অ্যাকাউন্টে সংরক্ষিত হবে। '
+                            'শুধু প্রয়োজনীয় তথ্য দিন।',
+                      ),
+                      CheckboxListTile(
+                        activeColor: AppColors.primaryTeal,
+                        value: _privacyAcknowledged,
+                        onChanged: (value) => setState(
+                          () => _privacyAcknowledged = value ?? false,
+                        ),
+                        title: const Text('তথ্য সংরক্ষণে সম্মতি দিচ্ছি'),
+                        controlAffinity: ListTileControlAffinity.leading,
+                      ),
+                      ElevatedButton(
+                        onPressed:
+                            _privacyAcknowledged && !_saving ? _save : null,
+                        child: _saving
+                            ? const CircularProgressIndicator(
+                                color: Colors.white,
+                              )
+                            : const Text('সংরক্ষণ করুন / Save'),
+                      ),
+                    ],
+                  ),
+      ),
     );
   }
 }

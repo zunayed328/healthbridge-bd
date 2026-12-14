@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/glass_components.dart';
+import '../../shared/widgets/responsive_layout.dart';
 import '../../core/services/auth_service.dart';
 import '../prescription/prescription_scan_demo_screen.dart';
 import 'otp_demo_screen.dart';
@@ -54,7 +55,8 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text(error.toString().replaceFirst('Exception: ', ''))),
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
       );
       return;
     }
@@ -69,31 +71,32 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildTopBar(),
-                const SizedBox(height: 20),
-                _buildHero(),
-                const SizedBox(height: 16),
-                _buildInfoCard(),
-                const SizedBox(height: 22),
-                _buildRoleHeading(),
-                const SizedBox(height: 10),
-                _buildRoleSelector(),
-                const SizedBox(height: 18),
-                _buildPhoneCard(),
-                const SizedBox(height: 12),
-                _buildShortcutCards(),
-                const SizedBox(height: 24),
-                _buildFooter(),
-              ],
+      body: ResponsivePageContainer(
+        child: SafeArea(
+          child: Form(
+            key: _formKey,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildTopBar(),
+                  const SizedBox(height: 16),
+                  _buildWelcomeWave(),
+                  const SizedBox(height: 14),
+                  _buildInfoBanner(),
+                  const SizedBox(height: 20),
+                  _buildRoleHeading(),
+                  const SizedBox(height: 10),
+                  _buildRoleSelector(),
+                  const SizedBox(height: 18),
+                  _buildSignInCard(),
+                  const SizedBox(height: 12),
+                  _buildShortcutCards(),
+                  const SizedBox(height: 24),
+                  _buildFooter(),
+                ],
+              ),
             ),
           ),
         ),
@@ -101,30 +104,27 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  TextStyle _bengaliStyle({
-    double? fontSize,
-    FontWeight? fontWeight,
-    Color? color,
-  }) {
-    return GoogleFonts.notoSansBengali(
-      fontSize: fontSize,
-      fontWeight: fontWeight,
-      color: color,
-    );
-  }
-
   Widget _buildTopBar() {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Row(
       children: [
         Container(
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: AppColors.primaryLight,
+            gradient: const LinearGradient(
+              colors: [AppColors.primaryTeal, AppColors.emeraldAccent],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
             borderRadius: BorderRadius.circular(13),
           ),
-          child: const Icon(Icons.health_and_safety,
-              color: AppColors.primary, size: 27),
+          child: const Icon(
+            Icons.health_and_safety_rounded,
+            color: Colors.white,
+            size: 24,
+          ),
         ),
         const SizedBox(width: 10),
         Column(
@@ -132,145 +132,70 @@ class _LoginScreenState extends State<LoginScreen> {
           children: [
             Text(
               'HealthBridge',
-              style: GoogleFonts.poppins(
-                fontSize: 17,
+              style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
-                color: AppColors.primaryDark,
+                color: isDark ? Colors.white : AppColors.primaryTealDark,
               ),
             ),
             Text(
               'BANGLADESH',
-              style: GoogleFonts.poppins(
-                fontSize: 9,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontSize: 9.5,
                 letterSpacing: 1.2,
-                color: AppColors.textSecondary,
               ),
             ),
           ],
         ),
         const Spacer(),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: AppColors.card,
-            border: Border.all(color: AppColors.border),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Text(
-            'বাং | EN',
-            style: _bengaliStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: AppColors.primaryDark,
-            ),
-          ),
+        const StatusPillBadge(
+          label: 'বাং | EN',
+          type: StatusPillType.verified,
+          icon: Icons.translate_rounded,
+          compact: true,
         ),
       ],
     );
   }
 
-  Widget _buildHero() {
-    return Column(
-      children: [
-        SizedBox(
-          width: 156,
-          height: 156,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: 156,
-                height: 156,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.primary.withValues(alpha: .07),
-                ),
-              ),
-              Container(
-                width: 122,
-                height: 122,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.primary.withValues(alpha: .13),
-                ),
-              ),
-              Container(
-                width: 88,
-                height: 88,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.primaryLight,
-                ),
-                child: const Icon(Icons.health_and_safety,
-                    color: AppColors.primary, size: 58),
-              ),
-              Positioned(
-                right: 25,
-                bottom: 25,
-                child: Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                  ),
-                  child: const Icon(Icons.check_circle,
-                      color: AppColors.success, size: 22),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 2),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              'আপনার স্বাস্থ্য আমাদের দায়িত্ব',
-              style:
-                  _bengaliStyle(fontSize: 14, color: AppColors.textSecondary),
-            ),
-            const SizedBox(width: 5),
-            const Icon(Icons.circle, color: AppColors.success, size: 7),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildInfoCard() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
+  Widget _buildWelcomeWave() {
+    final theme = Theme.of(context);
+    return LiquidWaveHeader(
+      borderRadius: 24,
+      padding: const EdgeInsets.all(18),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
+            width: 64,
+            height: 64,
             decoration: BoxDecoration(
-              color: AppColors.successLight,
-              borderRadius: BorderRadius.circular(12),
+              color: Colors.white.withValues(alpha: 0.20),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
             ),
-            child: const Icon(Icons.dashboard_customize_outlined,
-                color: AppColors.success),
+            child: const Icon(
+              Icons.health_and_safety_rounded,
+              color: Colors.white,
+              size: 36,
+            ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'ডিজিটাল স্বাস্থ্য কার্ড প্ল্যাটফর্ম',
-                  style:
-                      _bengaliStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  'আপনার স্বাস্থ্য আমাদের দায়িত্ব',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(
-                  'মুহূর্তেই প্রেসক্রিপশন ও অ্যাপয়েন্টমেন্ট এক ছাতার নিচে',
-                  style: _bengaliStyle(
-                      fontSize: 11, color: AppColors.textSecondary),
+                  'ডিজিটাল স্বাস্থ্য কার্ড প্ল্যাটফর্ম · মুহূর্তেই প্রেসক্রিপশন ও অ্যাপয়েন্টমেন্ট',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.90),
+                  ),
                 ),
               ],
             ),
@@ -280,31 +205,39 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  Widget _buildInfoBanner() {
+    return const GlassNotificationBanner.success(
+      icon: Icons.verified_user_outlined,
+      title: 'ডিজিটাল স্বাস্থ্য কার্ড প্ল্যাটফর্ম',
+      message: 'মুহূর্তেই প্রেসক্রিপশন ও অ্যাপয়েন্টমেন্ট এক ছাতার নিচে',
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+    );
+  }
+
   Widget _buildRoleHeading() {
+    final theme = Theme.of(context);
     return Row(
       children: [
-        Text('আপনি কে? / Select role',
-            style: _bengaliStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-        const SizedBox(width: 9),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: AppColors.primaryLight,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            'ডেমো নির্বাচন',
-            style: _bengaliStyle(fontSize: 10, color: AppColors.primaryDark),
+        Text(
+          'আপনি কে? / Select role',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
           ),
         ),
-        const Spacer(),
+        const SizedBox(width: 9),
+        const StatusPillBadge(
+          label: 'ডেমো নির্বাচন',
+          type: StatusPillType.verified,
+          showDot: false,
+          compact: true,
+        ),
       ],
     );
   }
 
   Widget _buildRoleSelector() {
     const roles = [
-      ('রোগী', 'স্বাস্থ্যসেবা নিন', Icons.person_outline),
+      ('রোগী', 'স্বাস্থ্যসেবা নিন', Icons.person_outline_rounded),
       ('ডাক্তার', 'পরামর্শ দিন', Icons.medical_services_outlined),
       ('ফার্মেসি', 'ওষুধ সরবরাহ', Icons.local_pharmacy_outlined),
       ('অ্যাডমিন', 'পর্যালোচনা', Icons.admin_panel_settings_outlined),
@@ -312,12 +245,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) => Wrap(
-        spacing: 8,
-        runSpacing: 8,
+        spacing: 10,
+        runSpacing: 10,
         children: [
           for (final role in roles)
             SizedBox(
-              width: (constraints.maxWidth - 8) / 2,
+              width: (constraints.maxWidth - 10) / 2,
               child: _RoleCard(
                 label: role.$1,
                 subtitle: role.$2,
@@ -331,44 +264,47 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildPhoneCard() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-      ),
+  Widget _buildSignInCard() {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+      borderRadius: 22,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              const Icon(Icons.phone_android,
-                  color: AppColors.primary, size: 20),
+              const Icon(
+                Icons.alternate_email_rounded,
+                color: AppColors.primaryTeal,
+                size: 20,
+              ),
               const SizedBox(width: 8),
-              Text(
-                'ইমেইল দিয়ে প্রবেশ করুন / Sign in with email',
-                style: _bengaliStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              Expanded(
+                child: Text(
+                  'ইমেইল দিয়ে প্রবেশ করুন / Sign in with email',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
           Text(
             'আপনার নিবন্ধিত ইমেইল ও পাসওয়ার্ড দিন। OTP একটি ডেমো কোড।',
-            style: _bengaliStyle(fontSize: 11, color: AppColors.textSecondary),
+            style: theme.textTheme.bodySmall,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           TextFormField(
             controller: _phoneController,
             keyboardType: TextInputType.emailAddress,
-            style: _bengaliStyle(fontSize: 16, color: AppColors.textPrimary),
-            decoration: InputDecoration(
+            style: theme.textTheme.bodyLarge,
+            decoration: const InputDecoration(
               counterText: '',
-              prefixIcon: const Icon(Icons.email_outlined,
-                  color: AppColors.textSecondary),
+              prefixIcon: Icon(Icons.email_outlined),
               hintText: 'নিবন্ধিত ইমেইল / email@example.com',
-              hintStyle: _bengaliStyle(color: AppColors.textHint),
             ),
             validator: (value) {
               final email = value?.trim() ?? '';
@@ -376,7 +312,7 @@ class _LoginScreenState extends State<LoginScreen> {
               return null;
             },
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           TextFormField(
             controller: _passwordController,
             obscureText: true,
@@ -387,35 +323,32 @@ class _LoginScreenState extends State<LoginScreen> {
             validator: (value) =>
                 (value == null || value.isEmpty) ? 'পাসওয়ার্ড দিন' : null,
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 10),
           Row(
             children: [
-              const Icon(Icons.lock_outline,
-                  size: 14, color: AppColors.success),
-              const SizedBox(width: 4),
+              const Icon(
+                Icons.lock_outline_rounded,
+                size: 15,
+                color: AppColors.emeraldAccent,
+              ),
+              const SizedBox(width: 6),
               Text(
                 'OTP একটি ডেমো কোড',
-                style:
-                    _bengaliStyle(fontSize: 12, color: AppColors.textSecondary),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: isDark ? Colors.white70 : AppColors.slateMuted,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           ElevatedButton(
             onPressed: _sendOtp,
-            child: Row(
+            child: const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  'OTP পাঠান',
-                  style: _bengaliStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(Icons.arrow_forward, size: 19, color: Colors.white),
+                Text('OTP পাঠান'),
+                SizedBox(width: 8),
+                Icon(Icons.arrow_forward_rounded, size: 19),
               ],
             ),
           ),
@@ -427,26 +360,29 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildRegisterLink() {
+    final theme = Theme.of(context);
     return InkWell(
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const RegisterScreen()),
       ),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
               'নতুন? এখনই অ্যাকাউন্ট তৈরি করুন',
-              style: _bengaliStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primary,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: AppColors.primaryTeal,
               ),
             ),
             const SizedBox(width: 5),
-            const Icon(Icons.arrow_forward, size: 16, color: AppColors.primary),
+            const Icon(
+              Icons.arrow_forward_rounded,
+              size: 16,
+              color: AppColors.primaryTeal,
+            ),
           ],
         ),
       ),
@@ -454,25 +390,50 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildShortcutCards() {
-    return Row(
-      children: [
-        Expanded(
-          child: _ShortcutCard(
-            title: 'ই-প্রেসক্রিপশন',
-            icon: Icons.description_outlined,
-            color: AppColors.warning,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const PrescriptionScanDemoScreen(),
-              ),
+    return GlassCard(
+      padding: const EdgeInsets.all(12),
+      borderRadius: 18,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const PrescriptionScanDemoScreen(),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.amberWarmLight,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.description_outlined,
+              color: AppColors.amberWarmDark,
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'ই-প্রেসক্রিপশন',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+          const StatusPillBadge(
+            label: 'ডেমো',
+            type: StatusPillType.pending,
+            showDot: false,
+            compact: true,
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildFooter() {
+    final theme = Theme.of(context);
     const labels = ['ব্যবহারের শর্তাবলী', 'গোপনীয়তা নীতি', 'সাহায্য কেন্দ্র'];
     return Column(
       children: [
@@ -481,25 +442,15 @@ class _LoginScreenState extends State<LoginScreen> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             for (var index = 0; index < labels.length; index++) ...[
-              if (index > 0)
-                Text(
-                  ' • ',
-                  style: _bengaliStyle(
-                      fontSize: 11, color: AppColors.textSecondary),
-                ),
-              Text(
-                labels[index],
-                style:
-                    _bengaliStyle(fontSize: 11, color: AppColors.textSecondary),
-              ),
+              if (index > 0) Text(' • ', style: theme.textTheme.bodySmall),
+              Text(labels[index], style: theme.textTheme.bodySmall),
             ],
           ],
         ),
         const SizedBox(height: 5),
         Text(
           'BUBT capstone prototype',
-          style:
-              GoogleFonts.poppins(fontSize: 10, color: AppColors.textSecondary),
+          style: theme.textTheme.labelSmall,
         ),
       ],
     );
@@ -523,126 +474,56 @@ class _RoleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      borderRadius: 18,
+      tintColor: selected
+          ? (isDark
+              ? AppColors.primaryTeal.withValues(alpha: 0.28)
+              : AppColors.primaryTealLight.withValues(alpha: 0.90))
+          : null,
+      borderColor: selected
+          ? AppColors.primaryTeal
+          : (isDark ? AppColors.glassBorderDark : null),
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.primaryLight : AppColors.card,
-          border: Border.all(
-            color: selected ? AppColors.primary : AppColors.border,
-            width: selected ? 1.5 : 1,
+      child: Column(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: selected
+                  ? AppColors.primaryTeal
+                  : (isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : AppColors.iceCanvas),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              icon,
+              size: 22,
+              color: selected
+                  ? Colors.white
+                  : (isDark ? Colors.white70 : AppColors.slateMuted),
+            ),
           ),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: selected ? Colors.white : Colors.transparent,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                icon,
-                size: 24,
-                color: selected ? AppColors.primary : AppColors.textSecondary,
-              ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: selected && !isDark ? AppColors.primaryTealDark : null,
             ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: GoogleFonts.notoSansBengali(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: selected ? AppColors.primaryDark : AppColors.textPrimary,
-              ),
-            ),
-            Text(
-              subtitle,
-              style: GoogleFonts.notoSansBengali(
-                fontSize: 9,
-                color: AppColors.textSecondary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
+          ),
+          Text(
+            subtitle,
+            style: theme.textTheme.labelSmall,
+            textAlign: TextAlign.center,
+          ),
+        ],
       ),
-    );
-  }
-}
-
-class _ShortcutCard extends StatelessWidget {
-  const _ShortcutCard({
-    required this.title,
-    required this.icon,
-    required this.color,
-    required this.onTap,
-  });
-
-  final String title;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(11),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: .09),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withValues(alpha: .25)),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 23),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: GoogleFonts.notoSansBengali(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Text(
-                      'ডেমো',
-                      style: _shortcutTagStyle(),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  TextStyle _shortcutTagStyle() {
-    return GoogleFonts.notoSansBengali(
-      fontSize: 8,
-      fontWeight: FontWeight.w600,
-      color: Colors.white,
     );
   }
 }

@@ -368,6 +368,9 @@ class DemoService {
     required String pharmacyId,
     required List<Map<String, dynamic>> items,
     required int total,
+    String deliveryMethod = 'pickup',
+    String paymentMethod = 'sslcommerz',
+    String? deliveryAddress,
   }) async {
     final response = await _dio.post(
       '/demo/orders',
@@ -375,6 +378,9 @@ class DemoService {
         'pharmacy_id': pharmacyId,
         'items': items,
         'total': total,
+        'delivery_method': deliveryMethod,
+        'payment_method': paymentMethod,
+        'delivery_address': deliveryAddress,
       },
     );
     return Map<String, dynamic>.from(response.data as Map);

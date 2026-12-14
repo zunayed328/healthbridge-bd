@@ -1,3 +1,4 @@
+import json
 import sys
 import uuid
 from datetime import datetime, timezone
@@ -5,8 +6,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
 from fastapi import HTTPException
+import pytest
+from pydantic import ValidationError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -201,9 +203,14 @@ async def test_order_placement_assigns_pharmacy_and_increments_daily_orders():
 
     response = await create_order(
         OrderCreate(
-            items=[{"name": "Sample medicine", "quantity": 1}],
-            total=12,
+            items=[
+                {"name": "Sample medicine", "quantity": 1},
+                {"name": "Sample syrup", "quantity": 2},
+            ],
+            total=37,
             pharmacy_id=pharmacy_id,
+            delivery_method="pickup",
+            payment_method="cod",
         ),
         SimpleNamespace(id=user_id),
         db,
@@ -213,9 +220,12 @@ async def test_order_placement_assigns_pharmacy_and_increments_daily_orders():
     assert isinstance(order, MedicineOrder)
     assert order.user_id == user_id
     assert order.pharmacy_id == pharmacy_id
+    assert len(json.loads(order.items)) == 2
+    assert order.delivery_method == "pickup"
+    assert order.payment_method == "cod"
     assert response["pharmacy_id"] == str(pharmacy_id)
     assert response["payment_status"] == "unpaid"
-    assert response["notice"] == "Payment is pending; no charge has been made."
+    assert response["notice"] == "Cash payment is due when the order is collected."
     metric_insert = db.execute.await_args.args[0]
     compiled = metric_insert.compile(dialect=postgresql.dialect())
     assert compiled.params["orders"] == 1
@@ -286,6 +296,43 @@ async def test_order_status_lifecycle_notifies_patient_and_rejects_invalid_trans
             db,
         )
     assert error.value.status_code == 409
+
+
+@pytest.mark.anyio
+async def test_cash_on_delivery_order_can_be_accepted_without_pretending_paid():
+    owner = _owner()
+    order = SimpleNamespace(
+        id=uuid.uuid4(),
+        user_id=uuid.uuid4(),
+        pharmacy_id=owner.pharmacy_id,
+        status="placed",
+        payment_status="unpaid",
+        payment_method="cod",
+    )
+    pharmacy = _pharmacy(owner.pharmacy_id, owner.id)
+    db = AsyncMock()
+    db.add = MagicMock()
+    db.execute.side_effect = [_Result(pharmacy), _Result(order)]
+
+    response = await update_owner_order_status(
+        order.id,
+        PharmacyOwnerOrderStatusUpdate(status="accepted"),
+        owner,
+        db,
+    )
+
+    assert response["status"] == "accepted"
+    assert order.payment_status == "unpaid"
+    db.commit.assert_awaited_once()
+
+
+def test_home_delivery_requires_a_delivery_address():
+    with pytest.raises(ValidationError):
+        OrderCreate(
+            items=[{"name": "Sample medicine", "quantity": 1}],
+            total=12,
+            delivery_method="delivery",
+        )
 
 
 @pytest.mark.anyio

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/widgets/responsive_layout.dart';
 import '../../shared/localization/app_strings.dart';
 import '../doctor/doctor_feedback_screen.dart';
 import '../doctor/waiting_room_screen.dart';
@@ -60,6 +62,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
         title: Text(AppStrings.text(context, 'appointments.title')),
         bottom: TabBar(
           controller: _tabs,
+          indicatorColor: AppColors.primaryTeal,
+          labelColor: AppColors.primaryTeal,
           tabs: [
             Tab(text: AppStrings.text(context, 'appointments.upcoming')),
             Tab(text: AppStrings.text(context, 'appointments.completed')),
@@ -67,39 +71,65 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
           ],
         ),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(
-              AppStrings.text(context, 'appointments.sample'),
-              style: const TextStyle(color: AppColors.textSecondary),
+      body: ResponsivePageContainer(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+              child: GlassNotificationBanner.info(
+                message: AppStrings.text(context, 'appointments.sample'),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              ),
             ),
-          ),
-          Expanded(
-            child: _loading || _error != null
-                ? ListStateView(
-                    loading: _loading,
-                    error: _error,
-                    isEmpty: false,
-                    onRetry: _load,
-                    emptyMessage: '',
-                  )
-                : TabBarView(
-                    controller: _tabs,
-                    children: [
-                      _buildList('upcoming'),
-                      _buildList('completed'),
-                      _buildList('cancelled'),
-                    ],
-                  ),
-          ),
-        ],
+            Expanded(
+              child: _loading || _error != null
+                  ? ListStateView(
+                      loading: _loading,
+                      error: _error,
+                      isEmpty: false,
+                      onRetry: _load,
+                      emptyMessage: '',
+                    )
+                  : TabBarView(
+                      controller: _tabs,
+                      children: [
+                        _buildList('upcoming'),
+                        _buildList('completed'),
+                        _buildList('cancelled'),
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
+  StatusPillBadge _statusBadge(String status) {
+    switch (status) {
+      case 'upcoming':
+        return const StatusPillBadge.verified(
+          label: 'Confirmed',
+          compact: true,
+        );
+      case 'completed':
+        return const StatusPillBadge.delivered(
+          label: 'Completed',
+          compact: true,
+        );
+      case 'cancelled':
+        return const StatusPillBadge.emergency(
+          label: 'Cancelled',
+          compact: true,
+        );
+      default:
+        return StatusPillBadge.fromStatus(status, compact: true);
+    }
+  }
+
   Widget _buildList(String status) {
+    final theme = Theme.of(context);
     final appointments =
         _appointments.where((item) => item.status == status).toList();
     return ListStateView(
@@ -113,72 +143,129 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
         itemCount: appointments.length,
         itemBuilder: (_, index) {
           final item = appointments[index];
-          return Card(
-            child: Column(
-              children: [
-                ListTile(
-                  title: Text(item.doctorName),
-                  subtitle: Text(
-                    '${item.specialty}\n${item.date} · ${item.time}\n'
-                    '${item.consultationType} · ৳${item.fee} · '
-                    'Payment: ${item.paymentStatus}',
-                  ),
-                  isThreeLine: true,
-                ),
-                if (status == 'upcoming')
-                  Wrap(
-                    alignment: WrapAlignment.end,
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: GlassCard(
+              padding: const EdgeInsets.all(14),
+              borderRadius: 18,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      TextButton.icon(
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryTealLight,
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: const Icon(
+                          Icons.medical_services_outlined,
+                          color: AppColors.primaryTeal,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.doctorName,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              item.specialty,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: AppColors.primaryTeal,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${item.date} · ${item.time} · '
+                              '${item.consultationType} · ৳${item.fee}',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                _statusBadge(status),
+                                StatusPillBadge.fromStatus(
+                                  item.paymentStatus,
+                                  label: 'Payment: ${item.paymentStatus}',
+                                  compact: true,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (status == 'upcoming')
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 8,
+                        children: [
+                          FilledButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    WaitingRoomScreen(appointment: item),
+                              ),
+                            ),
+                            icon: const Icon(Icons.video_call_outlined),
+                            label: Text(AppStrings.text(
+                              context,
+                              'appointments.waiting_room',
+                            )),
+                          ),
+                          OutlinedButton(
+                            onPressed: () async {
+                              try {
+                                await _service.cancelAppointment(item.id);
+                                await _load();
+                              } catch (_) {
+                                if (!mounted) return;
+                                setState(
+                                  () => _error =
+                                      'অ্যাপয়েন্টমেন্ট বাতিল করা যায়নি',
+                                );
+                              }
+                            },
+                            child: Text(AppStrings.text(
+                              context,
+                              'appointments.cancel',
+                            )),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (status == 'completed')
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) =>
-                                WaitingRoomScreen(appointment: item),
+                                DoctorFeedbackScreen(appointmentId: item.id),
                           ),
                         ),
-                        icon: const Icon(Icons.video_call_outlined),
-                        label: Text(AppStrings.text(
-                          context,
-                          'appointments.waiting_room',
-                        )),
-                      ),
-                      TextButton(
-                        onPressed: () async {
-                          try {
-                            await _service.cancelAppointment(item.id);
-                            await _load();
-                          } catch (_) {
-                            if (!mounted) return;
-                            setState(
-                              () =>
-                                  _error = 'অ্যাপয়েন্টমেন্ট বাতিল করা যায়নি',
-                            );
-                          }
-                        },
                         child: Text(AppStrings.text(
                           context,
-                          'appointments.cancel',
+                          'appointments.feedback',
                         )),
                       ),
-                    ],
-                  )
-                else if (status == 'completed')
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              DoctorFeedbackScreen(appointmentId: item.id),
-                        ),
-                      ),
-                      child: Text(AppStrings.text(
-                        context,
-                        'appointments.feedback',
-                      )),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           );
         },

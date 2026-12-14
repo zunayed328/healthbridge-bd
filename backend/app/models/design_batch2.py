@@ -114,6 +114,13 @@ class MedicineOrder(Base, TimestampMixin):
     payment_status: Mapped[str] = mapped_column(
         String(20), default="unpaid", nullable=False
     )
+    delivery_method: Mapped[str] = mapped_column(
+        String(20), default="delivery", nullable=False
+    )
+    delivery_address: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    payment_method: Mapped[str] = mapped_column(
+        String(20), default="sslcommerz", nullable=False
+    )
     demo_payment_notice: Mapped[str] = mapped_column(String(255), default="Demo payment. No real money is charged.")
 
 

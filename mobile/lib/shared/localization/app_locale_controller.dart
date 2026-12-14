@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/services/demo_service.dart';
 
-class AppLocaleController extends ChangeNotifier {
+class LocaleController extends ChangeNotifier {
   static const _languageKey = 'app_language';
   String _languageCode = 'bn';
 
@@ -19,10 +19,11 @@ class AppLocaleController extends ChangeNotifier {
 
   Future<void> applyServerLanguage(String languageCode) async {
     if (languageCode != 'bn' && languageCode != 'en') return;
-    _languageCode = languageCode;
-    notifyListeners();
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_languageKey, languageCode);
+    if (_languageCode == languageCode) return;
+    _languageCode = languageCode;
+    notifyListeners();
   }
 
   Future<void> setLanguage(
@@ -32,12 +33,16 @@ class AppLocaleController extends ChangeNotifier {
     if (languageCode != 'bn' && languageCode != 'en') {
       throw ArgumentError.value(languageCode, 'languageCode');
     }
-    _languageCode = languageCode;
-    notifyListeners();
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_languageKey, languageCode);
+    if (_languageCode != languageCode) {
+      _languageCode = languageCode;
+      notifyListeners();
+    }
     await service.setLanguage(languageCode);
   }
 }
 
-final appLocaleController = AppLocaleController();
+typedef AppLocaleController = LocaleController;
+
+final appLocaleController = LocaleController();

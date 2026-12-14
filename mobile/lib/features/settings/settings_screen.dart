@@ -5,6 +5,8 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_theme_controller.dart';
 import '../../shared/localization/app_locale_controller.dart';
 import '../../shared/localization/app_strings.dart';
+import '../../shared/widgets/glass_components.dart';
+import '../../shared/widgets/responsive_layout.dart';
 import '../payments/payment_history_screen.dart';
 import '../auth/login_screen.dart';
 import '../appointments/appointments_screen.dart';
@@ -16,6 +18,8 @@ import '../pharmacy/pharmacy_profile_screen.dart';
 import 'edit_profile_screen.dart';
 import 'legal_documents_screen.dart';
 import 'password_reset_screen.dart';
+import '../reminders/medicine_reminder_screen.dart';
+import '../activity/my_activity_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final DemoService? demoService;
@@ -77,10 +81,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final settings = await _demo.getSettings();
       if (!mounted) return;
-      await _locale.applyServerLanguage(
-        settings['language']?.toString() ?? 'bn',
-      );
-      if (!mounted) return;
       setState(() {
         _notifications = settings['notifications_enabled'] as bool? ?? true;
       });
@@ -121,39 +121,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<void> _chooseLanguage() async {
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: Text(
-                AppStrings.text(context, 'settings.language'),
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-            for (final option in [
-              ('bn', 'বাংলা'),
-              ('en', 'English'),
-            ])
-              ListTile(
-                leading: Icon(
-                  _locale.languageCode == option.$1
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_off,
-                  color: AppColors.primary,
-                ),
-                title: Text(option.$2),
-                onTap: () => Navigator.pop(context, option.$1),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (selected == null || !mounted) return;
+  Future<void> _toggleLanguage() async {
+    final selected = _locale.languageCode == 'bn' ? 'en' : 'bn';
     try {
       await _locale.setLanguage(selected, service: _demo);
     } catch (_) {
@@ -186,6 +155,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               decoration:
                   const InputDecoration(labelText: 'বর্তমান পাসওয়ার্ড'),
             ),
+            const SizedBox(height: 10),
             TextField(
               controller: next,
               obscureText: true,
@@ -211,7 +181,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (!dialogContext.mounted) return;
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
                   const SnackBar(
-                      content: Text('পাসওয়ার্ড পরিবর্তন করা যায়নি')),
+                    content: Text('পাসওয়ার্ড পরিবর্তন করা যায়নি'),
+                  ),
                 );
               }
             },
@@ -289,6 +260,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -298,194 +270,323 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: Text(AppStrings.text(context, 'settings.title')),
         ),
         body: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(_error!),
-            TextButton(onPressed: _load, child: const Text('আবার চেষ্টা করুন')),
-          ]),
+          child: GlassCard(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_error!),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _load,
+                  child: const Text('আবার চেষ্টা করুন'),
+                ),
+              ],
+            ),
+          ),
         ),
       );
     }
+
+    final avatarUrl = AuthService.mediaUrl(_profile['avatar_url']?.toString());
+    final fullName = _profile['full_name']?.toString().trim() ?? '';
+
     return Scaffold(
       appBar: AppBar(title: Text(AppStrings.text(context, 'settings.title'))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Chip(
-            avatar: Icon(Icons.science_outlined, size: 18),
-            label: Text('নমুনা ডেটা · Sample data'),
-          ),
-          if (widget.role == 'pharmacy')
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.local_pharmacy_outlined,
-                    color: AppColors.primary),
-                title: const Text('ফার্মেসি প্রোফাইল / Pharmacy profile'),
-                subtitle: const Text('ঠিকানা, সময় ও অবস্থান সম্পাদনা করুন'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const PharmacyProfileScreen(),
-                  ),
+      body: ResponsivePageContainer(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            LiquidWaveHeader(
+              borderRadius: 22,
+              padding: const EdgeInsets.all(14),
+              child: GlassCard(
+                padding: const EdgeInsets.all(12),
+                borderRadius: 16,
+                tintColor: Colors.white.withValues(alpha: 0.16),
+                borderColor: Colors.white.withValues(alpha: 0.35),
+                shadows: const [],
+                child: Row(
+                  children: [
+                    GlassAvatar(
+                      imageUrl: avatarUrl,
+                      radius: 24,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            fullName.isNotEmpty
+                                ? fullName
+                                : (_locale.languageCode == 'bn'
+                                    ? 'অ্যাকাউন্ট প্রোফাইল'
+                                    : 'Account profile'),
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            widget.role.toUpperCase(),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const StatusPillBadge.pending(
+                      label: 'নমুনা ডেটা · Sample data',
+                      compact: true,
+                      foregroundColor: Colors.white,
+                      backgroundColor: Color(0x2EFFFFFF),
+                      borderColor: Color(0x59FFFFFF),
+                    ),
+                  ],
                 ),
               ),
             ),
-          if (widget.role != 'pharmacy')
-            Card(
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: AppColors.primaryLight,
-                  backgroundImage: AuthService.mediaUrl(
-                              _profile['avatar_url']?.toString()) ==
-                          null
-                      ? null
-                      : NetworkImage(
-                          AuthService.mediaUrl(
-                              _profile['avatar_url']?.toString())!,
-                        ),
-                  child: _profile['avatar_url'] == null
-                      ? const Icon(Icons.person_outline,
-                          color: AppColors.primary)
-                      : null,
-                ),
-                title: Text(AppStrings.text(context, 'settings.edit_profile')),
-                subtitle: Text(
-                  _profile['full_name']?.toString() ??
+            const SizedBox(height: 16),
+            _sectionCard(
+              context,
+              children: [
+                if (widget.role == 'pharmacy')
+                  ListTile(
+                    leading: const Icon(
+                      Icons.local_pharmacy_outlined,
+                      color: AppColors.primaryTeal,
+                    ),
+                    title: const Text('ফার্মেসি প্রোফাইল / Pharmacy profile'),
+                    subtitle: const Text('ঠিকানা, সময় ও অবস্থান সম্পাদনা করুন'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const PharmacyProfileScreen(),
+                      ),
+                    ),
+                  ),
+                if (widget.role != 'pharmacy') ...[
+                  ListTile(
+                    leading: const Icon(
+                      Icons.person_outline_rounded,
+                      color: AppColors.primaryTeal,
+                    ),
+                    title: Text(AppStrings.text(context, 'settings.edit_profile')),
+                    subtitle: const Text(
                       'আপনার প্রোফাইল তথ্য দেখুন ও সম্পাদনা করুন',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => EditProfileScreen(authService: _auth),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.receipt_long_rounded,
+                      color: AppColors.primaryTeal,
+                    ),
+                    title: Text(
+                      AppStrings.text(context, 'settings.payment_history'),
+                    ),
+                    subtitle: const Text('DEMO · কোনো বাস্তব লেনদেন নয়'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => PaymentHistoryScreen(service: _demo),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            _sectionCard(
+              context,
+              children: [
+                ListTile(
+                  leading: const Icon(
+                    Icons.language_outlined,
+                    color: AppColors.primaryTeal,
+                  ),
+                  title: Text(AppStrings.text(context, 'settings.language')),
+                  subtitle:
+                      Text(_locale.languageCode == 'bn' ? 'বাংলা' : 'English'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: _toggleLanguage,
                 ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => EditProfileScreen(authService: _auth),
+                const Divider(height: 1),
+                SwitchListTile(
+                  activeThumbColor: AppColors.primaryTeal,
+                  title: Text(AppStrings.text(context, 'settings.notifications')),
+                  value: _notifications,
+                  onChanged: (value) => setState(() => _notifications = value),
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  key: const ValueKey('settings.dark_mode'),
+                  activeThumbColor: AppColors.primaryTeal,
+                  title: const Text('গাঢ় থিম / Dark mode'),
+                  subtitle: const Text(
+                    'এই ডিভাইসে সংরক্ষিত / Saved on this device',
+                  ),
+                  value: appThemeController.isDarkMode,
+                  onChanged: _setDarkMode,
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            ElevatedButton(
+              onPressed: _saveSettings,
+              child: Text(AppStrings.text(context, 'settings.save')),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _changePassword,
+                    child: Text(
+                      _locale.languageCode == 'bn'
+                          ? 'পাসওয়ার্ড পরিবর্তন'
+                          : 'Change password',
+                    ),
                   ),
                 ),
-              ),
-            ),
-          if (widget.role != 'pharmacy')
-            Card(
-              child: ListTile(
-                leading:
-                    const Icon(Icons.receipt_long, color: AppColors.primary),
-                title:
-                    Text(AppStrings.text(context, 'settings.payment_history')),
-                subtitle: const Text('DEMO · কোনো বাস্তব লেনদেন নয়'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => PaymentHistoryScreen(service: _demo),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _forgotPassword,
+                    child: Text(
+                      _locale.languageCode == 'bn'
+                          ? 'পাসওয়ার্ড ভুলে গেছেন?'
+                          : 'Forgot password?',
+                    ),
                   ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _sectionCard(
+              context,
+              children: [
+                _legalEntry(
+                  context,
+                  'গোপনীয়তা নীতি / Privacy Policy',
+                  LegalDocumentType.privacy,
+                  Icons.privacy_tip_outlined,
+                ),
+                const Divider(height: 1),
+                _legalEntry(
+                  context,
+                  'ব্যবহারের শর্তাবলি / Terms',
+                  LegalDocumentType.terms,
+                  Icons.description_outlined,
+                ),
+                const Divider(height: 1),
+                _legalEntry(
+                  context,
+                  'চিকিৎসা সংক্রান্ত সতর্কতা / Medical Disclaimer',
+                  LegalDocumentType.medicalDisclaimer,
+                  Icons.medical_information_outlined,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.emergencyCoral,
+                side: BorderSide(
+                  color: AppColors.emergencyCoral.withValues(alpha: 0.45),
+                ),
+              ),
+              onPressed: _deleteAccount,
+              child: Text(
+                _locale.languageCode == 'bn'
+                    ? 'অ্যাকাউন্ট মুছুন'
+                    : 'Delete account',
               ),
             ),
-          Card(
-            child: ListTile(
-              leading:
-                  const Icon(Icons.language_outlined, color: AppColors.primary),
-              title: Text(AppStrings.text(context, 'settings.language')),
-              subtitle:
-                  Text(_locale.languageCode == 'bn' ? 'বাংলা' : 'English'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: _chooseLanguage,
-            ),
-          ),
-          SwitchListTile(
-            title: Text(AppStrings.text(context, 'settings.notifications')),
-            value: _notifications,
-            onChanged: (value) => setState(() => _notifications = value),
-          ),
-          SwitchListTile(
-            key: const ValueKey('settings.dark_mode'),
-            title: const Text('গাঢ় থিম / Dark mode'),
-            subtitle: const Text('এই ডিভাইসে সংরক্ষিত / Saved on this device'),
-            value: appThemeController.isDarkMode,
-            onChanged: _setDarkMode,
-          ),
-          ElevatedButton(
-            onPressed: _saveSettings,
-            child: Text(AppStrings.text(context, 'settings.save')),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: _changePassword,
-            child: Text(
-              _locale.languageCode == 'bn'
-                  ? 'পাসওয়ার্ড পরিবর্তন'
-                  : 'Change password',
-            ),
-          ),
-          OutlinedButton(
-            onPressed: _forgotPassword,
-            child: Text(
-              _locale.languageCode == 'bn'
-                  ? 'পাসওয়ার্ড ভুলে গেছেন?'
-                  : 'Forgot password?',
-            ),
-          ),
-          const Divider(height: 32),
-          _legalEntry(
-            context,
-            'গোপনীয়তা নীতি / Privacy Policy',
-            LegalDocumentType.privacy,
-            Icons.privacy_tip_outlined,
-          ),
-          _legalEntry(
-            context,
-            'ব্যবহারের শর্তাবলি / Terms',
-            LegalDocumentType.terms,
-            Icons.description_outlined,
-          ),
-          _legalEntry(
-            context,
-            'চিকিৎসা সংক্রান্ত সতর্কতা / Medical Disclaimer',
-            LegalDocumentType.medicalDisclaimer,
-            Icons.medical_information_outlined,
-          ),
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-            onPressed: _deleteAccount,
-            child: Text(
-              _locale.languageCode == 'bn'
-                  ? 'অ্যাকাউন্ট মুছুন'
-                  : 'Delete account',
-            ),
-          ),
-          if (widget.role != 'pharmacy') ...[
-            const Divider(height: 32),
-            Text(
-              AppStrings.text(context, 'more.title'),
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-            _moreEntry(
-              context,
-              AppStrings.text(context, 'settings.orders'),
-              Icons.shopping_bag_outlined,
-              const OrdersScreen(),
-            ),
-            _moreEntry(
-              context,
-              AppStrings.text(context, 'appointments.title'),
-              Icons.event_note_outlined,
-              AppointmentsScreen(service: _demo),
-            ),
-            _moreEntry(
-              context,
-              AppStrings.text(context, 'settings.notifications_page'),
-              Icons.notifications_none_outlined,
-              const NotificationsScreen(),
-            ),
-            _moreEntry(
-              context,
-              AppStrings.text(context, 'settings.blood'),
-              Icons.bloodtype_outlined,
-              BloodRequestScreen(service: _demo),
-            ),
-            _moreEntry(
-              context,
-              AppStrings.text(context, 'settings.sos'),
-              Icons.emergency_outlined,
-              SosScreen(service: _demo),
-            ),
+            if (widget.role != 'pharmacy') ...[
+              const SizedBox(height: 20),
+              Text(
+                AppStrings.text(context, 'more.title'),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _sectionCard(
+                context,
+                children: [
+                  _moreEntry(
+                    context,
+                    AppStrings.text(context, 'settings.orders'),
+                    Icons.shopping_bag_outlined,
+                    const OrdersScreen(),
+                  ),
+                  const Divider(height: 1),
+                  _moreEntry(
+                    context,
+                    AppStrings.text(context, 'home.reminders'),
+                    Icons.alarm_outlined,
+                    const MedicineReminderScreen(),
+                  ),
+                  const Divider(height: 1),
+                  _moreEntry(
+                    context,
+                    AppStrings.text(context, 'activity.title'),
+                    Icons.history_rounded,
+                    const MyActivityScreen(),
+                  ),
+                  const Divider(height: 1),
+                  _moreEntry(
+                    context,
+                    AppStrings.text(context, 'appointments.title'),
+                    Icons.event_note_outlined,
+                    AppointmentsScreen(service: _demo),
+                  ),
+                  const Divider(height: 1),
+                  _moreEntry(
+                    context,
+                    AppStrings.text(context, 'settings.notifications_page'),
+                    Icons.notifications_none_rounded,
+                    const NotificationsScreen(),
+                  ),
+                  const Divider(height: 1),
+                  _moreEntry(
+                    context,
+                    AppStrings.text(context, 'settings.blood'),
+                    Icons.bloodtype_outlined,
+                    BloodRequestScreen(service: _demo),
+                  ),
+                  const Divider(height: 1),
+                  _moreEntry(
+                    context,
+                    AppStrings.text(context, 'settings.sos'),
+                    Icons.emergency_outlined,
+                    SosScreen(service: _demo),
+                  ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionCard(BuildContext context, {required List<Widget> children}) {
+    return GlassCard(
+      padding: EdgeInsets.zero,
+      borderRadius: 20,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: children,
       ),
     );
   }
@@ -496,14 +597,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     IconData icon,
     Widget screen,
   ) {
-    return Card(
-      child: ListTile(
-        leading: Icon(icon, color: AppColors.primary),
-        title: Text(title),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => screen),
-        ),
+    return ListTile(
+      leading: Icon(icon, color: AppColors.primaryTeal),
+      title: Text(title),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => screen),
       ),
     );
   }
@@ -514,15 +613,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     LegalDocumentType type,
     IconData icon,
   ) {
-    return Card(
-      child: ListTile(
-        leading: Icon(icon, color: AppColors.primary),
-        title: Text(title),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => LegalDocumentScreen(type: type),
-          ),
+    return ListTile(
+      leading: Icon(icon, color: AppColors.primaryTeal),
+      title: Text(title),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => LegalDocumentScreen(type: type),
         ),
       ),
     );

@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
 import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../main.dart';
 import '../../core/services/auth_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/glass_components.dart';
+import '../../shared/widgets/responsive_layout.dart';
 import 'login_screen.dart';
 
 class OtpDemoScreen extends StatefulWidget {
@@ -128,7 +130,8 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: Text('সেশন যাচাই হয়নি / Session check failed: $error')),
+          content: Text('সেশন যাচাই হয়নি / Session check failed: $error'),
+        ),
       );
       return;
     }
@@ -146,99 +149,144 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar:
-          AppBar(title: Text('OTP যাচাই', style: _bengaliStyle(fontSize: 18))),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              const Icon(Icons.mark_email_read_outlined,
-                  size: 56, color: AppColors.primary),
-              const SizedBox(height: 20),
-              Text(
-                _sendError ??
-                    'ইমেইলে পাঠানো ৬ সংখ্যার OTP লিখুন / '
-                        'Enter the 6-digit code sent to your email',
-                textAlign: TextAlign.center,
-                style: _bengaliStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primaryDark,
-                ),
-              ),
-              const SizedBox(height: 28),
-              TextButton(
-                onPressed: _seconds == 0 && !_sending ? _send : null,
-                child: Text(_seconds == 0
-                    ? (_sending
-                        ? 'OTP পাঠানো হচ্ছে…'
-                        : 'OTP আবার পাঠান / Resend')
-                    : 'আবার পাঠান: $_seconds সেকেন্ড'),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+      appBar: AppBar(title: const Text('OTP যাচাই')),
+      body: ResponsivePageContainer(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (var index = 0; index < _controllers.length; index++) ...[
-                    SizedBox(
-                      width: 42,
-                      child: TextField(
-                        controller: _controllers[index],
-                        focusNode: _focusNodes[index],
-                        textAlign: TextAlign.center,
-                        maxLength: 1,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly
-                        ],
-                        style: _bengaliStyle(
-                            fontSize: 20, fontWeight: FontWeight.w700),
-                        decoration: const InputDecoration(counterText: ''),
-                        onChanged: (value) {
-                          if (value.isNotEmpty && index < 5) {
-                            _focusNodes[index + 1].requestFocus();
-                          }
-                        },
-                      ),
-                    ),
-                    if (index < 5) const SizedBox(width: 8),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 28),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _verify,
-                  child: Text(
-                    'যাচাই করুন',
-                    style: _bengaliStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                  LiquidWaveHeader(
+                    borderRadius: 22,
+                    padding: const EdgeInsets.all(18),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.20),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.mark_email_read_outlined,
+                            size: 26,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'OTP যাচাই · Verification',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                widget.email,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: Colors.white.withValues(alpha: 0.88),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
+                  const SizedBox(height: 14),
+                  GlassNotificationBanner(
+                    tone: _sendError != null
+                        ? GlassBannerTone.emergency
+                        : GlassBannerTone.info,
+                    message: _sendError ??
+                        'ইমেইলে পাঠানো ৬ সংখ্যার OTP লিখুন / '
+                            'Enter the 6-digit code sent to your email',
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  GlassCard(
+                    padding: const EdgeInsets.all(18),
+                    borderRadius: 22,
+                    child: Column(
+                      children: [
+                        TextButton(
+                          onPressed:
+                              _seconds == 0 && !_sending ? _send : null,
+                          child: Text(
+                            _seconds == 0
+                                ? (_sending
+                                    ? 'OTP পাঠানো হচ্ছে…'
+                                    : 'OTP আবার পাঠান / Resend')
+                                : 'আবার পাঠান: $_seconds সেকেন্ড',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (var index = 0;
+                                index < _controllers.length;
+                                index++) ...[
+                              SizedBox(
+                                width: 42,
+                                child: TextField(
+                                  controller: _controllers[index],
+                                  focusNode: _focusNodes[index],
+                                  textAlign: TextAlign.center,
+                                  maxLength: 1,
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primaryTealDark,
+                                  ),
+                                  decoration:
+                                      const InputDecoration(counterText: ''),
+                                  onChanged: (value) {
+                                    if (value.isNotEmpty && index < 5) {
+                                      _focusNodes[index + 1].requestFocus();
+                                    }
+                                  },
+                                ),
+                              ),
+                              if (index < 5) const SizedBox(width: 8),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 22),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: _verify,
+                            child: const Text('যাচাই করুন'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
-    );
-  }
-
-  TextStyle _bengaliStyle({
-    double? fontSize,
-    FontWeight? fontWeight,
-    Color? color,
-  }) {
-    return GoogleFonts.notoSansBengali(
-      fontSize: fontSize,
-      fontWeight: fontWeight,
-      color: color,
     );
   }
 }

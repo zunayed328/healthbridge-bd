@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/services/auth_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/glass_components.dart';
+import '../../shared/widgets/responsive_layout.dart';
 import 'otp_demo_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -83,44 +84,58 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(
-          'Create account',
-          style: GoogleFonts.poppins(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildHeader(),
-                const SizedBox(height: 28),
-                _buildFullNameField(),
-                const SizedBox(height: 16),
-                _buildEmailField(),
-                const SizedBox(height: 16),
-                _buildPhoneField(),
-                const SizedBox(height: 16),
-                _buildPasswordField(),
-                if (_error != null) ...[
+      appBar: AppBar(title: const Text('Create account')),
+      body: ResponsivePageContainer(
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeader(),
+                  const SizedBox(height: 14),
+                  const GlassNotificationBanner.info(
+                    icon: Icons.admin_panel_settings_outlined,
+                    message:
+                        'ডাক্তার ও ফার্মেসি অ্যাকাউন্ট প্রশাসক থেকে নিতে হবে · '
+                        'Doctor and Pharmacy accounts are provisioned by an administrator.',
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  ),
                   const SizedBox(height: 16),
-                  _buildErrorMessage(),
+                  GlassCard(
+                    padding: const EdgeInsets.all(18),
+                    borderRadius: 22,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildFullNameField(),
+                        const SizedBox(height: 14),
+                        _buildEmailField(),
+                        const SizedBox(height: 14),
+                        _buildPhoneField(),
+                        const SizedBox(height: 14),
+                        _buildPasswordField(),
+                        if (_error != null) ...[
+                          const SizedBox(height: 14),
+                          GlassNotificationBanner.emergency(
+                            message: _error!,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 20),
+                        _buildRegisterButton(),
+                        const SizedBox(height: 10),
+                        _buildLoginLink(),
+                      ],
+                    ),
+                  ),
                 ],
-                const SizedBox(height: 24),
-                _buildRegisterButton(),
-                const SizedBox(height: 12),
-                _buildLoginLink(),
-              ],
+              ),
             ),
           ),
         ),
@@ -129,33 +144,52 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Widget _buildHeader() {
-    return Column(
-      children: [
-        Text(
-          'Join HealthBridge BD',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.poppins(
-            fontSize: 24,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+    final theme = Theme.of(context);
+    return LiquidWaveHeader(
+      borderRadius: 22,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.20),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.person_add_alt_1_rounded,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Join HealthBridge BD',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'রোগী অ্যাকাউন্ট তৈরি করুন / Create your patient account',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.90),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'রোগী অ্যাকাউন্ট তৈরি করুন / Create your patient account',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.poppins(
-            fontSize: 13,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'ডাক্তার ও ফার্মেসি অ্যাকাউন্ট প্রশাসক থেকে নিতে হবে · '
-          'Doctor and Pharmacy accounts are provisioned by an administrator.',
-          textAlign: TextAlign.center,
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -247,36 +281,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _buildErrorMessage() {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.dangerLight,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.error_outline,
-            color: AppColors.danger,
-            size: 20,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              _error!,
-              style: GoogleFonts.poppins(
-                fontSize: 12,
-                color: AppColors.dangerDark,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildRegisterButton() {
     return ElevatedButton(
       onPressed: _isLoading ? null : _register,
@@ -289,36 +293,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 color: Colors.white,
               ),
             )
-          : Text(
-              'Register',
-              style: GoogleFonts.poppins(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+          : const Text('Register'),
     );
   }
 
   Widget _buildLoginLink() {
+    final theme = Theme.of(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
           'Already have an account?',
-          style: GoogleFonts.poppins(
-            fontSize: 13,
-            color: AppColors.textSecondary,
-          ),
+          style: theme.textTheme.bodySmall,
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(
+          child: const Text(
             'Login',
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.primary,
-            ),
+            style: TextStyle(color: AppColors.primaryTeal),
           ),
         ),
       ],

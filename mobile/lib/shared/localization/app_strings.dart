@@ -26,7 +26,9 @@ class AppStrings {
     'home.records': {'bn': 'স্বাস্থ্য রেকর্ড', 'en': 'Health records'},
     'home.blood': {'bn': 'রক্তের অনুরোধ', 'en': 'Blood request'},
     'home.appointments': {'bn': 'অ্যাপয়েন্টমেন্ট', 'en': 'Appointments'},
-    'home.count': {'bn': '১১টি সেবা', 'en': '11 services'},
+    'home.reminders': {'bn': 'ওষুধের রিমাইন্ডার', 'en': 'Medicine reminders'},
+    'home.activity': {'bn': 'আমার ইতিহাস', 'en': 'My Activity'},
+    'home.count': {'bn': '১৫টি সেবা', 'en': '15 services'},
     'doctors.title': {'bn': 'ডাক্তার খুঁজুন', 'en': 'Find doctors'},
     'doctors.search': {
       'bn': 'ডাক্তার বা বিশেষজ্ঞতা খুঁজুন',
@@ -63,6 +65,12 @@ class AppStrings {
     },
     'settings.title': {'bn': 'প্রোফাইল ও সেটিংস', 'en': 'Profile & settings'},
     'settings.language': {'bn': 'ভাষা', 'en': 'Language'},
+    'activity.title': {'bn': 'আমার ইতিহাস', 'en': 'My Activity'},
+    'activity.appointments': {'bn': 'অ্যাপয়েন্টমেন্ট', 'en': 'Appointments'},
+    'activity.prescriptions': {'bn': 'ই-প্রেসক্রিপশন', 'en': 'E-Prescriptions'},
+    'activity.orders': {'bn': 'ফার্মেসি অর্ডার', 'en': 'Pharmacy Orders'},
+    'activity.receipt': {'bn': 'ডিজিটাল রসিদ', 'en': 'Digital Receipt'},
+    'reminders.title': {'bn': 'ওষুধের রিমাইন্ডার', 'en': 'Medicine reminders'},
     'settings.edit_profile': {'bn': 'প্রোফাইল সম্পাদনা', 'en': 'Edit profile'},
     'settings.payment_history': {
       'bn': 'পেমেন্ট ইতিহাস',

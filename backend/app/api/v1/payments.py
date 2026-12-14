@@ -46,6 +46,11 @@ async def _owned_target(
     )
     if item is None:
         raise HTTPException(status_code=404, detail="Payment target not found")
+    if payload.target_type == "order" and getattr(item, "payment_method", None) == "cod":
+        raise HTTPException(
+            status_code=409,
+            detail="Cash-on-delivery orders are not payable through SSLCommerz",
+        )
     if item.payment_status == "paid":
         raise HTTPException(status_code=409, detail="This target is already paid")
     if item.payment_status == "initiated":
