@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,21 +9,40 @@ import 'api_service.dart';
 
 class AuthService {
   static const String _tokenKey = 'auth_token';
+  static const String _profileKey = 'auth_user_profile';
+  static const String _roleKey = 'auth_user_role';
   static final ValueNotifier<Map<String, dynamic>?> profile =
       ValueNotifier(null);
 
   final ApiService _api = ApiService();
 
+  static String normalizeRole(String? rawRole) {
+    final normalized = (rawRole ?? '').trim().toLowerCase();
+    if (normalized == 'pharmacy' ||
+        normalized == 'pharmacy_owner' ||
+        normalized == 'pharmacy owner') {
+      return 'pharmacy_owner';
+    }
+    if (normalized == 'doctor' || normalized == 'admin') {
+      return normalized;
+    }
+    return 'patient';
+  }
+
   Future<String> login({
     required String email,
     required String password,
+    String? role,
   }) async {
+    final identifier = email.trim();
     try {
       final response = await _api.dio.post(
         ApiConstants.login,
         data: {
-          'email': email,
+          'email': identifier,
+          'identifier': identifier,
           'password': password,
+          if (role != null && role.trim().isNotEmpty) 'role': normalizeRole(role),
         },
       );
       final data = response.data as Map<String, dynamic>;
@@ -32,6 +53,11 @@ class AuthService {
       }
 
       await saveToken(token);
+      final returnedRole = data['role']?.toString();
+      if (returnedRole != null && returnedRole.isNotEmpty) {
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.setString(_roleKey, normalizeRole(returnedRole));
+      }
       return token;
     } on DioException catch (error) {
       final detail = error.response?.data is Map<String, dynamic>
@@ -62,6 +88,7 @@ class AuthService {
     required String password,
     String? fullName,
     String? phoneNumber,
+    String role = 'patient',
   }) async {
     try {
       final response = await _api.dio.post(
@@ -71,6 +98,7 @@ class AuthService {
           'password': password,
           'full_name': fullName,
           'phone_number': normalizeBangladeshPhone(phoneNumber ?? ''),
+          'role': normalizeRole(role),
         },
       );
       return Map<String, dynamic>.from(response.data as Map);
@@ -100,14 +128,52 @@ class AuthService {
   Future<void> logout() async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.remove(_tokenKey);
+    await preferences.remove(_profileKey);
+    await preferences.remove(_roleKey);
     _api.clearAuthToken();
     profile.value = null;
+  }
+
+  Future<void> _cacheUser(Map<String, dynamic> user) async {
+    final preferences = await SharedPreferences.getInstance();
+    final role = user['role'] is Map
+        ? normalizeRole(user['role']['name']?.toString())
+        : 'patient';
+    await preferences.setString(_roleKey, role);
+    await preferences.setString(_profileKey, jsonEncode(user));
+  }
+
+  Future<({String role, Map<String, dynamic> profile})?>
+      getCachedSession() async {
+    final preferences = await SharedPreferences.getInstance();
+    final rawProfile = preferences.getString(_profileKey);
+    final savedRole = preferences.getString(_roleKey);
+    if (rawProfile == null || rawProfile.isEmpty) {
+      if (savedRole != null && savedRole.isNotEmpty) {
+        return (role: normalizeRole(savedRole), profile: <String, dynamic>{});
+      }
+      return null;
+    }
+    try {
+      final decoded = jsonDecode(rawProfile);
+      if (decoded is Map) {
+        final userMap = Map<String, dynamic>.from(decoded);
+        final role = userMap['role'] is Map
+            ? normalizeRole(userMap['role']['name']?.toString() ?? savedRole)
+            : normalizeRole(savedRole);
+        return (role: role, profile: userMap);
+      }
+    } catch (_) {}
+    return savedRole != null && savedRole.isNotEmpty
+        ? (role: normalizeRole(savedRole), profile: <String, dynamic>{})
+        : null;
   }
 
   Future<Map<String, dynamic>> getMe() async {
     final response = await _api.dio.get(ApiConstants.me);
     final user = Map<String, dynamic>.from(response.data as Map);
     profile.value = user;
+    await _cacheUser(user);
     return user;
   }
 
@@ -116,6 +182,7 @@ class AuthService {
     final response = await _api.dio.patch('/auth/me', data: profile);
     final user = Map<String, dynamic>.from(response.data as Map);
     AuthService.profile.value = user;
+    await _cacheUser(user);
     return user;
   }
 
@@ -131,6 +198,7 @@ class AuthService {
     );
     final user = Map<String, dynamic>.from(response.data as Map);
     AuthService.profile.value = user;
+    await _cacheUser(user);
     return user;
   }
 

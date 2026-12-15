@@ -17,6 +17,7 @@ class OtpDemoScreen extends StatefulWidget {
   final AuthService? authService;
   final bool autoSendOnOpen;
   final bool registrationFlow;
+  final String initialRole;
   final int initialResendSeconds;
 
   const OtpDemoScreen({
@@ -25,6 +26,7 @@ class OtpDemoScreen extends StatefulWidget {
     this.authService,
     this.autoSendOnOpen = true,
     this.registrationFlow = false,
+    this.initialRole = 'patient',
     this.initialResendSeconds = 0,
   });
 
@@ -144,7 +146,12 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
     if (!mounted) return;
     if (widget.registrationFlow) {
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+        MaterialPageRoute<void>(
+          builder: (_) => LoginScreen(
+            initialRole: widget.initialRole,
+            initialIdentifier: widget.email,
+          ),
+        ),
         (route) => false,
       );
       return;

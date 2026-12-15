@@ -144,15 +144,20 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     try {
-      final pharmacies = await _pharmacyService.getNearbyPharmacies();
+      final pharmacies = await _pharmacyService
+          .getNearbyPharmacies()
+          .timeout(const Duration(seconds: 6));
       if (!mounted) return;
       setState(() {
         _pharmacies = pharmacies;
+        _pharmacyError = null;
       });
     } catch (_) {
+      final fallback = await _pharmacyService.getCachedOrSeededPharmacies();
       if (!mounted) return;
       setState(() {
-        _pharmacyError = 'Could not load pharmacies';
+        _pharmacies = fallback;
+        _pharmacyError = null;
       });
     } finally {
       if (mounted) {

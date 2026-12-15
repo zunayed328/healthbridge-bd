@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/api_constants.dart';
 import '../utils/api_error_message.dart';
 import 'api_service.dart';
@@ -56,9 +59,67 @@ class PharmacyModel {
       distanceKm: distanceValue is num ? distanceValue.toDouble() : null,
     );
   }
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'area': area,
+        'city': city,
+        'address': address,
+        'phone': phone,
+        'opening_hours': openingHours,
+        'is_active': isActive,
+        'is_verified': isVerified,
+        'source': source,
+        'status_badge': statusBadge,
+        'latitude': latitude,
+        'longitude': longitude,
+        'distance_km': distanceKm,
+      };
 }
 
 class PharmacyService {
+  static const String _cacheKey = 'cached_nearby_pharmacies';
+  static List<PharmacyModel> _memoryCache = const [];
+
+  static List<PharmacyModel> seededDhakaPharmacies({
+    double lat = UserLocation.mirpur1Latitude,
+    double lng = UserLocation.mirpur1Longitude,
+  }) {
+    const seeds = [
+      ('Mirpur', 23.8067, 90.3686, 'Mirpur, Dhaka'),
+      ('Dhanmondi', 23.7465, 90.3760, 'Dhanmondi, Dhaka'),
+      ('Uttara', 23.8759, 90.3795, 'Uttara, Dhaka'),
+      ('Gulshan', 23.7925, 90.4078, 'Gulshan, Dhaka'),
+    ];
+    return seeds
+        .map(
+          (seed) => PharmacyModel(
+            id: 'sample:${seed.$1.toLowerCase()}',
+            name: 'Sample pharmacy - ${seed.$1}',
+            area: seed.$1,
+            city: 'Dhaka',
+            address: seed.$4,
+            isActive: true,
+            isVerified: false,
+            source: 'sample',
+            statusBadge: 'Sample data',
+            latitude: seed.$2,
+            longitude: seed.$3,
+            distanceKm: haversineDistanceKm(
+              fromLatitude: lat,
+              fromLongitude: lng,
+              toLatitude: seed.$2,
+              toLongitude: seed.$3,
+            ),
+          ),
+        )
+        .toList()
+      ..sort(
+        (a, b) => (a.distanceKm ?? double.infinity)
+            .compareTo(b.distanceKm ?? double.infinity),
+      );
+  }
+
   final ApiService _api = ApiService();
 
   Future<Map<String, dynamic>> getOwnerProfile() async {
@@ -225,7 +286,7 @@ class PharmacyService {
       );
       final data = response.data as Map<String, dynamic>;
       final pharmacies = data['pharmacies'] as List<dynamic>? ?? [];
-      return pharmacies
+      final parsed = pharmacies
           .map(
             (pharmacy) =>
                 PharmacyModel.fromJson(pharmacy as Map<String, dynamic>),
@@ -235,6 +296,17 @@ class PharmacyService {
           (a, b) => (a.distanceKm ?? double.infinity)
               .compareTo(b.distanceKm ?? double.infinity),
         );
+      if (parsed.isNotEmpty) {
+        _memoryCache = parsed;
+        try {
+          final preferences = await SharedPreferences.getInstance();
+          await preferences.setString(
+            _cacheKey,
+            jsonEncode(parsed.map((item) => item.toJson()).toList()),
+          );
+        } catch (_) {}
+      }
+      return parsed;
     } on DioException catch (error) {
       throw Exception(
         ApiErrorMessage.fromDio(
@@ -244,5 +316,31 @@ class PharmacyService {
         ),
       );
     }
+  }
+
+  Future<List<PharmacyModel>> getCachedOrSeededPharmacies({
+    double lat = UserLocation.mirpur1Latitude,
+    double lng = UserLocation.mirpur1Longitude,
+  }) async {
+    if (_memoryCache.isNotEmpty) return _memoryCache;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final raw = preferences.getString(_cacheKey);
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          final cached = decoded
+              .whereType<Map>()
+              .map((item) =>
+                  PharmacyModel.fromJson(Map<String, dynamic>.from(item)))
+              .toList();
+          if (cached.isNotEmpty) {
+            _memoryCache = cached;
+            return cached;
+          }
+        }
+      }
+    } catch (_) {}
+    return seededDhakaPharmacies(lat: lat, lng: lng);
   }
 }

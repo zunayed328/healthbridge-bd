@@ -18,6 +18,19 @@ class UserCreate(BaseModel):
     full_name: Optional[str] = None
     phone_number: str
     password: str
+    role: str = "patient"
+
+    @field_validator("role", mode="before")
+    @classmethod
+    def normalize_registration_role(cls, value: Optional[str]) -> str:
+        raw = (value or "patient").strip().lower()
+        if raw in ("pharmacy", "pharmacy_owner", "pharmacy owner"):
+            return "pharmacy_owner"
+        if raw in ("patient", "doctor"):
+            return raw
+        raise ValueError(
+            "অবৈধ ভূমিকা / Unsupported role; choose patient, doctor, or pharmacy_owner"
+        )
 
     @field_validator("phone_number")
     @classmethod
@@ -56,11 +69,14 @@ class RegistrationResponse(UserResponse):
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    role: Optional[str] = None
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    email: str = Field(..., min_length=3, max_length=255)
+    identifier: Optional[str] = Field(default=None, max_length=255)
     password: str
+    role: Optional[str] = Field(default=None, max_length=50)
 
 
 class UserProfileUpdate(BaseModel):

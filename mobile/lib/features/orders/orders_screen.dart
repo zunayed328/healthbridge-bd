@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/widgets/list_state.dart';
 import '../../shared/widgets/glass_components.dart';
+import '../../shared/widgets/responsive_layout.dart';
 import '../../shared/localization/app_strings.dart';
 
 class OrdersScreen extends StatefulWidget {
@@ -59,31 +60,78 @@ class _OrdersScreenState extends State<OrdersScreen> {
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
         title: Text(AppStrings.text(context, 'orders.title')),
+        actions: [
+          IconButton(
+            tooltip: 'রিফ্রেশ / Refresh',
+            onPressed: _load,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
       ),
-      body: ListStateView(
-        loading: _loading,
-        error: _error,
-        isEmpty: !_loading && _error == null && _orders.isEmpty,
-        onRetry: _load,
-        emptyMessage: 'কোন অর্ডার নেই',
-        child: ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: _orders.length,
-          itemBuilder: (_, index) {
-            final order = _orders[index];
-            final items = order['items'] as List<dynamic>? ?? [];
-            return Card(
-              child: ListTile(
-                title: Text('Demo Order · ৳${order['total']}'),
-                subtitle: Text(
-                  'Status: ${order['status']} · '
-                  'Payment: ${order['payment_status'] ?? 'unpaid'}\n'
-                  '${order['notice']}\n'
-                  '${items.length} item(s)',
-                ),
-              ),
-            );
-          },
+      body: ResponsivePageContainer(
+        child: ListStateView(
+          loading: _loading,
+          error: _error,
+          isEmpty: !_loading && _error == null && _orders.isEmpty,
+          onRetry: _load,
+          emptyMessage: 'কোন অর্ডার নেই',
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(14),
+              itemCount: _orders.length,
+              itemBuilder: (_, index) {
+                final order = _orders[index];
+                final items = order['items'] as List<dynamic>? ?? [];
+                final status = order['status']?.toString() ?? 'placed';
+                final paymentStatus =
+                    order['payment_status']?.toString() ?? 'unpaid';
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: GlassCard(
+                    padding: const EdgeInsets.all(14),
+                    borderRadius: 18,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Demo Order · ৳${order['total']}',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            StatusPillBadge.fromStatus(
+                              status,
+                              compact: true,
+                            ),
+                            const SizedBox(width: 6),
+                            StatusPillBadge.fromStatus(
+                              paymentStatus,
+                              compact: true,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Status: $status · '
+                          'Payment: $paymentStatus\n'
+                          '${order['notice'] ?? ''}\n'
+                          '${items.length} item(s)',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ),
       ),
     );

@@ -324,14 +324,18 @@ async def update_pharmacy_inventory(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    if not current_user.role or current_user.role.name not in ("pharmacy", "admin"):
+    if not current_user.role or current_user.role.name not in (
+        "pharmacy",
+        "pharmacy_owner",
+        "admin",
+    ):
         raise HTTPException(status_code=403, detail="Pharmacy owner privileges required")
     pharmacy = (
         await db.execute(select(Pharmacy).where(Pharmacy.id == pharmacy_id))
     ).scalar_one_or_none()
     if pharmacy is None:
         raise HTTPException(status_code=404, detail="Pharmacy not found")
-    if current_user.role.name == "pharmacy" and pharmacy.owner_id != current_user.id:
+    if current_user.role.name in ("pharmacy", "pharmacy_owner") and pharmacy.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="This pharmacy is not assigned to your account")
 
     medicine = (

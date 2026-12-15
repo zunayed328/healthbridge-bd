@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
@@ -49,6 +50,7 @@ class HealthBridgeApp extends StatelessWidget {
           darkTheme: AppTheme.darkTheme,
           themeMode: themeMode,
           routes: {
+            '/login': (_) => const LoginScreen(),
             '/home': (_) {
               final profile = AuthService.profile.value;
               final roleData = profile == null ? null : profile['role'];
@@ -106,19 +108,48 @@ class _StartupScreenState extends State<StartupScreen> {
   }
 
   Future<void> _checkAuthentication() async {
-    final token = await AuthService().getToken();
+    final authService = AuthService();
+    final token = await authService.getToken();
     if (!mounted) return;
     if (token != null && token.isNotEmpty) {
       try {
-        final me = await AuthService().getMe();
+        final me = await authService.getMe();
         final role = me['role'] is Map
             ? (me['role']['name']?.toString() ?? 'patient')
             : 'patient';
         if (!mounted) return;
         setState(() => _destination = MainNavigation(role: role));
         return;
-      } catch (_) {}
+      } on DioException catch (error) {
+        final status = error.response?.statusCode;
+        if (status == 401 || status == 403) {
+          await authService.logout();
+          if (!mounted) return;
+          setState(() => _destination = const LoginScreen());
+          return;
+        }
+        final cached = await authService.getCachedSession();
+        if (cached != null) {
+          if (cached.profile.isNotEmpty) {
+            AuthService.profile.value = cached.profile;
+          }
+          if (!mounted) return;
+          setState(() => _destination = MainNavigation(role: cached.role));
+          return;
+        }
+      } catch (_) {
+        final cached = await authService.getCachedSession();
+        if (cached != null) {
+          if (cached.profile.isNotEmpty) {
+            AuthService.profile.value = cached.profile;
+          }
+          if (!mounted) return;
+          setState(() => _destination = MainNavigation(role: cached.role));
+          return;
+        }
+      }
     }
+    if (!mounted) return;
     setState(() => _destination = const LoginScreen());
   }
 
@@ -161,7 +192,8 @@ class _MainNavigationState extends State<MainNavigation> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.role == 'pharmacy' && widget.screens == null) {
+    if ((widget.role == 'pharmacy' || widget.role == 'pharmacy_owner') &&
+        widget.screens == null) {
       return const PharmacyOwnerNavigation();
     }
     if (widget.role == 'doctor' && widget.screens == null) {
@@ -172,7 +204,7 @@ class _MainNavigationState extends State<MainNavigation> {
     }
     final screens = widget.screens ??
         [
-          widget.role == 'pharmacy'
+          (widget.role == 'pharmacy' || widget.role == 'pharmacy_owner')
               ? const PharmacyOwnerHomeScreen()
               : const HomeScreen(),
           const DoctorScreen(),

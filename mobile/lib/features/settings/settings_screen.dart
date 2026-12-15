@@ -203,6 +203,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _logout() async {
+    await _auth.logout();
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pushNamedAndRemoveUntil(
+      '/login',
+      (_) => false,
+    );
+  }
+
   Future<void> _deleteAccount() async {
     final confirmation = TextEditingController();
     final confirmed = await showDialog<bool>(
@@ -356,7 +365,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _sectionCard(
               context,
               children: [
-                if (widget.role == 'pharmacy')
+                if (widget.role == 'pharmacy' ||
+                    widget.role == 'pharmacy_owner')
                   ListTile(
                     leading: const Icon(
                       Icons.local_pharmacy_outlined,
@@ -371,7 +381,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
-                if (widget.role != 'pharmacy') ...[
+                if (widget.role != 'pharmacy' &&
+                    widget.role != 'pharmacy_owner') ...[
                   ListTile(
                     leading: const Icon(
                       Icons.person_outline_rounded,
@@ -515,7 +526,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     : 'Delete account',
               ),
             ),
-            if (widget.role != 'pharmacy') ...[
+            if (widget.role != 'pharmacy' &&
+                widget.role != 'pharmacy_owner') ...[
               const SizedBox(height: 20),
               Text(
                 AppStrings.text(context, 'more.title'),
@@ -578,6 +590,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
             ],
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              key: const ValueKey('settings.logout'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.emergencyCoral,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(double.infinity, 52),
+              ),
+              onPressed: _logout,
+              icon: const Icon(Icons.logout_rounded),
+              label: const Text('লগআউট · Logout'),
+            ),
+            const SizedBox(height: 12),
           ],
         ),
       ),

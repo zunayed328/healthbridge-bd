@@ -285,7 +285,7 @@ def _require_pharmacy_role(user: User) -> None:
     if (
         not user.is_active
         or not user.role
-        or user.role.name != "pharmacy"
+        or user.role.name not in ("pharmacy", "pharmacy_owner")
     ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

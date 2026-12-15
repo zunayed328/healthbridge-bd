@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import '../../shared/widgets/glass_components.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -41,10 +39,10 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
   late final MedicineService _medicineService =
       widget.medicineService ?? MedicineService();
   late final TabController _tabs = TabController(length: 2, vsync: this);
+  final MapController _mapController = MapController();
   late Future<List<MedicineAvailability>> _availability;
   late Future<List<MedicineAlternativeModel>> _alternatives;
   Future<UserLocation>? _locationFuture;
-  Timer? _availabilityTimer;
   UserLocation? _location;
   bool _notifyRequested = false;
 
@@ -53,12 +51,28 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
     super.initState();
     _loadAvailability();
     _loadAlternatives();
-    _availabilityTimer = Timer.periodic(
-      const Duration(seconds: 15),
-      (_) {
-        if (mounted) setState(_loadAvailability);
-      },
-    );
+  }
+
+  void _refreshArea() {
+    LatLng? center;
+    try {
+      center = _mapController.camera.center;
+    } catch (_) {}
+    setState(() {
+      if (center != null) {
+        final target = UserLocation(
+          latitude: center.latitude,
+          longitude: center.longitude,
+          isSample: _location?.isSample ?? true,
+        );
+        _location = target;
+        _locationFuture = Future.value(target);
+      } else {
+        _locationFuture = _locationService.getUserLocation();
+      }
+      _availability = _loadAtCurrentLocation(_locationFuture!);
+      _alternatives = _loadAlternativesAtCurrentLocation(_locationFuture!);
+    });
   }
 
   void _loadAvailability() {
@@ -124,7 +138,7 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
 
   @override
   void dispose() {
-    _availabilityTimer?.cancel();
+    _mapController.dispose();
     _tabs.dispose();
     super.dispose();
   }
@@ -277,9 +291,15 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
               if (_location != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(_location!.label),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(_location!.label)),
+                      TextButton.icon(
+                        onPressed: _refreshArea,
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Search this area / রিফ্রেশ'),
+                      ),
+                    ],
                   ),
                 ),
               if (canNotify)
@@ -444,6 +464,8 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
         .where((item) => item.latitude != null && item.longitude != null)
         .toList();
     return LiveLocationMap(
+      key: const ValueKey('medicine-availability-map'),
+      mapController: _mapController,
       location: location,
       markers: located
           .map(

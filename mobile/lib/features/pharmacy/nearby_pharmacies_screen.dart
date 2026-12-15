@@ -44,6 +44,7 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
   List<MedicineAlternativeModel> _alternatives = [];
   final Map<String, PharmacyInventoryData> _inventoryByPharmacy = {};
   final Map<String, String> _inventoryErrors = {};
+  final MapController _mapController = MapController();
   UserLocation? _location;
   bool _isLoading = true;
   bool _alternativesLoading = false;
@@ -58,13 +59,20 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
     _loadPharmacies();
   }
 
-  Future<void> _loadPharmacies() async {
+  @override
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadPharmacies({UserLocation? overrideLocation}) async {
     setState(() {
       _isLoading = true;
       _error = null;
     });
     try {
-      final location = await _locationService.getUserLocation();
+      final location =
+          overrideLocation ?? await _locationService.getUserLocation();
       if (!mounted) return;
       setState(() => _location = location);
       if (widget.medicine != null) {
@@ -338,6 +346,14 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
                   padding: const EdgeInsets.all(12),
                   children: [
                     _buildMap(pharmacies),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: _searchCurrentMapArea,
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Search this area / রিফ্রেশ'),
+                      ),
+                    ),
                     if (widget.medicine != null) ...[
                       const SizedBox(height: 10),
                       _buildGenericAlternatives(),
@@ -372,6 +388,24 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
         ),
       );
 
+  void _searchCurrentMapArea() {
+    LatLng? center;
+    try {
+      center = _mapController.camera.center;
+    } catch (_) {}
+    if (center != null) {
+      _loadPharmacies(
+        overrideLocation: UserLocation(
+          latitude: center.latitude,
+          longitude: center.longitude,
+          isSample: _location?.isSample ?? true,
+        ),
+      );
+    } else {
+      _loadPharmacies();
+    }
+  }
+
   Widget _buildMap(List<PharmacyModel> pharmacies) {
     final location = _location;
     if (location == null) {
@@ -388,6 +422,8 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
       padding: EdgeInsets.zero,
       borderRadius: 20,
       child: LiveLocationMap(
+        key: const ValueKey('nearby-pharmacies-map'),
+        mapController: _mapController,
         location: location,
         markers: mappedPharmacies
             .map(

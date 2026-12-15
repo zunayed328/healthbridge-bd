@@ -141,6 +141,7 @@ class DemoNotification {
 
 class DemoService {
   static final ValueNotifier<int> orderRevision = ValueNotifier(0);
+  static final ValueNotifier<int> recordRevision = ValueNotifier(0);
 
   final Dio _dio = ApiService().dio;
 
@@ -170,6 +171,7 @@ class DemoService {
       'time': time,
       'consultation_type': consultationType,
     });
+    orderRevision.value++;
     return DemoAppointment.fromJson(
       response.data as Map<String, dynamic>,
     );
@@ -204,6 +206,7 @@ class DemoService {
 
   Future<DemoAppointment> cancelAppointment(String id) async {
     final response = await _dio.post('/demo/appointments/$id/cancel');
+    orderRevision.value++;
     return DemoAppointment.fromJson(response.data as Map<String, dynamic>);
   }
 
@@ -236,6 +239,7 @@ class DemoService {
       'appointment_id': appointmentId,
       'method': 'card',
     });
+    orderRevision.value++;
     return Map<String, dynamic>.from(response.data as Map);
   }
 
@@ -297,15 +301,18 @@ class DemoService {
   Future<Map<String, dynamic>> createRecord(
       Map<String, dynamic> payload) async {
     final response = await _dio.post('/demo/records', data: payload);
+    recordRevision.value++;
     return Map<String, dynamic>.from(response.data as Map);
   }
 
   Future<void> updateRecord(String id, Map<String, dynamic> payload) async {
     await _dio.patch('/demo/records/$id', data: payload);
+    recordRevision.value++;
   }
 
   Future<void> deleteRecord(String id) async {
     await _dio.delete('/demo/records/$id');
+    recordRevision.value++;
   }
 
   Future<List<Map<String, dynamic>>> getFamilyMembers() async {
@@ -322,11 +329,13 @@ class DemoService {
       '/demo/family',
       data: {'name': name, 'relationship': relationship},
     );
+    recordRevision.value++;
     return Map<String, dynamic>.from(response.data as Map);
   }
 
   Future<void> deleteFamilyMember(String id) async {
     await _dio.delete('/demo/family/$id');
+    recordRevision.value++;
   }
 
   Future<Map<String, dynamic>> getPharmacyOwnerDashboard() async {
@@ -350,6 +359,7 @@ class DemoService {
       '/pharmacy-owner/orders/$orderId',
       data: {'status': status},
     );
+    orderRevision.value++;
   }
 
   Future<void> acceptOwnerSos(String alertId) async {

@@ -18,6 +18,8 @@ class HealthAssistantScreen extends StatefulWidget {
 class _HealthAssistantScreenState extends State<HealthAssistantScreen> {
   static const _prompts = [
     'জ্বর ও গায়ে ব্যথা হলে কী করব?',
+    'অ্যাসিডিটি বা বুক জ্বালাপোড়া হলে কী করব?',
+    'পানিশূন্যতা ও দুর্বলতায় প্রাথমিক করণীয় কী?',
     'Napa Extra ও Ace Plus কি একই?',
     'What should I ask a doctor about medicine side effects?',
   ];

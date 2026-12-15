@@ -8,12 +8,14 @@ class LiveLocationMap extends StatelessWidget {
   final UserLocation location;
   final List<Marker> markers;
   final double? height;
+  final MapController? mapController;
 
   const LiveLocationMap({
     super.key,
     required this.location,
     this.markers = const [],
     this.height = 220,
+    this.mapController,
   });
 
   @override
@@ -36,6 +38,7 @@ class LiveLocationMap extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: FlutterMap(
+          mapController: mapController,
           options: MapOptions(
             initialCenter: LatLng(location.latitude, location.longitude),
             initialZoom: 12,

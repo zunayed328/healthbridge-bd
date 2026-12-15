@@ -508,7 +508,27 @@ async def list_records(record_type: str | None = None, current_user: User = Depe
     if record_type:
         query = query.where(HealthRecord.record_type == record_type)
     result = await db.execute(query.order_by(HealthRecord.created_at.desc()))
-    return {"data_label": "নমুনা ডেটা · Sample data", "records": [{"id": str(r.id), "record_type": r.record_type, "title": r.title, "details": r.details, "morning": r.morning, "noon": r.noon, "night": r.night, "record_date": r.record_date} for r in result.scalars().all()] }
+    return {
+        "data_label": "নমুনা ডেটা · Sample data",
+        "records": [
+            {
+                "id": str(r.id),
+                "record_type": r.record_type,
+                "title": r.title,
+                "details": r.details,
+                "morning": r.morning,
+                "noon": r.noon,
+                "night": r.night,
+                "record_date": r.record_date,
+                "created_at": (
+                    r.created_at.isoformat()
+                    if getattr(r, "created_at", None)
+                    else None
+                ),
+            }
+            for r in result.scalars().all()
+        ],
+    }
 
 
 @router.get("/family", response_model=FamilyMembersResponse)
@@ -582,7 +602,21 @@ async def create_record(payload: RecordCreate, current_user: User = Depends(get_
     db.add(item)
     await db.commit()
     await db.refresh(item)
-    return {"id": str(item.id), "record_type": item.record_type, "title": item.title}
+    return {
+        "id": str(item.id),
+        "record_type": item.record_type,
+        "title": item.title,
+        "details": item.details,
+        "morning": item.morning,
+        "noon": item.noon,
+        "night": item.night,
+        "record_date": item.record_date,
+        "created_at": (
+            item.created_at.isoformat()
+            if getattr(item, "created_at", None)
+            else None
+        ),
+    }
 
 
 @router.patch("/records/{record_id}")

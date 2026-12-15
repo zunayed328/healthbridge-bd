@@ -8,7 +8,9 @@ import '../../shared/widgets/app_locale_toggle.dart';
 import 'otp_demo_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  final AuthService? authService;
+
+  const RegisterScreen({super.key, this.authService});
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -20,9 +22,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _authService = AuthService();
+  late final _authService = widget.authService ?? AuthService();
   bool _isLoading = false;
   bool _obscurePassword = true;
+  String _selectedRole = 'patient';
   String? _error;
 
   bool get _isBengali => appLocaleController.languageCode == 'bn';
@@ -55,14 +58,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
         password: _passwordController.text,
         fullName: _fullNameController.text.trim(),
         phoneNumber: _phoneController.text.trim(),
+        role: _selectedRole,
       );
       if (!mounted) return;
+      final registeredRole = registration['role'] is Map
+          ? AuthService.normalizeRole(
+              registration['role']['name']?.toString(),
+            )
+          : _selectedRole;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
           builder: (_) => OtpDemoScreen(
             email: _emailController.text.trim(),
             autoSendOnOpen: false,
             registrationFlow: true,
+            initialRole: registeredRole,
             initialResendSeconds:
                 registration['resend_after_seconds'] as int? ?? 60,
           ),
@@ -119,16 +129,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   _buildHeader(),
                   const SizedBox(height: 14),
                   GlassNotificationBanner.info(
-                    icon: Icons.admin_panel_settings_outlined,
+                    icon: Icons.mark_email_read_outlined,
                     message: _text(
-                      'ডাক্তার ও ফার্মেসি অ্যাকাউন্ট প্রশাসকের মাধ্যমে তৈরি হয়।',
-                      'Doctor and Pharmacy accounts are provisioned by an administrator.',
+                      'আপনার ভূমিকা নির্বাচন করুন এবং জিমেইল OTP দিয়ে যাচাই করুন।',
+                      'Select your account role and verify with Gmail OTP.',
                     ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 10,
                     ),
                   ),
+                  const SizedBox(height: 14),
+                  _buildRolePicker(),
                   const SizedBox(height: 16),
                   GlassCard(
                     padding: const EdgeInsets.all(18),
@@ -205,8 +217,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     Text(
                       _text(
-                        'আপনার রোগী অ্যাকাউন্ট তৈরি করুন',
-                        'Create your patient account',
+                        'আপনার অ্যাকাউন্ট তৈরি করুন',
+                        'Create your account',
                       ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: Colors.white.withValues(alpha: 0.90),
@@ -219,6 +231,62 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildRolePicker() {
+    final options = [
+      ('patient', _text('রোগী', 'Patient'), Icons.person_outline_rounded),
+      ('doctor', _text('ডাক্তার', 'Doctor'), Icons.medical_services_outlined),
+      (
+        'pharmacy_owner',
+        _text('ফার্মেসি', 'Pharmacy'),
+        Icons.local_pharmacy_outlined,
+      ),
+    ];
+    return Row(
+      children: [
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: GlassCard(
+              key: ValueKey('register.role.${options[i].$1}'),
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+              borderRadius: 16,
+              tintColor: _selectedRole == options[i].$1
+                  ? AppColors.primaryTealLight.withValues(alpha: 0.90)
+                  : null,
+              borderColor: _selectedRole == options[i].$1
+                  ? AppColors.primaryTeal
+                  : null,
+              onTap: () => setState(() => _selectedRole = options[i].$1),
+              child: Column(
+                children: [
+                  Icon(
+                    options[i].$3,
+                    size: 20,
+                    color: _selectedRole == options[i].$1
+                        ? AppColors.primaryTealDark
+                        : AppColors.slateMuted,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    options[i].$2,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: _selectedRole == options[i].$1
+                              ? AppColors.primaryTealDark
+                              : null,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 

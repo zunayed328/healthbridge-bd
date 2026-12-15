@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import 'api_service.dart';
+import 'demo_service.dart';
 
 class PaymentService {
   final ApiService _api;
@@ -15,6 +16,7 @@ class PaymentService {
       '/payments/sslcommerz/init',
       data: {'target_type': targetType, 'target_id': targetId},
     );
+    DemoService.orderRevision.value++;
     return Map<String, dynamic>.from(response.data as Map);
   }
 
@@ -27,11 +29,13 @@ class PaymentService {
       queryParameters: {'payment_id': paymentId},
       data: {'result': result},
     );
+    DemoService.orderRevision.value++;
     return Map<String, dynamic>.from(response.data as Map);
   }
 
   Future<Map<String, dynamic>> getStatus(String paymentId) async {
     final response = await _api.dio.get('/payments/$paymentId');
+    DemoService.orderRevision.value++;
     return Map<String, dynamic>.from(response.data as Map);
   }
 

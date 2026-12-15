@@ -13,6 +13,7 @@ class TriageResponse(BaseModel):
     recommended_specialty: str
     red_flags: List[str]
     action: str
+    home_care: List[str] = Field(default_factory=list)
     safety_override: bool
     disclaimer: str
     data_label: str

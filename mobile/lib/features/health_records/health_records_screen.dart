@@ -24,7 +24,18 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
   @override
   void initState() {
     super.initState();
+    DemoService.recordRevision.addListener(_onRecordsChanged);
     _load();
+  }
+
+  void _onRecordsChanged() {
+    if (mounted) _load();
+  }
+
+  @override
+  void dispose() {
+    DemoService.recordRevision.removeListener(_onRecordsChanged);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -32,22 +43,30 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
       _loading = true;
       _error = null;
     });
+    var recordsFailed = false;
     try {
       final records = await _service.getRecords();
-      final familyMembers = await _service.getFamilyMembers();
-      if (!context.mounted) return;
-      setState(() {
-        _records = records;
-        _familyMembers = familyMembers;
-      });
+      if (!mounted) return;
+      _records = records;
     } catch (_) {
-      if (!context.mounted) return;
-      setState(
-        () => _error = AppStrings.text(context, 'records.load_failed'),
-      );
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      recordsFailed = true;
     }
+
+    try {
+      final familyMembers = await _service.getFamilyMembers();
+      if (!mounted) return;
+      _familyMembers = familyMembers;
+    } catch (_) {
+      // Keep records visible even if family list fails independently.
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _error = recordsFailed
+          ? AppStrings.text(context, 'records.load_failed')
+          : null;
+      _loading = false;
+    });
   }
 
   Future<void> _addRecord({bool medicineReminderOnly = false}) async {
@@ -121,17 +140,31 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
             ),
             ElevatedButton(
               onPressed: () async {
+                final trimmedTitle = titleValue.trim();
+                if (trimmedTitle.isEmpty) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    const SnackBar(
+                      content: Text('শিরোনাম লিখুন · Please enter a title'),
+                    ),
+                  );
+                  return;
+                }
                 try {
-                  await _service.createRecord({
+                  final created = await _service.createRecord({
                     'record_type': type,
-                    'title': titleValue,
-                    'details': detailsValue,
+                    'title': trimmedTitle,
+                    'details': detailsValue.trim(),
                     'morning': morning,
                     'noon': noon,
                     'night': night,
                   });
                   if (!dialogContext.mounted) return;
                   Navigator.pop(dialogContext);
+                  if (mounted) {
+                    setState(() {
+                      _records = [created, ..._records];
+                    });
+                  }
                   await _load();
                 } catch (error) {
                   if (!dialogContext.mounted) return;
@@ -234,6 +267,11 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
           leading: const HealthBridgeBackButton(),
           title: Text(AppStrings.text(context, 'records.title')),
           actions: [
+            IconButton(
+              tooltip: 'Refresh',
+              onPressed: _load,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
             PopupMenuButton<String>(
               tooltip: 'Add',
               onSelected: (value) {

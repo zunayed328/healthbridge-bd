@@ -8,6 +8,7 @@ class TriageResult {
   final String recommendedSpecialty;
   final List<String> redFlags;
   final String action;
+  final List<String> homeCare;
   final bool safetyOverride;
   final String disclaimer;
   final String dataLabel;
@@ -18,6 +19,7 @@ class TriageResult {
     required this.recommendedSpecialty,
     required this.redFlags,
     required this.action,
+    this.homeCare = const [],
     required this.safetyOverride,
     required this.disclaimer,
     required this.dataLabel,
@@ -30,6 +32,7 @@ class TriageResult {
       recommendedSpecialty: json['recommended_specialty'] ?? 'General Medicine',
       redFlags: List<String>.from(json['red_flags'] ?? const []),
       action: json['action'] ?? 'Please consult a doctor.',
+      homeCare: List<String>.from(json['home_care'] ?? const []),
       safetyOverride: json['safety_override'] ?? false,
       disclaimer: json['disclaimer'] ?? '',
       dataLabel: json['data_label'] ?? 'Sample data - not a medical diagnosis',

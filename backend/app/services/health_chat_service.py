@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.design_batch2 import DemoDoctor
 from app.models.medicine import MedicineCatalog
-from app.services.triage_service import _rule_assessment
+from app.services.triage_service import _rule_assessment, home_first_aid_guidance
 
 DISCLAIMER = "এটি ডাক্তারের বিকল্প নয়। This is not a substitute for a doctor."
 
@@ -60,8 +60,11 @@ def _triage(message: str) -> tuple[str, bool, str | None]:
             "the person becomes confused or unresponsive, call 999."
         )
     symptom_terms = (
-        "জ্বর", "ব্যথা", "কাশি", "বমি", "ডায়রিয়া", "ডায়রিয়া",
-        "fever", "pain", "cough", "vomit", "diarrhea", "symptom",
+        "জ্বর", "ব্যথা", "কাশি", "সর্দি", "গলা ব্যথা", "অ্যাসিডিটি", "গ্যাস",
+        "গ্যাস্ট্রিক", "অম্বল", "মাথাব্যথা", "মাথা ব্যথা", "পানিশূন্যতা",
+        "বমি", "ডায়রিয়া", "ডায়রিয়া", "দুর্বলতা",
+        "fever", "pain", "cough", "cold", "sore throat", "acidity", "gas",
+        "heartburn", "headache", "dehydration", "vomit", "diarrhea", "symptom",
     )
     if any(term in normalized for term in symptom_terms):
         return "routine_review", False, (
@@ -178,24 +181,34 @@ def _fallback_answer(
             "product leaflet, or a pharmacist's advice."
         )
     if triage_category == "urgent":
+        guidance = home_first_aid_guidance(message)
         if bengali:
+            steps = "\n".join(f"• {step}" for step in guidance["bn"])
             return (
-                "লক্ষণগুলো দ্রুত চিকিৎসকের মূল্যায়ন প্রয়োজন হতে পারে। আজই "
-                "চিকিৎসকের সঙ্গে যোগাযোগ করুন; অবস্থা খারাপ হলে ৯৯৯-এ কল করুন।"
+                "লক্ষণগুলোর জন্য আজই চিকিৎসকের মূল্যায়ন নেওয়া প্রয়োজন; "
+                "অবস্থা খারাপ হলে ৯৯৯-এ কল করুন।\n\n"
+                f"প্রাথমিক চিকিৎসা ও করণীয়:\n{steps}"
             )
+        steps = "\n".join(f"• {step}" for step in guidance["en"])
         return (
             "These symptoms may need prompt clinical assessment. Contact a clinician "
-            "today; call 999 if the condition worsens."
+            "today; call 999 if the condition worsens.\n\n"
+            f"Pre-doctor home care & first aid:\n{steps}"
         )
     if triage_category == "routine_review":
+        guidance = home_first_aid_guidance(message)
         if bengali:
+            steps = "\n".join(f"• {step}" for step in guidance["bn"])
             return (
                 "আমি রোগ নির্ণয় করতে পারি না। লক্ষণ স্থায়ী বা বাড়লে চিকিৎসকের "
-                "পরামর্শ নিন; কখন শুরু হয়েছে ও কতটা তীব্র তা জানান।"
+                "পরামর্শ নিন; কখন শুরু হয়েছে ও কতটা তীব্র তা জানান।\n\n"
+                f"প্রাথমিক চিকিৎসা ও করণীয়:\n{steps}"
             )
+        steps = "\n".join(f"• {step}" for step in guidance["en"])
         return (
             "I cannot diagnose. Seek clinical advice if symptoms persist or worsen, "
-            "and note when they began and how severe they are."
+            "and note when they began and how severe they are.\n\n"
+            f"Pre-doctor home care & first aid:\n{steps}"
         )
     if bengali:
         return (
@@ -220,9 +233,12 @@ async def _gemini_answer(
         "Reply in the user's language. Do not diagnose, prescribe, calculate doses, "
         "recommend starting/stopping medicines, or claim a clinician/pharmacy is verified. "
         "For medication questions, explain only the supplied catalog facts and advise "
-        "the user to follow a prescriber or leaflet. For symptoms, provide cautious "
-        "general guidance and recommend an appropriate clinician. Never give disease "
-        "probabilities. Emergency category cannot be downgraded. If uncertain, say so. "
+        "the user to follow a prescriber or leaflet. For non-emergency symptoms (such as "
+        "fever, cold, acidity, mild headache, dehydration), provide practical, safe "
+        "pre-doctor home care & first-aid steps (প্রাথমিক চিকিৎসা ও করণীয়: hydration, "
+        "rest, lukewarm sponging, light diet, and red-flag warnings) alongside doctor "
+        "consultation advice. Never give disease probabilities. Emergency category "
+        "cannot be downgraded. If uncertain, say so. "
         f"Rule-based safety category: {triage_category}.\n"
         f"Catalog matches: {medicines}\n"
         f"User message: {message}"

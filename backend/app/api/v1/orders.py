@@ -104,6 +104,7 @@ async def create_order_for_user(
     return {
         "id": str(item.id),
         "pharmacy_id": str(item.pharmacy_id) if item.pharmacy_id else None,
+        "items": json.loads(item.items),
         "status": item.status,
         "payment_status": item.payment_status,
         "payment_method": item.payment_method,
@@ -114,6 +115,9 @@ async def create_order_for_user(
         "longitude": float(item.longitude) if item.longitude is not None else None,
         "total": item.total,
         "notice": item.demo_payment_notice,
+        "created_at": (
+            item.created_at.isoformat() if item.created_at else None
+        ),
         "data_label": "নমুনা ডেটা · Sample data",
     }
 

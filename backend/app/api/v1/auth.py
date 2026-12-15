@@ -90,6 +90,26 @@ async def _send_password_reset_otp(user: User, code: str) -> bool:
     )
 
 
+_ROLE_DESCRIPTIONS = {
+    "patient": "Regular patient user",
+    "doctor": "Doctor account",
+    "pharmacy": "Pharmacy staff or owner",
+    "pharmacy_owner": "Pharmacy staff or owner",
+    "admin": "Platform administrator",
+}
+
+
+def _normalize_requested_role(raw_role: str | None) -> str | None:
+    if raw_role is None:
+        return None
+    normalized = raw_role.strip().lower()
+    if not normalized:
+        return None
+    if normalized in ("pharmacy", "pharmacy_owner", "pharmacy owner"):
+        return "pharmacy_owner"
+    return normalized
+
+
 @router.post("/register", response_model=RegistrationResponse, status_code=201)
 async def register(
     user_data: UserCreate,
@@ -116,10 +136,22 @@ async def register(
             ),
         )
 
+    requested_role = user_data.role
     result = await db.execute(
-        select(Role).where(Role.name == "patient")
+        select(Role).where(Role.name == requested_role)
     )
-    patient_role = result.scalar_one_or_none()
+    target_role = result.scalar_one_or_none()
+    if target_role is None:
+        target_role = Role(
+            id=uuid.uuid4(),
+            name=requested_role,
+            description=_ROLE_DESCRIPTIONS.get(
+                requested_role,
+                f"{requested_role} role",
+            ),
+        )
+        db.add(target_role)
+        await db.flush()
 
     new_user_id = uuid.uuid4()
     new_user = User(
@@ -130,8 +162,8 @@ async def register(
         password_hash=get_password_hash(user_data.password),
         is_active=True,
         is_verified=False,
-        role_id=patient_role.id if patient_role else None,
-        role=patient_role,
+        role_id=target_role.id if target_role else None,
+        role=target_role,
     )
     now = _utc_now()
     code = _issue_otp(new_user, now)
@@ -184,19 +216,50 @@ async def login(
     credentials: LoginRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(
-        select(User).where(User.email == credentials.email)
-    )
-    user = result.scalar_one_or_none()
-    if not user or not verify_password(
-        credentials.password, user.password_hash
+    raw_identifier = (credentials.identifier or credentials.email).strip()
+    user = None
+    if "@" in raw_identifier:
+        result = await db.execute(
+            select(User)
+            .options(selectinload(User.role))
+            .where(User.email == raw_identifier.lower())
+        )
+        user = result.scalar_one_or_none()
+    else:
+        try:
+            normalized_phone = UserCreate.normalize_bangladesh_phone(
+                raw_identifier
+            )
+        except ValueError:
+            normalized_phone = None
+        if normalized_phone is not None:
+            result = await db.execute(
+                select(User)
+                .options(selectinload(User.role))
+                .where(User.phone_number == normalized_phone)
+            )
+            user = result.scalar_one_or_none()
+
+    if (
+        not user
+        or not user.is_active
+        or not user.password_hash
+        or not verify_password(credentials.password, user.password_hash)
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password",
+            detail="Invalid email/phone or password",
+        )
+    role_obj = getattr(user, "role", None)
+    actual_role = getattr(role_obj, "name", None) or "patient"
+    requested_role = _normalize_requested_role(credentials.role)
+    if requested_role == "admin" and actual_role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="এই অ্যাকাউন্টটি অ্যাডমিন নয় / Admin privileges required",
         )
     token = create_access_token({"sub": str(user.id)})
-    return {"access_token": token, "token_type": "bearer"}
+    return {"access_token": token, "token_type": "bearer", "role": actual_role}
 
 
 @router.get("/me", response_model=UserResponse)
@@ -243,7 +306,10 @@ async def send_otp(
 ):
     email = str(payload.email).lower()
     user = await db.scalar(
-        select(User).where(User.email == email).with_for_update()
+        select(User)
+        .options(selectinload(User.role))
+        .where(User.email == email)
+        .with_for_update()
     )
     if user is None:
         return {"message": "If the account exists, a verification email was sent."}
@@ -292,7 +358,10 @@ async def verify_otp(
 ):
     email = str(payload.email).lower()
     user = await db.scalar(
-        select(User).where(User.email == email).with_for_update()
+        select(User)
+        .options(selectinload(User.role))
+        .where(User.email == email)
+        .with_for_update()
     )
     if user is None or not user.email_otp_hash or not user.email_otp_expires_at:
         raise HTTPException(
@@ -361,7 +430,10 @@ async def forgot_password(
 ):
     email = str(payload.email).lower()
     user = await db.scalar(
-        select(User).where(User.email == email).with_for_update()
+        select(User)
+        .options(selectinload(User.role))
+        .where(User.email == email)
+        .with_for_update()
     )
     if user is None or not user.is_active:
         return {
@@ -405,7 +477,10 @@ async def reset_password(
         )
     email = str(payload.email).lower()
     user = await db.scalar(
-        select(User).where(User.email == email).with_for_update()
+        select(User)
+        .options(selectinload(User.role))
+        .where(User.email == email)
+        .with_for_update()
     )
     if user is None or not user.is_active:
         raise HTTPException(status_code=400, detail="Invalid or expired reset code")

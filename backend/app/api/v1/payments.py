@@ -387,6 +387,32 @@ async def simulate_sandbox_payment(
     }
 
 
+@router.get("")
+async def list_payments(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(PaymentTransaction)
+        .where(PaymentTransaction.user_id == current_user.id)
+        .order_by(PaymentTransaction.created_at.desc())
+    )
+    payments = result.scalars().all()
+    return {
+        "payments": [
+            {
+                **_payment_payload(payment, None),
+                "created_at": (
+                    payment.created_at.isoformat()
+                    if payment.created_at
+                    else None
+                ),
+            }
+            for payment in payments
+        ]
+    }
+
+
 @router.get("/{payment_id}")
 async def get_payment_status(
     payment_id: uuid.UUID,

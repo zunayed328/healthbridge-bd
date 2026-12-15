@@ -6,14 +6,21 @@ import '../../shared/widgets/responsive_layout.dart';
 import '../../shared/widgets/app_locale_toggle.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/utils/api_error_message.dart';
+import '../../main.dart';
 import '../prescription/prescription_scan_demo_screen.dart';
-import 'otp_demo_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   final AuthService? authService;
+  final String? initialRole;
+  final String? initialIdentifier;
 
-  const LoginScreen({super.key, this.authService});
+  const LoginScreen({
+    super.key,
+    this.authService,
+    this.initialRole,
+    this.initialIdentifier,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -34,6 +41,13 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialRole != null && widget.initialRole!.isNotEmpty) {
+      _selectedRole = AuthService.normalizeRole(widget.initialRole);
+    }
+    if (widget.initialIdentifier != null &&
+        widget.initialIdentifier!.isNotEmpty) {
+      _phoneController.text = widget.initialIdentifier!;
+    }
     appLocaleController.addListener(_onLocaleChanged);
   }
 
@@ -49,28 +63,35 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _sendOtp() async {
-    if (!_formKey.currentState!.validate()) return;
+  bool _loggingIn = false;
+
+  Future<void> _login() async {
+    if (!_formKey.currentState!.validate() || _loggingIn) return;
+    setState(() => _loggingIn = true);
+    late final String role;
     try {
       await _authService.login(
         email: _phoneController.text.trim(),
         password: _passwordController.text,
+        role: _selectedRole,
       );
       final user = await _authService.getMe();
-      final role = user['role'] is Map
-          ? (user['role']['name']?.toString() ?? 'patient')
-          : 'patient';
-      if (role != _selectedRole) {
+      final rawRole = user['role'] is Map
+          ? user['role']['name']?.toString()
+          : null;
+      role = AuthService.normalizeRole(rawRole);
+      if (_selectedRole == 'admin' && role != 'admin') {
         await _authService.logout();
         throw Exception(
           _text(
-            'এই অ্যাকাউন্টের ভূমিকা নির্বাচনের সাথে মেলে না',
-            'This account does not match the selected role',
+            'এই অ্যাকাউন্টটি অ্যাডমিন নয়',
+            'Admin privileges required for this role',
           ),
         );
       }
     } catch (error) {
       if (!mounted) return;
+      setState(() => _loggingIn = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -87,10 +108,11 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     if (!mounted) return;
-    Navigator.of(context).push(
+    Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(
-        builder: (_) => OtpDemoScreen(email: _phoneController.text.trim()),
+        builder: (_) => MainNavigation(role: role),
       ),
+      (_) => false,
     );
   }
 
@@ -281,7 +303,7 @@ class _LoginScreenState extends State<LoginScreen> {
         Icons.medical_services_outlined,
       ),
       (
-        'pharmacy',
+        'pharmacy_owner',
         _text('ফার্মেসি', 'Pharmacy'),
         _text('ওষুধ সরবরাহ', 'Supply medicine'),
         Icons.local_pharmacy_outlined,
@@ -345,8 +367,8 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 6),
           Text(
             _text(
-              'আপনার নিবন্ধিত ইমেইল ও পাসওয়ার্ড দিন। OTP একটি ডেমো কোড।',
-              'Enter your registered email and password. OTP is a demo code.',
+              'আপনার নিবন্ধিত ইমেইল বা ফোন নম্বর ও পাসওয়ার্ড দিয়ে সরাসরি প্রবেশ করুন।',
+              'Sign in directly with your registered email or phone number and password.',
             ),
             style: theme.textTheme.bodySmall,
           ),
@@ -357,21 +379,37 @@ class _LoginScreenState extends State<LoginScreen> {
             style: theme.textTheme.bodyLarge,
             decoration: InputDecoration(
               counterText: '',
-              prefixIcon: const Icon(Icons.email_outlined),
-              hintText: _text('নিবন্ধিত ইমেইল', 'Registered email'),
+              prefixIcon: const Icon(Icons.person_outline_rounded),
+              hintText: _text(
+                'ইমেইল বা ফোন নম্বর',
+                'Email or mobile number',
+              ),
             ),
             validator: (value) {
-              final email = value?.trim() ?? '';
-              if (!email.contains('@')) {
-                return _text('সঠিক ইমেইল দিন', 'Enter a valid email');
+              final identifier = value?.trim() ?? '';
+              if (identifier.isEmpty) {
+                return _text(
+                  'ইমেইল বা ফোন নম্বর দিন',
+                  'Enter your email or mobile number',
+                );
               }
-              return null;
+              if (identifier.contains('@')) return null;
+              try {
+                AuthService.normalizeBangladeshPhone(identifier);
+                return null;
+              } on Exception {
+                return _text(
+                  'সঠিক ইমেইল বা বাংলাদেশের মোবাইল নম্বর দিন',
+                  'Enter a valid email or Bangladesh mobile number',
+                );
+              }
             },
           ),
           const SizedBox(height: 10),
           TextFormField(
             controller: _passwordController,
             obscureText: true,
+            onFieldSubmitted: (_) => _login(),
             decoration: InputDecoration(
               labelText: _text('পাসওয়ার্ড', 'Password'),
               prefixIcon: const Icon(Icons.lock_outline),
@@ -385,30 +423,44 @@ class _LoginScreenState extends State<LoginScreen> {
           Row(
             children: [
               const Icon(
-                Icons.lock_outline_rounded,
+                Icons.verified_user_outlined,
                 size: 15,
                 color: AppColors.emeraldAccent,
               ),
               const SizedBox(width: 6),
-              Text(
-                _text('OTP একটি ডেমো কোড', 'OTP is a demo code'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: isDark ? Colors.white70 : AppColors.slateMuted,
+              Expanded(
+                child: Text(
+                  _text(
+                    '৩০ দিনের জন্য নিরাপদ সেশন সংরক্ষিত থাকবে',
+                    'Session stays signed in for 30 days',
+                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: isDark ? Colors.white70 : AppColors.slateMuted,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 16),
           ElevatedButton(
-            onPressed: _sendOtp,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(_text('OTP পাঠান', 'Send OTP')),
-                const SizedBox(width: 8),
-                const Icon(Icons.arrow_forward_rounded, size: 19),
-              ],
-            ),
+            onPressed: _loggingIn ? null : _login,
+            child: _loggingIn
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(_text('লগইন করুন', 'Login')),
+                      const SizedBox(width: 8),
+                      const Icon(Icons.arrow_forward_rounded, size: 19),
+                    ],
+                  ),
           ),
           const SizedBox(height: 12),
           _buildRegisterLink(),

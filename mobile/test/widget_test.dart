@@ -1193,6 +1193,71 @@ void main() {
     expect(
         find.byKey(const ValueKey('api-connectivity-retry')), findsOneWidget);
   });
+
+  testWidgets('RegisterScreen sends selected pharmacy_owner role to OTP flow',
+      (WidgetTester tester) async {
+    final auth = _MockAuthService();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: RegisterScreen(authService: auth),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('register.role.pharmacy_owner')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Owner Name');
+    await tester.enterText(
+        find.byType(TextFormField).at(1), 'owner@example.com');
+    await tester.enterText(find.byType(TextFormField).at(2), '01712345678');
+    await tester.enterText(find.byType(TextFormField).at(3), 'password123');
+    final registerBtn = find.widgetWithText(ElevatedButton, 'Register').evaluate().isNotEmpty
+        ? find.widgetWithText(ElevatedButton, 'Register')
+        : find.widgetWithText(ElevatedButton, 'নিবন্ধন করুন');
+    await tester.ensureVisible(registerBtn);
+    await tester.tap(registerBtn);
+    await tester.pumpAndSettle();
+
+    expect(auth.lastRegisteredRole, 'pharmacy_owner');
+    expect(find.byType(OtpDemoScreen), findsOneWidget);
+  });
+
+  testWidgets(
+      'LoginScreen signs in pharmacy_owner without role mismatch and opens PharmacyOwnerNavigation',
+      (WidgetTester tester) async {
+    final auth = _MockAuthService(mockedRole: 'pharmacy_owner');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: LoginScreen(authService: auth),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final pharmacyCard = find.text('Pharmacy').evaluate().isNotEmpty
+        ? find.text('Pharmacy')
+        : find.text('ফার্মেসি');
+    await tester.ensureVisible(pharmacyCard);
+    await tester.tap(pharmacyCard);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+        find.byType(TextFormField).at(0), 'owner@example.com');
+    await tester.enterText(find.byType(TextFormField).at(1), 'secret123');
+    final loginBtn = find.widgetWithText(ElevatedButton, 'Login').evaluate().isNotEmpty
+        ? find.widgetWithText(ElevatedButton, 'Login')
+        : find.widgetWithText(ElevatedButton, 'লগইন করুন');
+    await tester.ensureVisible(loginBtn);
+    await tester.tap(loginBtn);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(auth.lastLoginRole, 'pharmacy_owner');
+    expect(find.byKey(const ValueKey('pharmacy-owner-navigation')),
+        findsOneWidget);
+  });
 }
 
 Future<void> _pumpMainNavigation(WidgetTester tester) async {
@@ -1754,6 +1819,46 @@ class _MockCompletedDemoService extends _MockDemoService {
 }
 
 class _MockAuthService extends AuthService {
+  _MockAuthService({this.mockedRole = 'patient'});
+
+  final String mockedRole;
+  String? lastRegisteredRole;
+  String? lastLoginRole;
+
+  @override
+  Future<Map<String, dynamic>> register({
+    required String email,
+    required String password,
+    String? fullName,
+    String? phoneNumber,
+    String role = 'patient',
+  }) async {
+    lastRegisteredRole = role;
+    return {
+      'email': email,
+      'role': {'name': role},
+      'resend_after_seconds': 0,
+    };
+  }
+
+  @override
+  Future<String> login({
+    required String email,
+    required String password,
+    String? role,
+  }) async {
+    lastLoginRole = role;
+    return 'mock-token';
+  }
+
+  @override
+  Future<Map<String, dynamic>> getMe() async => {
+        'id': 'user-1',
+        'email': 'sample@example.com',
+        'full_name': 'Sample User',
+        'role': {'name': mockedRole},
+      };
+
   @override
   Future<Map<String, dynamic>> sendOtp(String email) async =>
       {'resend_after_seconds': 0};

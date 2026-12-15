@@ -35,7 +35,13 @@ class _MyActivityScreenState extends State<MyActivityScreen>
   @override
   void initState() {
     super.initState();
+    DemoService.orderRevision.addListener(_onRevisionChanged);
+    DemoService.recordRevision.addListener(_onRevisionChanged);
     _load();
+  }
+
+  void _onRevisionChanged() {
+    if (mounted) _load();
   }
 
   Future<void> _load() async {
@@ -43,27 +49,60 @@ class _MyActivityScreenState extends State<MyActivityScreen>
       _loading = true;
       _error = null;
     });
-    try {
-      final results = await Future.wait<dynamic>([
-        _demo.getAppointments(),
-        _clinical.getMyPrescriptions(),
-        _demo.getOrders(),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _appointments = results[0] as List<DemoAppointment>;
-        _prescriptions = results[1] as List<Map<String, dynamic>>;
-        _orders = results[2] as List<Map<String, dynamic>>;
-      });
-    } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
+    var failures = 0;
+    Object? lastError;
+
+    Future<List<DemoAppointment>> loadAppointments() async {
+      try {
+        return await _demo.getAppointments();
+      } catch (error) {
+        failures++;
+        lastError = error;
+        return _appointments;
+      }
     }
+
+    Future<List<Map<String, dynamic>>> loadPrescriptions() async {
+      try {
+        return await _clinical.getMyPrescriptions();
+      } catch (error) {
+        failures++;
+        lastError = error;
+        return _prescriptions;
+      }
+    }
+
+    Future<List<Map<String, dynamic>>> loadOrders() async {
+      try {
+        return await _demo.getOrders();
+      } catch (error) {
+        failures++;
+        lastError = error;
+        return _orders;
+      }
+    }
+
+    final appointmentsFuture = loadAppointments();
+    final prescriptionsFuture = loadPrescriptions();
+    final ordersFuture = loadOrders();
+    final appointments = await appointmentsFuture;
+    final prescriptions = await prescriptionsFuture;
+    final orders = await ordersFuture;
+
+    if (!mounted) return;
+    setState(() {
+      _appointments = appointments;
+      _prescriptions = prescriptions;
+      _orders = orders;
+      _error = failures == 3 ? lastError?.toString() : null;
+      _loading = false;
+    });
   }
 
   @override
   void dispose() {
+    DemoService.orderRevision.removeListener(_onRevisionChanged);
+    DemoService.recordRevision.removeListener(_onRevisionChanged);
     _tabs.dispose();
     super.dispose();
   }
@@ -131,8 +170,11 @@ class _MyActivityScreenState extends State<MyActivityScreen>
   Widget _appointmentList() {
     final theme = Theme.of(context);
     if (_appointments.isEmpty) return _empty();
-    return ListView.builder(
-      padding: const EdgeInsets.all(14),
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(14),
       itemCount: _appointments.length,
       itemBuilder: (context, index) {
         final item = _appointments[index];
@@ -213,14 +255,18 @@ class _MyActivityScreenState extends State<MyActivityScreen>
           ),
         );
       },
+      ),
     );
   }
 
   Widget _prescriptionList() {
     final theme = Theme.of(context);
     if (_prescriptions.isEmpty) return _empty();
-    return ListView.builder(
-      padding: const EdgeInsets.all(14),
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(14),
       itemCount: _prescriptions.length,
       itemBuilder: (context, index) {
         final item = _prescriptions[index];
@@ -292,14 +338,18 @@ class _MyActivityScreenState extends State<MyActivityScreen>
           ),
         );
       },
+      ),
     );
   }
 
   Widget _orderList() {
     final theme = Theme.of(context);
     if (_orders.isEmpty) return _empty();
-    return ListView.builder(
-      padding: const EdgeInsets.all(14),
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(14),
       itemCount: _orders.length,
       itemBuilder: (context, index) {
         final item = _orders[index];
@@ -397,6 +447,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
           ),
         );
       },
+      ),
     );
   }
 

@@ -62,7 +62,9 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
           _DemoTransaction(
             title: appointment.doctorName,
             amount: appointment.fee,
-            status: appointment.status,
+            status: appointment.paymentStatus == 'paid'
+                ? 'paid'
+                : appointment.status,
             date: DateTime.tryParse(appointment.date),
             source: 'অ্যাপয়েন্টমেন্ট / Appointment',
           ),
@@ -249,22 +251,26 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
       final month = transaction.monthKey ?? 'undated';
       grouped.putIfAbsent(month, () => []).add(transaction);
     }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      children: [
-        for (final entry in grouped.entries) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
-            child: Text(
-              entry.key == 'undated'
-                  ? 'তারিখ নেই / Date unavailable'
-                  : entry.key,
-              style: const TextStyle(fontWeight: FontWeight.bold),
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        children: [
+          for (final entry in grouped.entries) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+              child: Text(
+                entry.key == 'undated'
+                    ? 'তারিখ নেই / Date unavailable'
+                    : entry.key,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
-          ),
-          for (final transaction in entry.value) _transactionCard(transaction),
+            for (final transaction in entry.value) _transactionCard(transaction),
+          ],
         ],
-      ],
+      ),
     );
   }
 

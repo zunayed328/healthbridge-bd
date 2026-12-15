@@ -45,7 +45,7 @@ router = APIRouter(prefix="/pharmacy-owner", tags=["Pharmacy owner"])
 
 
 async def _owned_pharmacy(db: AsyncSession, user: User) -> Pharmacy:
-    if not user.role or user.role.name != "pharmacy":
+    if not user.role or user.role.name not in ("pharmacy", "pharmacy_owner"):
         raise HTTPException(status_code=403, detail="Pharmacy owner role required")
     pharmacy = (
         await db.execute(
