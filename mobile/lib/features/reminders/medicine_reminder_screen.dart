@@ -151,6 +151,7 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: Text(AppStrings.text(context, 'reminders.title')),
       ),
       body: ResponsivePageContainer(

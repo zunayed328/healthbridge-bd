@@ -267,6 +267,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (_error != null) {
       return Scaffold(
         appBar: AppBar(
+          leading: const HealthBridgeBackButton(),
           title: Text(AppStrings.text(context, 'settings.title')),
         ),
         body: Center(
@@ -292,7 +293,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final fullName = _profile['full_name']?.toString().trim() ?? '';
 
     return Scaffold(
-      appBar: AppBar(title: Text(AppStrings.text(context, 'settings.title'))),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: Text(AppStrings.text(context, 'settings.title')),
+      ),
       body: ResponsivePageContainer(
         child: ListView(
           padding: const EdgeInsets.all(16),

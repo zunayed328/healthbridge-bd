@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
@@ -58,6 +59,7 @@ class _PharmacyOwnerHomeScreenState extends State<PharmacyOwnerHomeScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: const Text('ফার্মেসি হোম / Pharmacy home'),
         actions: [
           IconButton(

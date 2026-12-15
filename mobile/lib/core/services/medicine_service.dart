@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../constants/api_constants.dart';
+import '../utils/api_error_message.dart';
 import 'api_service.dart';
 
 class MedicineModel {
@@ -140,11 +141,12 @@ class MedicineService {
           .map(MedicineAlternativeModel.fromJson)
           .toList();
     } on DioException catch (error) {
-      final detail =
-          error.response?.data is Map ? error.response?.data['detail'] : null;
       throw Exception(
-        'Could not load generic alternatives: '
-        '${detail ?? error.message ?? 'Request failed'}',
+        ApiErrorMessage.fromDio(
+          error,
+          fallback:
+              'বিকল্প ওষুধ লোড করা যায়নি · Could not load alternatives',
+        ),
       );
     }
   }

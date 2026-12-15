@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../main.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/utils/api_error_message.dart';
+import '../../shared/localization/app_locale_controller.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
+import '../../shared/widgets/app_locale_toggle.dart';
 import 'login_screen.dart';
 
 class OtpDemoScreen extends StatefulWidget {
@@ -38,14 +41,24 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
   bool _sending = false;
   Timer? _timer;
 
+  bool get _isBengali => appLocaleController.languageCode == 'bn';
+
+  String _text(String bengali, String english) =>
+      _isBengali ? bengali : english;
+
   @override
   void initState() {
     super.initState();
+    appLocaleController.addListener(_onLocaleChanged);
     if (widget.autoSendOnOpen) {
       _send();
     } else {
       _startCooldown(widget.initialResendSeconds);
     }
+  }
+
+  void _onLocaleChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _send() async {
@@ -69,7 +82,12 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _sendError = 'OTP পাঠানো যায়নি / Could not send OTP: $error';
+        _sendError = ApiErrorMessage.clean(
+          error,
+          fallback: _isBengali
+              ? 'OTP পাঠানো যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।'
+              : 'Could not send OTP. Check your connection and try again.',
+        );
         _sending = false;
         _seconds = 0;
       });
@@ -92,6 +110,7 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
 
   @override
   void dispose() {
+    appLocaleController.removeListener(_onLocaleChanged);
     _timer?.cancel();
     for (final controller in _controllers) {
       controller.dispose();
@@ -110,7 +129,14 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('OTP যাচাই হয়নি / Verification failed: $error'),
+          content: Text(
+            ApiErrorMessage.clean(
+              error,
+              fallback: _isBengali
+                  ? 'OTP যাচাই করা যায়নি। আবার চেষ্টা করুন।'
+                  : 'Could not verify OTP. Please try again.',
+            ),
+          ),
         ),
       );
       return;
@@ -130,7 +156,14 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('সেশন যাচাই হয়নি / Session check failed: $error'),
+          content: Text(
+            ApiErrorMessage.clean(
+              error,
+              fallback: _isBengali
+                  ? 'সেশন যাচাই করা যায়নি। আবার প্রবেশ করুন।'
+                  : 'Could not verify your session. Please sign in again.',
+            ),
+          ),
         ),
       );
       return;
@@ -151,7 +184,11 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('OTP যাচাই')),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: Text(_isBengali ? 'OTP যাচাই' : 'Verify OTP'),
+        actions: const [AppLocaleToggle()],
+      ),
       body: ResponsivePageContainer(
         child: Center(
           child: SingleChildScrollView(
@@ -185,7 +222,7 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'OTP যাচাই · Verification',
+                                _text('OTP যাচাই', 'Verify OTP'),
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w700,
@@ -211,8 +248,10 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
                         ? GlassBannerTone.emergency
                         : GlassBannerTone.info,
                     message: _sendError ??
-                        'ইমেইলে পাঠানো ৬ সংখ্যার OTP লিখুন / '
-                            'Enter the 6-digit code sent to your email',
+                        _text(
+                          'ইমেইলে পাঠানো ৬ সংখ্যার OTP লিখুন',
+                          'Enter the 6-digit code sent to your email',
+                        ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 12,
@@ -230,9 +269,12 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
                           child: Text(
                             _seconds == 0
                                 ? (_sending
-                                    ? 'OTP পাঠানো হচ্ছে…'
-                                    : 'OTP আবার পাঠান / Resend')
-                                : 'আবার পাঠান: $_seconds সেকেন্ড',
+                                    ? _text('OTP পাঠানো হচ্ছে…', 'Sending OTP…')
+                                    : _text('OTP আবার পাঠান', 'Resend OTP'))
+                                : _text(
+                                    'আবার পাঠান: $_seconds সেকেন্ড',
+                                    'Resend in $_seconds seconds',
+                                  ),
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -275,7 +317,7 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
                           width: double.infinity,
                           child: ElevatedButton(
                             onPressed: _verify,
-                            child: const Text('যাচাই করুন'),
+                            child: Text(_text('যাচাই করুন', 'Verify')),
                           ),
                         ),
                       ],

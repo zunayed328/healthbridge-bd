@@ -6,7 +6,7 @@ import uuid
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -25,6 +25,12 @@ router = APIRouter(prefix="/pharmacies", tags=["Pharmacies"])
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 OVERPASS_TIMEOUT_SECONDS = 4.0
 MIN_PARTNER_COUNT = 5
+_DHAKA_SAMPLE_PHARMACIES = (
+    ("Mirpur", "23.8067", "90.3686", "Mirpur, Dhaka"),
+    ("Dhanmondi", "23.7465", "90.3760", "Dhanmondi, Dhaka"),
+    ("Uttara", "23.8759", "90.3795", "Uttara, Dhaka"),
+    ("Gulshan", "23.7925", "90.4078", "Gulshan, Dhaka"),
+)
 
 
 def _distance_km(
@@ -141,6 +147,118 @@ async def _fetch_osm_pharmacies(
             if pharmacy is not None:
                 pharmacies.append(pharmacy)
     return pharmacies
+
+
+def _sample_pharmacies(lat: float, lng: float) -> list[PharmacyResponse]:
+    pharmacies = [
+        PharmacyResponse(
+            id=f"sample:{area.lower()}",
+            name=f"Sample pharmacy - {area}",
+            address=address,
+            area=area,
+            city="Dhaka",
+            phone=None,
+            is_active=True,
+            is_verified=False,
+            latitude=float(latitude),
+            longitude=float(longitude),
+            distance_km=_distance_km(
+                lat,
+                lng,
+                float(latitude),
+                float(longitude),
+            ),
+            source="sample",
+            status_badge="Sample data",
+        )
+        for area, latitude, longitude, address in _DHAKA_SAMPLE_PHARMACIES
+    ]
+    return sorted(
+        pharmacies,
+        key=lambda pharmacy: pharmacy.distance_km or float("inf"),
+    )
+
+
+async def _seed_dhaka_pharmacies_if_empty(db: AsyncSession) -> None:
+    count = await db.scalar(select(func.count()).select_from(Pharmacy))
+    if count:
+        return
+    db.add_all(
+        [
+            Pharmacy(
+                id=uuid.uuid4(),
+                name=f"Sample pharmacy - {area}",
+                owner_id=None,
+                address=address,
+                area=area,
+                city="Dhaka",
+                phone=None,
+                opening_hours="Sample hours",
+                is_active=True,
+                is_verified=False,
+                latitude=float(latitude),
+                longitude=float(longitude),
+                location=func.ST_SetSRID(
+                    func.ST_MakePoint(float(longitude), float(latitude)),
+                    4326,
+                ),
+            )
+            for area, latitude, longitude, address in _DHAKA_SAMPLE_PHARMACIES
+        ]
+    )
+    await db.commit()
+
+
+async def _database_fallback_pharmacies(
+    db: AsyncSession,
+    lat: float,
+    lng: float,
+) -> list[PharmacyResponse]:
+    result = await db.execute(
+        select(Pharmacy)
+        .where(Pharmacy.is_active.is_(True))
+        .order_by(Pharmacy.area.asc(), Pharmacy.name.asc())
+    )
+    pharmacies = []
+    for pharmacy in result.scalars().all():
+        latitude = (
+            float(pharmacy.latitude) if pharmacy.latitude is not None else None
+        )
+        longitude = (
+            float(pharmacy.longitude) if pharmacy.longitude is not None else None
+        )
+        is_partner = pharmacy.owner_id is not None or pharmacy.is_verified
+        pharmacies.append(
+            PharmacyResponse(
+                id=str(pharmacy.id),
+                name=pharmacy.name,
+                address=pharmacy.address,
+                area=pharmacy.area,
+                city=pharmacy.city,
+                phone=pharmacy.phone,
+                is_active=pharmacy.is_active,
+                is_verified=pharmacy.is_verified,
+                latitude=latitude,
+                longitude=longitude,
+                distance_km=(
+                    _distance_km(lat, lng, latitude, longitude)
+                    if latitude is not None and longitude is not None
+                    else None
+                ),
+                source="partner" if is_partner else "sample",
+                status_badge=(
+                    "Partner pharmacy" if is_partner else "Sample data"
+                ),
+            )
+        )
+    return sorted(
+        pharmacies,
+        key=lambda pharmacy: (
+            pharmacy.distance_km
+            if pharmacy.distance_km is not None
+            else float("inf")
+        ),
+    )
 
 
 def _profile_response(pharmacy: Pharmacy) -> MyPharmacyResponse:
@@ -323,34 +441,54 @@ async def find_nearby_pharmacies(
         ORDER BY distance_km ASC
         """
     )
-    result = await db.execute(
-        query,
-        {
-            "lat": lat,
-            "lng": lng,
-            "radius_meters": radius_meters,
-        },
-    )
     local_pharmacies = []
     partner_count = 0
-    for row in result.mappings().all():
-        data = dict(row)
-        owner_id = data.pop("owner_id", None)
-        is_partner = owner_id is not None or bool(data["is_verified"])
-        partner_count += int(is_partner)
-        data["source"] = "partner" if is_partner else "sample"
-        data["status_badge"] = (
-            "Partner pharmacy" if is_partner else "Sample data"
+    try:
+        result = await db.execute(
+            query,
+            {
+                "lat": lat,
+                "lng": lng,
+                "radius_meters": radius_meters,
+            },
         )
-        local_pharmacies.append(PharmacyResponse.model_validate(data))
+        for row in result.mappings().all():
+            data = dict(row)
+            owner_id = data.pop("owner_id", None)
+            is_partner = owner_id is not None or bool(data["is_verified"])
+            partner_count += int(is_partner)
+            data["source"] = "partner" if is_partner else "sample"
+            data["status_badge"] = (
+                "Partner pharmacy" if is_partner else "Sample data"
+            )
+            local_pharmacies.append(PharmacyResponse.model_validate(data))
+    except SQLAlchemyError as error:
+        logger.warning("Geospatial pharmacy query failed: %s", error)
+        await db.rollback()
+
+    if not local_pharmacies:
+        try:
+            await _seed_dhaka_pharmacies_if_empty(db)
+            local_pharmacies = await _database_fallback_pharmacies(
+                db,
+                lat,
+                lng,
+            )
+        except SQLAlchemyError as error:
+            logger.warning("Database pharmacy fallback failed: %s", error)
+            await db.rollback()
 
     osm_pharmacies = []
     if partner_count < MIN_PARTNER_COUNT:
-        osm_pharmacies = await _fetch_osm_pharmacies(
-            lat,
-            lng,
-            radius_meters,
-        )
+        try:
+            osm_pharmacies = await _fetch_osm_pharmacies(
+                lat,
+                lng,
+                radius_meters,
+            )
+        except (httpx.HTTPError, TimeoutError, ValueError) as error:
+            logger.warning("OpenStreetMap pharmacy lookup failed: %s", error)
+            osm_pharmacies = []
         partner_locations = [
             pharmacy
             for pharmacy in local_pharmacies
@@ -380,6 +518,9 @@ async def find_nearby_pharmacies(
             )
             if osm_pharmacy.distance_km <= radius_km:
                 local_pharmacies.append(osm_pharmacy)
+
+    if not local_pharmacies:
+        local_pharmacies = _sample_pharmacies(lat, lng)
 
     pharmacies = sorted(
         local_pharmacies,

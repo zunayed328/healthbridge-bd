@@ -48,6 +48,7 @@ import 'package:healthbridge_bd/shared/theme/app_theme_controller.dart';
 import 'package:healthbridge_bd/shared/widgets/list_state.dart';
 import 'package:healthbridge_bd/shared/widgets/live_location_map.dart';
 import 'package:healthbridge_bd/shared/widgets/api_connectivity_banner.dart';
+import 'package:healthbridge_bd/shared/widgets/glass_components.dart';
 import 'package:healthbridge_bd/shared/localization/app_locale_controller.dart';
 
 void main() {
@@ -75,7 +76,7 @@ void main() {
     );
   });
 
-  testWidgets('Registration shows bilingual Bangladesh phone validation',
+  testWidgets('Registration language toggle localizes phone validation',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -84,6 +85,8 @@ void main() {
       ),
     );
 
+    await tester.tap(find.text('বাংলা'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), 'Sample Patient');
     await tester.enterText(
         find.byType(TextFormField).at(1), 'patient@example.com');
@@ -94,12 +97,30 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text(
-        'বাংলাদেশের বৈধ মোবাইল নম্বর দিন / '
-        'Enter a valid Bangladesh mobile number',
-      ),
+      find.text('Enter a valid Bangladesh mobile number'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Root back button navigates to the home route',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        routes: {
+          '/home': (_) => const Scaffold(body: Text('Home route')),
+        },
+        home: Scaffold(
+          appBar: AppBar(leading: const HealthBridgeBackButton()),
+          body: const Text('Current route'),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Home route'), findsOneWidget);
+    expect(find.text('Current route'), findsNothing);
   });
 
   test('Haversine distance and sample location use the Mirpur-1 fallback', () {
@@ -954,7 +975,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sample medicine'), findsOneWidget);
     await tester.enterText(
-      find.byType(TextField),
+      find.byType(TextField).last,
       'Sample delivery address',
     );
     await tester.ensureVisible(find.text('অর্ডার করুন · Place order'));
@@ -1017,7 +1038,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ডেমো নির্বাচন'), findsOneWidget);
-    expect(find.text('ইমেইল দিয়ে প্রবেশ করুন / Sign in with email'),
+    expect(find.text('ইমেইল দিয়ে প্রবেশ করুন'),
         findsOneWidget);
     expect(find.textContaining('Google দিয়ে এগিয়ে যান'), findsNothing);
   });
@@ -1036,7 +1057,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('Enter the 6-digit code sent to your email'),
+      find.textContaining('ইমেইলে পাঠানো ৬ সংখ্যার OTP লিখুন'),
       findsOneWidget,
     );
     expect(find.text('যাচাই করুন'), findsOneWidget);
@@ -1572,6 +1593,9 @@ class _MockDemoService extends DemoService {
     String deliveryMethod = 'pickup',
     String paymentMethod = 'sslcommerz',
     String? deliveryAddress,
+    String? contactPhone,
+    double? latitude,
+    double? longitude,
   }) async {
     createdOrder = {
       'pharmacy_id': pharmacyId,
@@ -1580,6 +1604,9 @@ class _MockDemoService extends DemoService {
       'delivery_method': deliveryMethod,
       'payment_method': paymentMethod,
       'delivery_address': deliveryAddress,
+      'contact_phone': contactPhone,
+      'latitude': latitude,
+      'longitude': longitude,
     };
     return {'id': 'sample-order'};
   }

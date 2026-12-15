@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 
 import '../../core/services/clinical_service.dart';
 import '../../shared/theme/app_colors.dart';
@@ -146,7 +147,10 @@ class _DoctorOnboardingScreenState extends State<DoctorOnboardingScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('ডাক্তার প্রোফাইল / Doctor profile')),
+        appBar: AppBar(
+          leading: const HealthBridgeBackButton(),
+          title: const Text('ডাক্তার প্রোফাইল / Doctor profile'),
+        ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : Form(

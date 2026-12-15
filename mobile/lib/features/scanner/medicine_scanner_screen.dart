@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/services/scanner_service.dart';
 import '../../shared/theme/app_colors.dart';
@@ -245,6 +246,7 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: const Text(
           'Medicine Scanner',
           style: TextStyle(fontWeight: FontWeight.bold),

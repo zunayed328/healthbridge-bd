@@ -124,17 +124,33 @@ async def init_sslcommerz_payment(
             status_code=422,
             detail="Add a phone number to your account before checkout",
         )
-    payment = PaymentTransaction(
-        user_id=current_user.id,
-        target_type=payload.target_type,
-        target_id=payload.target_id,
-        amount=amount,
-        tran_id=f"HB{uuid.uuid4().hex[:30].upper()}",
-        status="pending",
-        mode=mode,
-    )
+    payment = None
+    if payload.target_type == "order":
+        payment = await db.scalar(
+            select(PaymentTransaction)
+            .where(
+                PaymentTransaction.user_id == current_user.id,
+                PaymentTransaction.target_type == "order",
+                PaymentTransaction.target_id == payload.target_id,
+                PaymentTransaction.status == "pending",
+                PaymentTransaction.mode == "order_pending",
+            )
+            .with_for_update()
+        )
+    if payment is None:
+        payment = PaymentTransaction(
+            user_id=current_user.id,
+            target_type=payload.target_type,
+            target_id=payload.target_id,
+            amount=amount,
+            tran_id=f"HB{uuid.uuid4().hex[:30].upper()}",
+            status="pending",
+            mode=mode,
+        )
+        db.add(payment)
+    else:
+        payment.mode = mode
     target.payment_status = "initiated"
-    db.add(payment)
     await db.commit()
     await db.refresh(payment)
 

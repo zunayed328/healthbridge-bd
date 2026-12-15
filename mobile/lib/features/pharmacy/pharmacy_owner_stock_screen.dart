@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 
 import '../../core/services/inventory_service.dart';
 import '../../core/services/medicine_service.dart';
@@ -108,6 +109,7 @@ class _PharmacyOwnerStockScreenState extends State<PharmacyOwnerStockScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: const Text('স্টক / Pharmacy stock'),
         actions: [
           IconButton(

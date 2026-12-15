@@ -71,6 +71,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
+          leading: const HealthBridgeBackButton(),
           title: const Text('ই-প্রেসক্রিপশন / E-Prescriptions'),
           actions: [
             IconButton(
@@ -288,6 +289,7 @@ class _PrescriptionStockScreenState extends State<PrescriptionStockScreen> {
     final medicines = _data?['medicines'] as List<dynamic>? ?? [];
     return Scaffold(
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: const Text('নিকটস্থ স্টক / Nearby stock'),
         actions: [
           IconButton(

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import '../../core/utils/csv_download_stub.dart'
     if (dart.library.html) '../../core/utils/csv_download_web.dart'
     as csv_download;
@@ -26,7 +27,18 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
   @override
   void initState() {
     super.initState();
+    DemoService.orderRevision.addListener(_onOrdersChanged);
     _load();
+  }
+
+  void _onOrdersChanged() {
+    if (mounted) _load();
+  }
+
+  @override
+  void dispose() {
+    DemoService.orderRevision.removeListener(_onOrdersChanged);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -42,7 +54,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
           _DemoTransaction(
             title: 'ওষুধ অর্ডার · Medicine order',
             amount: (order['total'] as num?)?.toInt() ?? 0,
-            status: order['status']?.toString() ?? 'unknown',
+            status: order['payment_status']?.toString() ?? 'unknown',
             date: DateTime.tryParse(order['created_at']?.toString() ?? ''),
             source: 'অর্ডার / Order',
           ),
@@ -98,6 +110,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
     final total = visible.fold<int>(0, (sum, item) => sum + item.amount);
     return Scaffold(
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: const Text('পেমেন্ট ইতিহাস / Payment history'),
         actions: [
           if (kIsWeb)

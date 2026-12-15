@@ -1,18 +1,32 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 
-/// Frosted iOS-style translucent card with backdrop blur, hairline white border,
-/// soft ambient shadow, and optional tactile spring press scale animation.
+class HealthBridgeBackButton extends StatelessWidget {
+  const HealthBridgeBackButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: 'Back',
+        icon: const Icon(Icons.arrow_back),
+        onPressed: () {
+          final navigator = Navigator.of(context, rootNavigator: true);
+          if (navigator.canPop()) {
+            navigator.pop();
+          } else {
+            navigator.pushNamedAndRemoveUntil('/home', (_) => false);
+          }
+        },
+      );
+}
+
 class GlassCard extends StatefulWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry? margin;
   final double borderRadius;
-  final double blurSigma;
   final Color? tintColor;
   final Color? borderColor;
   final Gradient? gradient;
@@ -30,7 +44,6 @@ class GlassCard extends StatefulWidget {
     this.padding = const EdgeInsets.all(16),
     this.margin,
     this.borderRadius = 20,
-    this.blurSigma = 14,
     this.tintColor,
     this.borderColor,
     this.gradient,
@@ -74,13 +87,13 @@ class _GlassCardState extends State<GlassCard> {
         [
           BoxShadow(
             color: AppColors.slateInk.withValues(alpha: isDark ? 0.28 : 0.06),
-            blurRadius: 24,
+            blurRadius: 16,
             spreadRadius: 0,
-            offset: const Offset(0, 10),
+            offset: const Offset(0, 6),
           ),
           BoxShadow(
             color: AppColors.primaryTeal.withValues(alpha: isDark ? 0.08 : 0.04),
-            blurRadius: 10,
+            blurRadius: 8,
             offset: const Offset(0, 2),
           ),
         ];
@@ -117,23 +130,17 @@ class _GlassCardState extends State<GlassCard> {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(
-            sigmaX: widget.blurSigma,
-            sigmaY: widget.blurSigma,
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: widget.gradient == null ? resolvedTint : null,
-              gradient: widget.gradient,
-              borderRadius: radius,
-              border: Border.all(
-                color: resolvedBorder,
-                width: 1,
-              ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: widget.gradient == null ? resolvedTint : null,
+            gradient: widget.gradient,
+            borderRadius: radius,
+            border: Border.all(
+              color: resolvedBorder,
+              width: 1,
             ),
-            child: content,
           ),
+          child: content,
         ),
       ),
     );

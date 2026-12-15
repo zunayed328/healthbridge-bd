@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'api_service.dart';
 
 class DemoDoctor {
@@ -139,6 +140,8 @@ class DemoNotification {
 }
 
 class DemoService {
+  static final ValueNotifier<int> orderRevision = ValueNotifier(0);
+
   final Dio _dio = ApiService().dio;
 
   Future<List<DemoDoctor>> getDoctors({double? lat, double? lng}) async {
@@ -371,9 +374,12 @@ class DemoService {
     String deliveryMethod = 'pickup',
     String paymentMethod = 'sslcommerz',
     String? deliveryAddress,
+    String? contactPhone,
+    double? latitude,
+    double? longitude,
   }) async {
     final response = await _dio.post(
-      '/demo/orders',
+      '/orders',
       data: {
         'pharmacy_id': pharmacyId,
         'items': items,
@@ -381,13 +387,17 @@ class DemoService {
         'delivery_method': deliveryMethod,
         'payment_method': paymentMethod,
         'delivery_address': deliveryAddress,
+        'contact_phone': contactPhone,
+        'latitude': latitude,
+        'longitude': longitude,
       },
     );
+    orderRevision.value++;
     return Map<String, dynamic>.from(response.data as Map);
   }
 
   Future<List<Map<String, dynamic>>> getOrders() async {
-    final response = await _dio.get('/demo/orders');
+    final response = await _dio.get('/orders');
     final items = response.data['orders'] as List<dynamic>? ?? [];
     return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
   }

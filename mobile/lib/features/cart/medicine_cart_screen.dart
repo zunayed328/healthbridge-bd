@@ -1,9 +1,14 @@
+import 'package:flutter/services.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/services/auth_service.dart';
 import '../../core/services/demo_service.dart';
 import '../../core/services/inventory_service.dart';
+import '../../core/services/location_service.dart';
 import '../../core/services/medicine_cart_service.dart';
 import '../../core/services/payment_service.dart';
+import '../../core/utils/api_error_message.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
@@ -27,27 +32,106 @@ class MedicineCartScreen extends StatefulWidget {
 
 class _MedicineCartScreenState extends State<MedicineCartScreen> {
   final _addressController = TextEditingController();
+  final _phoneController = TextEditingController(
+    text: AuthService.profile.value?['phone_number']?.toString() ?? '',
+  );
   late final _service = widget.service ?? DemoService();
   late final _inventory = widget.inventoryService ?? InventoryService();
+  final _locationService = LocationService();
   String _deliveryMethod = 'delivery';
   String _paymentMethod = 'cod';
   bool _checkingOut = false;
+  bool _locating = false;
+  UserLocation? _capturedLocation;
   String? _error;
 
   @override
   void initState() {
     super.initState();
     medicineCartService.addListener(_onCartChanged);
+    AuthService.profile.addListener(_onProfileChanged);
   }
 
   void _onCartChanged() {
     if (mounted) setState(() {});
   }
 
+  void _onProfileChanged() {
+    if (_phoneController.text.trim().isEmpty) {
+      _phoneController.text =
+          AuthService.profile.value?['phone_number']?.toString() ?? '';
+    }
+  }
+
+  String _coordinates(UserLocation location) =>
+      '${location.latitude.toStringAsFixed(5)}, '
+      '${location.longitude.toStringAsFixed(5)}';
+
+  Future<void> _useCurrentLocation() async {
+    setState(() {
+      _locating = true;
+      _error = null;
+    });
+    try {
+      final location = await _locationService.getUserLocation();
+      var address = location.isSample
+          ? 'Mirpur, Dhaka (${_coordinates(location)})'
+          : 'Location (${_coordinates(location)})';
+      if (!location.isSample) {
+        try {
+          final placemarks = await Geocoding().placemarkFromCoordinates(
+            location.latitude,
+            location.longitude,
+          );
+          if (placemarks.isNotEmpty) {
+            final place = placemarks.first;
+            final parts = [
+              place.name,
+              place.street,
+              place.subLocality,
+              place.locality,
+              place.administrativeArea,
+            ]
+                .whereType<String>()
+                .map((part) => part.trim())
+                .where((part) => part.isNotEmpty)
+                .toSet()
+                .toList();
+            if (parts.isNotEmpty) {
+              address = '${parts.join(', ')} (${_coordinates(location)})';
+            }
+          }
+        } on PlatformException {
+          address = 'Location (${_coordinates(location)})';
+        } on MissingPluginException {
+          address = 'Location (${_coordinates(location)})';
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _capturedLocation = location;
+        _addressController.text = address;
+      });
+      if (location.isSample) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'লাইভ লোকেশন পাওয়া যায়নি · Using sample Mirpur location',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
   @override
   void dispose() {
     medicineCartService.removeListener(_onCartChanged);
+    AuthService.profile.removeListener(_onProfileChanged);
     _addressController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
@@ -106,7 +190,8 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
     final items = medicineCartService.items;
     if (items.isEmpty) return;
     if (_deliveryMethod == 'delivery' &&
-        _addressController.text.trim().isEmpty) {
+        _addressController.text.trim().length < 3 &&
+        _capturedLocation == null) {
       setState(
           () => _error = 'ডেলিভারির ঠিকানা লিখুন · Enter a delivery address');
       return;
@@ -144,9 +229,24 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
         deliveryAddress: _deliveryMethod == 'delivery'
             ? _addressController.text.trim()
             : null,
+        contactPhone: _phoneController.text.trim().isEmpty
+            ? null
+            : _phoneController.text.trim(),
+        latitude:
+            _deliveryMethod == 'delivery' ? _capturedLocation?.latitude : null,
+        longitude:
+            _deliveryMethod == 'delivery' ? _capturedLocation?.longitude : null,
       );
       await medicineCartService.clear();
       if (!mounted) return;
+      final orderId = order['id']?.toString() ?? '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'অর্ডার তৈরি হয়েছে · Order placed · ID: $orderId',
+          ),
+        ),
+      );
       if (_paymentMethod == 'sslcommerz') {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -159,17 +259,17 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
             ),
           ),
         );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'অর্ডার তৈরি হয়েছে · Order placed · Cash on delivery',
-            ),
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = ApiErrorMessage.clean(
+            error,
+            fallback:
+                'অর্ডার তৈরি করা যায়নি · Could not place the order. Try again.',
           ),
         );
       }
-    } catch (error) {
-      if (mounted) setState(() => _error = 'অর্ডার তৈরি করা যায়নি · $error');
     } finally {
       if (mounted) setState(() => _checkingOut = false);
     }
@@ -191,7 +291,10 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
     final items = medicineCartService.items;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('কার্ট / Medicine cart')),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: const Text('কার্ট / Medicine cart'),
+      ),
       bottomNavigationBar: items.isEmpty
           ? null
           : SafeArea(
@@ -398,10 +501,45 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
                         if (_deliveryMethod == 'delivery') ...[
                           const SizedBox(height: 12),
                           TextField(
+                            controller: _phoneController,
+                            keyboardType: TextInputType.phone,
+                            decoration: const InputDecoration(
+                              labelText:
+                                  'যোগাযোগের ফোন · Contact phone number',
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
                             controller: _addressController,
                             maxLines: 2,
                             decoration: const InputDecoration(
                               labelText: 'ডেলিভারির ঠিকানা · Delivery address',
+                            ),
+                            onChanged: (_) {
+                              if (_capturedLocation != null) {
+                                setState(() => _capturedLocation = null);
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: OutlinedButton.icon(
+                              onPressed:
+                                  _locating ? null : _useCurrentLocation,
+                              icon: _locating
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.my_location),
+                              label: const Text(
+                                'বর্তমান লাইভ লোকেশন ব্যবহার করুন · '
+                                'Use Current Live Location',
+                              ),
                             ),
                           ),
                         ],

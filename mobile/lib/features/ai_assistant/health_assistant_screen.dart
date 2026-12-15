@@ -94,6 +94,7 @@ class _HealthAssistantScreenState extends State<HealthAssistantScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: Row(
           children: [
             Container(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/widgets/glass_components.dart';
 import '../../shared/localization/app_strings.dart';
 
 class OrdersScreen extends StatefulWidget {
@@ -21,7 +22,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
   @override
   void initState() {
     super.initState();
+    DemoService.orderRevision.addListener(_onOrdersChanged);
     _load();
+  }
+
+  void _onOrdersChanged() {
+    if (mounted) _load();
+  }
+
+  @override
+  void dispose() {
+    DemoService.orderRevision.removeListener(_onOrdersChanged);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -44,7 +56,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(AppStrings.text(context, 'orders.title'))),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: Text(AppStrings.text(context, 'orders.title')),
+      ),
       body: ListStateView(
         loading: _loading,
         error: _error,

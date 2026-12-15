@@ -589,6 +589,7 @@ async def test_patient_role_cannot_update_pharmacy_inventory():
 @pytest.mark.anyio
 async def test_demo_order_creation_requires_no_real_payment():
     db = AsyncMock()
+    db.add = Mock()
     user = SimpleNamespace(id="bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")
 
     from app.api.v1.demo import OrderCreate

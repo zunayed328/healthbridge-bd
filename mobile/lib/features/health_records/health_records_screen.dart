@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
@@ -230,6 +231,7 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
+          leading: const HealthBridgeBackButton(),
           title: Text(AppStrings.text(context, 'records.title')),
           actions: [
             PopupMenuButton<String>(

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../constants/api_constants.dart';
+import '../utils/api_error_message.dart';
 import 'api_service.dart';
 import 'location_service.dart';
 
@@ -235,7 +236,13 @@ class PharmacyService {
               .compareTo(b.distanceKm ?? double.infinity),
         );
     } on DioException catch (error) {
-      throw Exception('Failed to load pharmacies: ${error.message}');
+      throw Exception(
+        ApiErrorMessage.fromDio(
+          error,
+          fallback:
+              'কাছের ফার্মেসি লোড করা যায়নি · Could not load nearby pharmacies',
+        ),
+      );
     }
   }
 }

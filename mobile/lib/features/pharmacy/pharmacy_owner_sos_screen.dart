@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/services/demo_service.dart';
@@ -95,7 +96,10 @@ class _PharmacyOwnerSosScreenState extends State<PharmacyOwnerSosScreen> {
         .whereType<Map<String, dynamic>>()
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('SOS ও রক্ত / SOS and blood')),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: const Text('SOS ও রক্ত / SOS and blood'),
+      ),
       body: ListStateView(
         loading: _loading,
         error: _error,

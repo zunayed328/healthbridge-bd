@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 
 import '../../core/services/auth_service.dart';
 
@@ -93,6 +94,7 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: const Text('পাসওয়ার্ড রিসেট / Reset password'),
       ),
       body: ListView(

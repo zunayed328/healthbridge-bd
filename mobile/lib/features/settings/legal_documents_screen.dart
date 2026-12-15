@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 
 enum LegalDocumentType { privacy, terms, medicalDisclaimer }
 
@@ -65,7 +66,10 @@ class LegalDocumentScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_title)),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: Text(_title),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

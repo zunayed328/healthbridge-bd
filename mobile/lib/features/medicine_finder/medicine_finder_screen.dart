@@ -114,6 +114,7 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: Text(
           'ওষুধ খুঁজুন / Medicine finder',
           style: theme.textTheme.titleLarge,

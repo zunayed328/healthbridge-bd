@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/services/inventory_service.dart';
@@ -168,6 +169,7 @@ class _PrescriptionScanDemoScreenState
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: const Text(
           'প্রেসক্রিপশন স্ক্যান (ডেমো) / Prescription scan (demo)',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),

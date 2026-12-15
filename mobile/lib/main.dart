@@ -48,6 +48,16 @@ class HealthBridgeApp extends StatelessWidget {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: themeMode,
+          routes: {
+            '/home': (_) {
+              final profile = AuthService.profile.value;
+              final roleData = profile == null ? null : profile['role'];
+              final role = roleData is Map
+                  ? roleData['name']?.toString() ?? 'patient'
+                  : 'patient';
+              return MainNavigation(role: role);
+            },
+          },
           locale: Locale(appLocaleController.languageCode),
           supportedLocales: const [Locale('bn'), Locale('en')],
           localizationsDelegates: const [

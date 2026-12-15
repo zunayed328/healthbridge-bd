@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../core/services/inventory_service.dart';
@@ -132,7 +133,10 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
   Widget build(BuildContext context) {
     final medicine = widget.medicine;
     return Scaffold(
-      appBar: AppBar(title: const Text('ওষুধের বিবরণ / Medicine details')),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: const Text('ওষুধের বিবরণ / Medicine details'),
+      ),
       body: Column(
         children: [
           Padding(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
@@ -110,6 +111,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         : _notifications.where((item) => item.category == _filter).toList();
     return Scaffold(
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: const Text('নোটিফিকেশন / Notifications'),
         actions: [
           TextButton(

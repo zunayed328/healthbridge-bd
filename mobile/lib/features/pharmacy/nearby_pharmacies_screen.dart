@@ -6,6 +6,7 @@ import '../../core/services/inventory_service.dart';
 import '../../core/services/location_service.dart';
 import '../../core/services/medicine_service.dart';
 import '../../core/services/pharmacy_service.dart';
+import '../../core/utils/api_error_message.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/list_state.dart';
@@ -86,8 +87,11 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
         } catch (error) {
           if (!mounted) return;
           setState(() {
-            _alternativesError =
-                error.toString().replaceFirst('Exception: ', '');
+            _alternativesError = ApiErrorMessage.clean(
+              error,
+              fallback:
+                  'বিকল্প ওষুধ লোড করা যায়নি · Could not load alternatives',
+            );
             _alternativesLoading = false;
           });
         }
@@ -105,7 +109,8 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
 
       final inventoryResults = await Future.wait(
         pharmacies.map((pharmacy) async {
-          if (pharmacy.source == 'unverified_osm') {
+          if (pharmacy.source == 'unverified_osm' ||
+              pharmacy.id.startsWith('sample:')) {
             return (pharmacy.id, null, null);
           }
           try {
@@ -116,7 +121,11 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
             return (
               pharmacy.id,
               null,
-              error.toString().replaceFirst('Exception: ', ''),
+              ApiErrorMessage.clean(
+                error,
+                fallback:
+                    'স্টক তথ্য লোড করা যায়নি · Could not load stock details',
+              ),
             );
           }
         }),
@@ -143,7 +152,11 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('Exception: ', '');
+        _error = ApiErrorMessage.clean(
+          error,
+          fallback:
+              'কাছের ফার্মেসি লোড করা যায়নি · Could not load nearby pharmacies',
+        );
         _isLoading = false;
       });
     }
@@ -210,10 +223,12 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
           ),
         );
       }
-    } on Exception catch (error) {
+    } on Exception {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('মানচিত্র খোলা যায়নি · $error')),
+        const SnackBar(
+          content: Text('মানচিত্র খোলা যায়নি · Could not open maps'),
+        ),
       );
     }
   }
@@ -224,6 +239,7 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
     final pharmacies = _filteredPharmacies;
     return Scaffold(
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: const Text(
           'কাছের ফার্মেসি / Nearby pharmacies',
           style: TextStyle(fontWeight: FontWeight.bold),

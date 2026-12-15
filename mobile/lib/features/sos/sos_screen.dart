@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/demo_service.dart';
 import '../../core/services/location_service.dart';
@@ -97,7 +98,10 @@ class _SosScreenState extends State<SosScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(AppStrings.text(context, 'sos.title'))),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: Text(AppStrings.text(context, 'sos.title')),
+      ),
       body: Column(
         children: [
           Padding(

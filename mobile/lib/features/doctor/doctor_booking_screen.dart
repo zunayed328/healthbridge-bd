@@ -78,7 +78,10 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
     final now = DateTime.now();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('ডাক্তার ও বুকিং / Doctor & booking')),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: const Text('ডাক্তার ও বুকিং / Doctor & booking'),
+      ),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(

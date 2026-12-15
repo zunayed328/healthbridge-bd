@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../core/services/auth_service.dart';
+import '../../shared/localization/app_locale_controller.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
+import '../../shared/widgets/app_locale_toggle.dart';
 import 'otp_demo_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -22,6 +24,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _isLoading = false;
   bool _obscurePassword = true;
   String? _error;
+
+  bool get _isBengali => appLocaleController.languageCode == 'bn';
+
+  String _text(String bengali, String english) =>
+      _isBengali ? bengali : english;
+
+  @override
+  void initState() {
+    super.initState();
+    appLocaleController.addListener(_onLocaleChanged);
+  }
+
+  void _onLocaleChanged() {
+    if (mounted) setState(() {});
+  }
 
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
@@ -74,6 +91,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   void dispose() {
+    appLocaleController.removeListener(_onLocaleChanged);
     _fullNameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
@@ -84,7 +102,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create account')),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: Text(_text('অ্যাকাউন্ট তৈরি', 'Create account')),
+        actions: const [AppLocaleToggle()],
+      ),
       body: ResponsivePageContainer(
         child: SafeArea(
           child: SingleChildScrollView(
@@ -96,12 +118,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 children: [
                   _buildHeader(),
                   const SizedBox(height: 14),
-                  const GlassNotificationBanner.info(
+                  GlassNotificationBanner.info(
                     icon: Icons.admin_panel_settings_outlined,
-                    message:
-                        'ডাক্তার ও ফার্মেসি অ্যাকাউন্ট প্রশাসক থেকে নিতে হবে · '
-                        'Doctor and Pharmacy accounts are provisioned by an administrator.',
-                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    message: _text(
+                      'ডাক্তার ও ফার্মেসি অ্যাকাউন্ট প্রশাসকের মাধ্যমে তৈরি হয়।',
+                      'Doctor and Pharmacy accounts are provisioned by an administrator.',
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   GlassCard(
@@ -171,14 +197,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Join HealthBridge BD',
+                      _text('HealthBridge BD-তে যোগ দিন', 'Join HealthBridge BD'),
                       style: theme.textTheme.headlineSmall?.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
-                      'রোগী অ্যাকাউন্ট তৈরি করুন / Create your patient account',
+                      _text(
+                        'আপনার রোগী অ্যাকাউন্ট তৈরি করুন',
+                        'Create your patient account',
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: Colors.white.withValues(alpha: 0.90),
                       ),
@@ -198,12 +227,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
       controller: _fullNameController,
       textCapitalization: TextCapitalization.words,
       textInputAction: TextInputAction.next,
-      decoration: const InputDecoration(
-        labelText: 'Full Name',
-        prefixIcon: Icon(Icons.person_outline),
+      decoration: InputDecoration(
+        labelText: _text('পূর্ণ নাম', 'Full name'),
+        prefixIcon: const Icon(Icons.person_outline),
       ),
       validator: (value) {
-        if ((value?.trim() ?? '').isEmpty) return 'Enter your full name';
+        if ((value?.trim() ?? '').isEmpty) {
+          return _text('আপনার পূর্ণ নাম লিখুন', 'Enter your full name');
+        }
         return null;
       },
     );
@@ -214,14 +245,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
       controller: _emailController,
       keyboardType: TextInputType.emailAddress,
       textInputAction: TextInputAction.next,
-      decoration: const InputDecoration(
-        labelText: 'Email',
-        prefixIcon: Icon(Icons.email_outlined),
+      decoration: InputDecoration(
+        labelText: _text('ইমেইল', 'Email'),
+        prefixIcon: const Icon(Icons.email_outlined),
       ),
       validator: (value) {
         final email = value?.trim() ?? '';
-        if (email.isEmpty) return 'Enter your email';
-        if (!email.contains('@')) return 'Enter a valid email';
+        if (email.isEmpty) return _text('ইমেইল লিখুন', 'Enter your email');
+        if (!email.contains('@')) {
+          return _text('সঠিক ইমেইল লিখুন', 'Enter a valid email');
+        }
         return null;
       },
     );
@@ -232,17 +265,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
       controller: _phoneController,
       keyboardType: TextInputType.phone,
       textInputAction: TextInputAction.next,
-      decoration: const InputDecoration(
-        labelText: 'মোবাইল নম্বর / Mobile number',
-        prefixIcon: Icon(Icons.phone_outlined),
+      decoration: InputDecoration(
+        labelText: _text('মোবাইল নম্বর', 'Mobile number'),
+        prefixIcon: const Icon(Icons.phone_outlined),
       ),
       validator: (value) {
         try {
           AuthService.normalizeBangladeshPhone(value ?? '');
           return null;
         } on Exception {
-          return 'বাংলাদেশের বৈধ মোবাইল নম্বর দিন / '
-              'Enter a valid Bangladesh mobile number';
+          return _text(
+            'বাংলাদেশের বৈধ মোবাইল নম্বর দিন',
+            'Enter a valid Bangladesh mobile number',
+          );
         }
       },
     );
@@ -255,10 +290,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       textInputAction: TextInputAction.done,
       onFieldSubmitted: (_) => _register(),
       decoration: InputDecoration(
-        labelText: 'Password',
+        labelText: _text('পাসওয়ার্ড', 'Password'),
         prefixIcon: const Icon(Icons.lock_outline),
         suffixIcon: IconButton(
-          tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+          tooltip: _obscurePassword
+              ? _text('পাসওয়ার্ড দেখুন', 'Show password')
+              : _text('পাসওয়ার্ড লুকান', 'Hide password'),
           icon: Icon(
             _obscurePassword
                 ? Icons.visibility_outlined
@@ -272,9 +309,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
       ),
       validator: (value) {
-        if ((value ?? '').isEmpty) return 'Enter a password';
+        if ((value ?? '').isEmpty) {
+          return _text('পাসওয়ার্ড লিখুন', 'Enter a password');
+        }
         if ((value ?? '').length < 6) {
-          return 'Password must be at least 6 characters';
+          return _text(
+            'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে',
+            'Password must be at least 6 characters',
+          );
         }
         return null;
       },
@@ -293,7 +335,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 color: Colors.white,
               ),
             )
-          : const Text('Register'),
+          : Text(_text('নিবন্ধন করুন', 'Register')),
     );
   }
 
@@ -303,14 +345,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
-          'Already have an account?',
+          _text('আগে থেকেই অ্যাকাউন্ট আছে?', 'Already have an account?'),
           style: theme.textTheme.bodySmall,
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text(
-            'Login',
-            style: TextStyle(color: AppColors.primaryTeal),
+          child: Text(
+            _text('প্রবেশ', 'Login'),
+            style: const TextStyle(color: AppColors.primaryTeal),
           ),
         ),
       ],

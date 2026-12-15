@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 
 import '../../core/services/admin_service.dart';
 import '../../shared/theme/app_colors.dart';
@@ -95,6 +96,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
+          leading: const HealthBridgeBackButton(),
           title: const Text('প্রতিবেদন পর্যালোচনা / Report review'),
           actions: [
             IconButton(

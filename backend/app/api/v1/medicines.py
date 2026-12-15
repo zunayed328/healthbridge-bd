@@ -5,7 +5,7 @@ from typing import Optional
 from geoalchemy2.functions import ST_DWithin, ST_Distance, ST_MakePoint, ST_SetSRID
 from geoalchemy2.types import Geography
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import cast, func, or_, select
+from sqlalchemy import case, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -59,7 +59,7 @@ async def _search_medicines(
 ):
     query = select(MedicineCatalog).where(MedicineCatalog.is_active.is_(True))
     if q is not None:
-        search = f"%{q}%"
+        search = f"%{q.strip()}%"
         query = query.where(
             or_(
                 MedicineCatalog.brand_name.ilike(search),
@@ -72,11 +72,33 @@ async def _search_medicines(
     )
     total = count_result.scalar() or 0
 
+    ordering = [
+        MedicineCatalog.brand_name.asc(),
+        MedicineCatalog.generic_name.asc(),
+        MedicineCatalog.id.asc(),
+    ]
+    if q is not None:
+        normalized_query = func.lower(q.strip())
+        ordering.insert(
+            0,
+            case(
+                (
+                    func.lower(MedicineCatalog.brand_name) == normalized_query,
+                    0,
+                ),
+                (
+                    func.lower(MedicineCatalog.brand_name).like(
+                        normalized_query.concat("%")
+                    ),
+                    1,
+                ),
+                else_=2,
+            ),
+        )
+
     result = await db.execute(
         query.order_by(
-            MedicineCatalog.brand_name.asc(),
-            MedicineCatalog.generic_name.asc(),
-            MedicineCatalog.id.asc(),
+            *ordering,
         )
         .offset(offset)
         .limit(limit)

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/localization/app_locale_controller.dart';
 import '../../shared/localization/app_strings.dart';
@@ -170,7 +171,10 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(AppStrings.text(context, 'blood.title'))),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: Text(AppStrings.text(context, 'blood.title')),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

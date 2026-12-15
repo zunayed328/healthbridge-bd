@@ -89,6 +89,7 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: const Text('অর্ডার / Pharmacy orders'),
         actions: [
           IconButton(

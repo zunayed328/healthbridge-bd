@@ -216,7 +216,7 @@ async def test_order_placement_assigns_pharmacy_and_increments_daily_orders():
         db,
     )
 
-    order = db.add.call_args.args[0]
+    order = db.add.call_args_list[0].args[0]
     assert isinstance(order, MedicineOrder)
     assert order.user_id == user_id
     assert order.pharmacy_id == pharmacy_id

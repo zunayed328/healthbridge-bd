@@ -66,14 +66,16 @@ class LoginRequest(BaseModel):
 class UserProfileUpdate(BaseModel):
     full_name: str | None = Field(default=None, max_length=255)
     phone: str | None = Field(default=None, max_length=20)
+    phone_number: str | None = Field(default=None, max_length=20)
     address: str | None = Field(default=None, max_length=2000)
     blood_group: str | None = Field(default=None, max_length=10)
     allergies: str | None = Field(default=None, max_length=2000)
     emergency_contact: str | None = Field(default=None, max_length=30)
+    avatar_url: str | None = Field(default=None, max_length=500)
 
-    @field_validator("phone")
+    @field_validator("phone", "phone_number")
     @classmethod
-    def normalize_phone(cls, value: str | None) -> str | None:
+    def normalize_phone_number(cls, value: str | None) -> str | None:
         if value is None or not value.strip():
             return None
         phone = value.strip()

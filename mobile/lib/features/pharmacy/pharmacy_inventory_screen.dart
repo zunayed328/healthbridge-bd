@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import '../../core/services/inventory_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
@@ -89,6 +90,7 @@ class _PharmacyInventoryScreenState extends State<PharmacyInventoryScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

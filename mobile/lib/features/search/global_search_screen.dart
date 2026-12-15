@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/services/global_search_service.dart';
 import '../../shared/theme/app_colors.dart';
@@ -88,7 +89,10 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        appBar: AppBar(title: const Text('অনুসন্ধান / Search')),
+        appBar: AppBar(
+          leading: const HealthBridgeBackButton(),
+          title: const Text('অনুসন্ধান / Search'),
+        ),
         body: Column(
           children: [
             Padding(

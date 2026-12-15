@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import '../../core/services/demo_service.dart';
 
 class DoctorFeedbackScreen extends StatefulWidget {
@@ -30,7 +31,10 @@ class _DoctorFeedbackScreenState extends State<DoctorFeedbackScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('ডাক্তারের মতামত')),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: const Text('ডাক্তারের মতামত'),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

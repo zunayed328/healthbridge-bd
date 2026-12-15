@@ -50,6 +50,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final stats = _stats;
     return Scaffold(
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: const Text('অ্যাডমিন ওভারভিউ / Admin overview'),
         actions: [
           IconButton(

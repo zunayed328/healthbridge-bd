@@ -72,6 +72,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: Text(AppStrings.text(context, 'activity.title')),
         actions: [
           IconButton(

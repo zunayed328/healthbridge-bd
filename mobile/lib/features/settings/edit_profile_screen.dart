@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/demo_service.dart';
+import '../../core/utils/api_error_message.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
@@ -83,21 +84,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           entry.key:
               entry.value.text.trim().isEmpty ? null : entry.value.text.trim(),
       };
+      final authPayload = Map<String, dynamic>.from(payload);
+      authPayload['phone_number'] = authPayload.remove('phone');
       final updated = widget.service == null
-          ? await _auth.updateProfile(payload)
+          ? await _auth.updateProfile(authPayload)
           : await _service.updateProfile({
               ...payload,
               'name': payload['full_name'],
             });
       if (!mounted) return;
-      _profile = updated;
+      setState(() => _profile = updated);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('প্রোফাইল সংরক্ষিত · Profile saved')),
       );
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('প্রোফাইল সংরক্ষণ করা যায়নি')),
+        SnackBar(
+          content: Text(
+            ApiErrorMessage.clean(
+              error,
+              fallback:
+                  'প্রোফাইল সংরক্ষণ করা যায়নি · Could not save profile',
+            ),
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -142,7 +153,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final avatarUrl = AuthService.mediaUrl(_profile['avatar_url']?.toString());
 
     return Scaffold(
-      appBar: AppBar(title: const Text('প্রোফাইল সম্পাদনা / Edit profile')),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: const Text('প্রোফাইল সম্পাদনা / Edit profile'),
+      ),
       body: ResponsivePageContainer(
         child: _loading
             ? const Center(child: CircularProgressIndicator())

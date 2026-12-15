@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -189,6 +190,7 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: Text(
           _isNewProfile
               ? 'ফার্মেসি নিবন্ধন / Register pharmacy'

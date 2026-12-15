@@ -113,7 +113,7 @@ class AuthService {
 
   Future<Map<String, dynamic>> updateProfile(
       Map<String, dynamic> profile) async {
-    final response = await _api.dio.put('/users/me', data: profile);
+    final response = await _api.dio.patch('/auth/me', data: profile);
     final user = Map<String, dynamic>.from(response.data as Map);
     AuthService.profile.value = user;
     return user;

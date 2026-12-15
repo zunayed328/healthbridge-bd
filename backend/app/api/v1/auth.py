@@ -22,6 +22,7 @@ from app.schemas.user import (
     RegistrationResponse,
     Token,
     UserCreate,
+    UserProfileUpdate,
     UserResponse,
 )
 from app.core.dependencies import get_current_user
@@ -202,6 +203,35 @@ async def login(
 async def get_me(
     current_user: User = Depends(get_current_user),
 ):
+    return current_user
+
+
+@router.patch("/me", response_model=UserResponse)
+async def update_me(
+    payload: UserProfileUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    changes = payload.model_dump(exclude_unset=True)
+    has_phone_number = "phone_number" in changes
+    has_phone = "phone" in changes
+    phone_number = changes.pop("phone_number", None)
+    phone = changes.pop("phone", None)
+    if has_phone_number or has_phone:
+        current_user.phone_number = (
+            phone_number if has_phone_number else phone
+        )
+    for field, value in changes.items():
+        setattr(current_user, field, value)
+    try:
+        await db.commit()
+    except IntegrityError as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Phone number is already registered",
+        ) from error
+    await db.refresh(current_user)
     return current_user
 
 

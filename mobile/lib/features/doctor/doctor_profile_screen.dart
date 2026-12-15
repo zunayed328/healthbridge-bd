@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
@@ -32,7 +33,10 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
   Widget build(BuildContext context) {
     final doctor = widget.doctor;
     return Scaffold(
-      appBar: AppBar(title: const Text('Doctor profile')),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: const Text('Doctor profile'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

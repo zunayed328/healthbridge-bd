@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import '../../shared/localization/app_locale_controller.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
+import '../../shared/widgets/app_locale_toggle.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/utils/api_error_message.dart';
 import '../prescription/prescription_scan_demo_screen.dart';
 import 'otp_demo_screen.dart';
 import 'register_screen.dart';
@@ -21,10 +24,26 @@ class _LoginScreenState extends State<LoginScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   late final _authService = widget.authService ?? AuthService();
-  String _selectedRole = 'রোগী';
+  String _selectedRole = 'patient';
+
+  bool get _isBengali => appLocaleController.languageCode == 'bn';
+
+  String _text(String bengali, String english) =>
+      _isBengali ? bengali : english;
+
+  @override
+  void initState() {
+    super.initState();
+    appLocaleController.addListener(_onLocaleChanged);
+  }
+
+  void _onLocaleChanged() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
+    appLocaleController.removeListener(_onLocaleChanged);
     _phoneController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -41,21 +60,28 @@ class _LoginScreenState extends State<LoginScreen> {
       final role = user['role'] is Map
           ? (user['role']['name']?.toString() ?? 'patient')
           : 'patient';
-      const selectedRoles = {
-        'রোগী': 'patient',
-        'ডাক্তার': 'doctor',
-        'ফার্মেসি': 'pharmacy',
-        'অ্যাডমিন': 'admin',
-      };
-      if (role != selectedRoles[_selectedRole]) {
+      if (role != _selectedRole) {
         await _authService.logout();
-        throw Exception('এই অ্যাকাউন্টের ভূমিকা নির্বাচনের সাথে মেলে না');
+        throw Exception(
+          _text(
+            'এই অ্যাকাউন্টের ভূমিকা নির্বাচনের সাথে মেলে না',
+            'This account does not match the selected role',
+          ),
+        );
       }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          content: Text(
+            ApiErrorMessage.clean(
+              error,
+              fallback: _text(
+                'প্রবেশ করা যায়নি। আবার চেষ্টা করুন।',
+                'Could not sign in. Please try again.',
+              ),
+            ),
+          ),
         ),
       );
       return;
@@ -109,6 +135,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final isDark = theme.brightness == Brightness.dark;
     return Row(
       children: [
+        const HealthBridgeBackButton(),
         Container(
           width: 42,
           height: 42,
@@ -147,12 +174,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ],
         ),
         const Spacer(),
-        const StatusPillBadge(
-          label: 'বাং | EN',
-          type: StatusPillType.verified,
-          icon: Icons.translate_rounded,
-          compact: true,
-        ),
+        const AppLocaleToggle(),
       ],
     );
   }
@@ -184,7 +206,10 @@ class _LoginScreenState extends State<LoginScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'আপনার স্বাস্থ্য আমাদের দায়িত্ব',
+                  _text(
+                    'আপনার স্বাস্থ্য আমাদের দায়িত্ব',
+                    'Your health is our responsibility',
+                  ),
                   style: theme.textTheme.titleMedium?.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
@@ -192,7 +217,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'ডিজিটাল স্বাস্থ্য কার্ড প্ল্যাটফর্ম · মুহূর্তেই প্রেসক্রিপশন ও অ্যাপয়েন্টমেন্ট',
+                  _text(
+                    'ডিজিটাল স্বাস্থ্য কার্ড প্ল্যাটফর্ম · মুহূর্তেই প্রেসক্রিপশন ও অ্যাপয়েন্টমেন্ট',
+                    'Digital health card platform · prescriptions and appointments in one place',
+                  ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: Colors.white.withValues(alpha: 0.90),
                   ),
@@ -206,11 +234,14 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildInfoBanner() {
-    return const GlassNotificationBanner.success(
+    return GlassNotificationBanner.success(
       icon: Icons.verified_user_outlined,
-      title: 'ডিজিটাল স্বাস্থ্য কার্ড প্ল্যাটফর্ম',
-      message: 'মুহূর্তেই প্রেসক্রিপশন ও অ্যাপয়েন্টমেন্ট এক ছাতার নিচে',
-      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      title: _text('ডিজিটাল স্বাস্থ্য কার্ড প্ল্যাটফর্ম', 'Digital health card'),
+      message: _text(
+        'মুহূর্তেই প্রেসক্রিপশন ও অ্যাপয়েন্টমেন্ট এক ছাতার নিচে',
+        'Prescriptions and appointments in one place',
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
     );
   }
 
@@ -219,14 +250,14 @@ class _LoginScreenState extends State<LoginScreen> {
     return Row(
       children: [
         Text(
-          'আপনি কে? / Select role',
+          _text('আপনি কে?', 'Select your role'),
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(width: 9),
-        const StatusPillBadge(
-          label: 'ডেমো নির্বাচন',
+        StatusPillBadge(
+          label: _text('ডেমো নির্বাচন', 'Sample roles'),
           type: StatusPillType.verified,
           showDot: false,
           compact: true,
@@ -236,11 +267,31 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildRoleSelector() {
-    const roles = [
-      ('রোগী', 'স্বাস্থ্যসেবা নিন', Icons.person_outline_rounded),
-      ('ডাক্তার', 'পরামর্শ দিন', Icons.medical_services_outlined),
-      ('ফার্মেসি', 'ওষুধ সরবরাহ', Icons.local_pharmacy_outlined),
-      ('অ্যাডমিন', 'পর্যালোচনা', Icons.admin_panel_settings_outlined),
+    final roles = [
+      (
+        'patient',
+        _text('রোগী', 'Patient'),
+        _text('স্বাস্থ্যসেবা নিন', 'Get care'),
+        Icons.person_outline_rounded,
+      ),
+      (
+        'doctor',
+        _text('ডাক্তার', 'Doctor'),
+        _text('পরামর্শ দিন', 'Provide care'),
+        Icons.medical_services_outlined,
+      ),
+      (
+        'pharmacy',
+        _text('ফার্মেসি', 'Pharmacy'),
+        _text('ওষুধ সরবরাহ', 'Supply medicine'),
+        Icons.local_pharmacy_outlined,
+      ),
+      (
+        'admin',
+        _text('অ্যাডমিন', 'Admin'),
+        _text('পর্যালোচনা', 'Review'),
+        Icons.admin_panel_settings_outlined,
+      ),
     ];
 
     return LayoutBuilder(
@@ -252,9 +303,9 @@ class _LoginScreenState extends State<LoginScreen> {
             SizedBox(
               width: (constraints.maxWidth - 10) / 2,
               child: _RoleCard(
-                label: role.$1,
-                subtitle: role.$2,
-                icon: role.$3,
+                label: role.$2,
+                subtitle: role.$3,
+                icon: role.$4,
                 selected: _selectedRole == role.$1,
                 onTap: () => setState(() => _selectedRole = role.$1),
               ),
@@ -283,7 +334,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'ইমেইল দিয়ে প্রবেশ করুন / Sign in with email',
+                  _text('ইমেইল দিয়ে প্রবেশ করুন', 'Sign in with email'),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -293,7 +344,10 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'আপনার নিবন্ধিত ইমেইল ও পাসওয়ার্ড দিন। OTP একটি ডেমো কোড।',
+            _text(
+              'আপনার নিবন্ধিত ইমেইল ও পাসওয়ার্ড দিন। OTP একটি ডেমো কোড।',
+              'Enter your registered email and password. OTP is a demo code.',
+            ),
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 14),
@@ -301,14 +355,16 @@ class _LoginScreenState extends State<LoginScreen> {
             controller: _phoneController,
             keyboardType: TextInputType.emailAddress,
             style: theme.textTheme.bodyLarge,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               counterText: '',
-              prefixIcon: Icon(Icons.email_outlined),
-              hintText: 'নিবন্ধিত ইমেইল / email@example.com',
+              prefixIcon: const Icon(Icons.email_outlined),
+              hintText: _text('নিবন্ধিত ইমেইল', 'Registered email'),
             ),
             validator: (value) {
               final email = value?.trim() ?? '';
-              if (!email.contains('@')) return 'সঠিক ইমেইল দিন';
+              if (!email.contains('@')) {
+                return _text('সঠিক ইমেইল দিন', 'Enter a valid email');
+              }
               return null;
             },
           ),
@@ -316,12 +372,14 @@ class _LoginScreenState extends State<LoginScreen> {
           TextFormField(
             controller: _passwordController,
             obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'পাসওয়ার্ড / Password',
-              prefixIcon: Icon(Icons.lock_outline),
+            decoration: InputDecoration(
+              labelText: _text('পাসওয়ার্ড', 'Password'),
+              prefixIcon: const Icon(Icons.lock_outline),
             ),
             validator: (value) =>
-                (value == null || value.isEmpty) ? 'পাসওয়ার্ড দিন' : null,
+                (value == null || value.isEmpty)
+                    ? _text('পাসওয়ার্ড দিন', 'Enter your password')
+                    : null,
           ),
           const SizedBox(height: 10),
           Row(
@@ -333,7 +391,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(width: 6),
               Text(
-                'OTP একটি ডেমো কোড',
+                _text('OTP একটি ডেমো কোড', 'OTP is a demo code'),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: isDark ? Colors.white70 : AppColors.slateMuted,
                 ),
@@ -343,12 +401,12 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: _sendOtp,
-            child: const Row(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('OTP পাঠান'),
-                SizedBox(width: 8),
-                Icon(Icons.arrow_forward_rounded, size: 19),
+                Text(_text('OTP পাঠান', 'Send OTP')),
+                const SizedBox(width: 8),
+                const Icon(Icons.arrow_forward_rounded, size: 19),
               ],
             ),
           ),
@@ -372,7 +430,7 @@ class _LoginScreenState extends State<LoginScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              'নতুন? এখনই অ্যাকাউন্ট তৈরি করুন',
+              _text('নতুন? এখনই অ্যাকাউন্ট তৈরি করুন', 'New? Create an account'),
               style: theme.textTheme.labelLarge?.copyWith(
                 color: AppColors.primaryTeal,
               ),
@@ -415,14 +473,14 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'ই-প্রেসক্রিপশন',
+              _text('ই-প্রেসক্রিপশন', 'E-Prescriptions'),
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
             ),
           ),
-          const StatusPillBadge(
-            label: 'ডেমো',
+          StatusPillBadge(
+            label: _text('নমুনা', 'Sample'),
             type: StatusPillType.pending,
             showDot: false,
             compact: true,
@@ -434,7 +492,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _buildFooter() {
     final theme = Theme.of(context);
-    const labels = ['ব্যবহারের শর্তাবলী', 'গোপনীয়তা নীতি', 'সাহায্য কেন্দ্র'];
+    final labels = _isBengali
+        ? ['ব্যবহারের শর্তাবলী', 'গোপনীয়তা নীতি', 'সাহায্য কেন্দ্র']
+        : ['Terms of use', 'Privacy policy', 'Help center'];
     return Column(
       children: [
         Wrap(

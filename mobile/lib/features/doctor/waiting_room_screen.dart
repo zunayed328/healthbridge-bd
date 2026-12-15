@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
 import 'demo_video_call_screen.dart';
@@ -20,7 +21,10 @@ class _WaitingRoomScreenState extends State<WaitingRoomScreen> {
   Widget build(BuildContext context) {
     final appointment = widget.appointment;
     return Scaffold(
-      appBar: AppBar(title: const Text('অপেক্ষার কক্ষ / Waiting room')),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: const Text('অপেক্ষার কক্ষ / Waiting room'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

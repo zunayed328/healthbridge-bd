@@ -92,6 +92,7 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
+          leading: const HealthBridgeBackButton(),
           title: const Text('ডাক্তার ডেমো ওয়ার্কস্পেস / Doctor workspace'),
           actions: [
             IconButton(

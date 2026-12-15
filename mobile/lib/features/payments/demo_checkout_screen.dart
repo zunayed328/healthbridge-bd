@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
 
@@ -27,7 +28,10 @@ class _DemoCheckoutScreenState extends State<DemoCheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('ডেমো চেকআউট')),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: const Text('ডেমো চেকআউট'),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -122,7 +126,10 @@ class DemoPaymentSuccessScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('পেমেন্ট সফল')),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: const Text('পেমেন্ট সফল'),
+      ),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 
 import '../../core/services/clinical_service.dart';
 import '../../core/services/medicine_service.dart';
@@ -122,6 +123,7 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
+          leading: const HealthBridgeBackButton(),
           title: const Text('E-Prescription'),
         ),
         body: ListView(

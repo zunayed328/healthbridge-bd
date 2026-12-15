@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import '../../core/services/triage_service.dart';
 import '../../shared/theme/app_colors.dart';
 
@@ -61,6 +62,7 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: const Text('Symptom Checker',
             style: TextStyle(fontWeight: FontWeight.bold)),
       ),

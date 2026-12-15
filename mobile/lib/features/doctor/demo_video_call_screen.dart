@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
 
@@ -43,6 +44,7 @@ class _DemoVideoCallScreenState extends State<DemoVideoCallScreen> {
     return Scaffold(
       backgroundColor: AppColors.primaryDark,
       appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
         title: const Text('ডেমো ভিডিও কল / Demo video call'),
       ),
       body: SafeArea(

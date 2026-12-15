@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/widgets/glass_components.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/services/payment_service.dart';
@@ -116,7 +117,10 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
     final sandbox =
         mode == 'sandbox_simulation' || mode == 'sslcommerz_sandbox';
     return Scaffold(
-      appBar: AppBar(title: const Text('চেকআউট / Checkout')),
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: const Text('চেকআউট / Checkout'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
