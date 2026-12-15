@@ -64,6 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   bool _loggingIn = false;
+  bool _obscurePassword = true;
 
   Future<void> _login() async {
     if (!_formKey.currentState!.validate() || _loggingIn) return;
@@ -408,11 +409,25 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 10),
           TextFormField(
             controller: _passwordController,
-            obscureText: true,
+            obscureText: _obscurePassword,
             onFieldSubmitted: (_) => _login(),
             decoration: InputDecoration(
               labelText: _text('পাসওয়ার্ড', 'Password'),
               prefixIcon: const Icon(Icons.lock_outline),
+              suffixIcon: IconButton(
+                key: const ValueKey('login.toggle_password'),
+                tooltip: _obscurePassword
+                    ? _text('পাসওয়ার্ড দেখুন', 'Show password')
+                    : _text('পাসওয়ার্ড লুকান', 'Hide password'),
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+                onPressed: () {
+                  setState(() => _obscurePassword = !_obscurePassword);
+                },
+              ),
             ),
             validator: (value) =>
                 (value == null || value.isEmpty)

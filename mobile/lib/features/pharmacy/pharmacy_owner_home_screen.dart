@@ -1,7 +1,9 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../shared/widgets/glass_components.dart';
 
 import '../../core/services/demo_service.dart';
+import '../../core/utils/api_error_message.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
 
@@ -44,8 +46,19 @@ class _PharmacyOwnerHomeScreenState extends State<PharmacyOwnerHomeScreen> {
       });
     } catch (error) {
       if (!mounted) return;
+      final isNotFound = (error is DioException &&
+              error.response?.statusCode == 404) ||
+          error.toString().toLowerCase().contains('no pharmacy is assigned');
       setState(() {
-        _error = error.toString().replaceFirst('Exception: ', '');
+        if (isNotFound) {
+          _dashboard = null;
+          _error = null;
+        } else {
+          _error = ApiErrorMessage.clean(
+            error,
+            fallback: 'ড্যাশবোর্ড লোড করা যায়নি · Could not load dashboard',
+          );
+        }
         _loading = false;
       });
     }
@@ -72,9 +85,12 @@ class _PharmacyOwnerHomeScreenState extends State<PharmacyOwnerHomeScreen> {
       body: ListStateView(
         loading: _loading,
         error: _error,
-        isEmpty: false,
+        isEmpty: !_loading &&
+            _error == null &&
+            !(pharmacy is Map && today is Map),
         onRetry: _load,
-        emptyMessage: '',
+        emptyMessage:
+            'কোনো ফার্মেসি প্রোফাইল নেই · No pharmacy profile yet',
         child: pharmacy is Map && today is Map
             ? ListView(
                 padding: const EdgeInsets.all(16),

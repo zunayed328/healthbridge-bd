@@ -37,17 +37,42 @@ def _profile_payload(profile: DoctorProfile) -> dict:
     }
 
 
+async def ensure_default_doctor_profile(
+    db: AsyncSession,
+    user: User,
+) -> DoctorProfile:
+    """Return existing doctor profile for user, or create a default pending one."""
+    profile = await db.scalar(
+        select(DoctorProfile).where(DoctorProfile.user_id == user.id)
+    )
+    if profile is not None:
+        return profile
+
+    bmdc_code = f"PENDING-{str(user.id)[:8].upper()}"
+    profile = DoctorProfile(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        bmdc_registration_number=bmdc_code,
+        specialty="General Medicine",
+        qualifications="MBBS",
+        chamber_address="Mirpur-1, Dhaka",
+        consultation_fee=500,
+        available_time_slots=["Sat-Thu 10:00-13:00", "Sat-Thu 17:00-21:00"],
+        verification_status="pending_admin_review",
+    )
+    db.add(profile)
+    await db.commit()
+    await db.refresh(profile)
+    return profile
+
+
 @router.get("/my-profile")
 async def get_my_doctor_profile(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     _require_doctor(current_user)
-    profile = await db.scalar(
-        select(DoctorProfile).where(DoctorProfile.user_id == current_user.id)
-    )
-    if profile is None:
-        raise HTTPException(status_code=404, detail="Doctor profile not found")
+    profile = await ensure_default_doctor_profile(db, current_user)
     return _profile_payload(profile)
 
 

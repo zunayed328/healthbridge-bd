@@ -1,6 +1,8 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/services/demo_service.dart';
+import '../../core/utils/api_error_message.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/list_state.dart';
@@ -42,8 +44,19 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
       });
     } catch (error) {
       if (!mounted) return;
+      final isNotFound = (error is DioException &&
+              error.response?.statusCode == 404) ||
+          error.toString().toLowerCase().contains('no pharmacy is assigned');
       setState(() {
-        _error = error.toString().replaceFirst('Exception: ', '');
+        if (isNotFound) {
+          _orders = [];
+          _error = null;
+        } else {
+          _error = ApiErrorMessage.clean(
+            error,
+            fallback: 'অর্ডার লোড করা যায়নি · Could not load orders',
+          );
+        }
         _loading = false;
       });
     }

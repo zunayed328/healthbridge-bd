@@ -291,9 +291,30 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
               if (_location != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
                     children: [
-                      Expanded(child: Text(_location!.label)),
+                      Text(_location!.label),
+                      TextButton.icon(
+                        onPressed: () async {
+                          final loc = await _locationService
+                              .resolveLocationInteractive(context);
+                          if (!mounted) return;
+                          setState(() {
+                            _location = loc;
+                            _locationFuture = Future.value(loc);
+                            _availability =
+                                _loadAtCurrentLocation(_locationFuture!);
+                            _alternatives =
+                                _loadAlternativesAtCurrentLocation(
+                                    _locationFuture!);
+                          });
+                        },
+                        icon: const Icon(Icons.my_location_rounded, size: 18),
+                        label: const Text('Locate Me / আমার অবস্থান'),
+                      ),
                       TextButton.icon(
                         onPressed: _refreshArea,
                         icon: const Icon(Icons.refresh_rounded, size: 18),

@@ -65,14 +65,19 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
     super.dispose();
   }
 
-  Future<void> _loadPharmacies({UserLocation? overrideLocation}) async {
+  Future<void> _loadPharmacies({
+    UserLocation? overrideLocation,
+    bool promptIfDenied = false,
+  }) async {
     setState(() {
       _isLoading = true;
       _error = null;
     });
     try {
-      final location =
-          overrideLocation ?? await _locationService.getUserLocation();
+      final location = overrideLocation ??
+          (promptIfDenied && mounted
+              ? await _locationService.resolveLocationInteractive(context)
+              : await _locationService.getUserLocation());
       if (!mounted) return;
       setState(() => _location = location);
       if (widget.medicine != null) {
@@ -346,12 +351,55 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
                   padding: const EdgeInsets.all(12),
                   children: [
                     _buildMap(pharmacies),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: _searchCurrentMapArea,
-                        icon: const Icon(Icons.refresh_rounded, size: 18),
-                        label: const Text('Search this area / রিফ্রেশ'),
+                    SizedBox(
+                      height: 40,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                              ),
+                              onPressed: () =>
+                                  _loadPharmacies(promptIfDenied: true),
+                              icon: const Icon(Icons.my_location_rounded,
+                                  size: 16),
+                              label: const Text('Locate Me / আমার অবস্থান'),
+                            ),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                              ),
+                              onPressed: _location == null
+                                  ? null
+                                  : () => LocationService.shareLocation(
+                                        context,
+                                        _location!,
+                                      ),
+                              icon: const Icon(Icons.share_location_rounded,
+                                  size: 16),
+                              label: const Text(
+                                  'Share Location / লোকেশন শেয়ার'),
+                            ),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                              ),
+                              onPressed: _searchCurrentMapArea,
+                              icon:
+                                  const Icon(Icons.refresh_rounded, size: 16),
+                              label:
+                                  const Text('Search this area / রিফ্রেশ'),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     if (widget.medicine != null) ...[

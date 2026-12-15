@@ -1258,6 +1258,51 @@ void main() {
     expect(find.byKey(const ValueKey('pharmacy-owner-navigation')),
         findsOneWidget);
   });
+
+  testWidgets('LoginScreen toggles password visibility on tap',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: LoginScreen(authService: _MockAuthService()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final toggle = find.byKey(const ValueKey('login.toggle_password'));
+    expect(toggle, findsOneWidget);
+    final passwordFieldBefore =
+        tester.widget<TextField>(find.byType(TextField).at(1));
+    expect(passwordFieldBefore.obscureText, isTrue);
+
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+
+    final passwordFieldAfter =
+        tester.widget<TextField>(find.byType(TextField).at(1));
+    expect(passwordFieldAfter.obscureText, isFalse);
+  });
+
+  testWidgets('NearbyPharmaciesScreen exposes Locate Me and Share Location actions',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: NearbyPharmaciesScreen(
+          pharmacyService: _NearbyMockPharmacyService(),
+          inventoryService: _NearbyMockInventoryService(),
+          locationService: _MockLocationService(),
+          medicineService: _NearbyMockMedicineService(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Locate Me / আমার অবস্থান'), findsOneWidget);
+    expect(find.text('Share Location / লোকেশন শেয়ার'), findsOneWidget);
+    expect(find.text('Search this area / রিফ্রেশ'), findsOneWidget);
+  });
 }
 
 Future<void> _pumpMainNavigation(WidgetTester tester) async {

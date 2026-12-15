@@ -296,6 +296,7 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
                                 child: TextField(
                                   controller: _controllers[index],
                                   focusNode: _focusNodes[index],
+                                  obscureText: false,
                                   textAlign: TextAlign.center,
                                   maxLength: 1,
                                   keyboardType: TextInputType.number,
@@ -304,7 +305,9 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
                                   ],
                                   style: theme.textTheme.titleLarge?.copyWith(
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.primaryTealDark,
+                                    color: theme.brightness == Brightness.dark
+                                        ? Colors.white
+                                        : AppColors.primaryTealDark,
                                   ),
                                   decoration:
                                       const InputDecoration(counterText: ''),

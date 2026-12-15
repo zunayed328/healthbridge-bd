@@ -1,8 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../shared/widgets/glass_components.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/services/demo_service.dart';
+import '../../core/utils/api_error_message.dart';
 import '../../shared/widgets/list_state.dart';
 
 class PharmacyOwnerSosScreen extends StatefulWidget {
@@ -40,8 +42,19 @@ class _PharmacyOwnerSosScreenState extends State<PharmacyOwnerSosScreen> {
       });
     } catch (error) {
       if (!mounted) return;
+      final isNotFound = (error is DioException &&
+              error.response?.statusCode == 404) ||
+          error.toString().toLowerCase().contains('no pharmacy is assigned');
       setState(() {
-        _error = error.toString().replaceFirst('Exception: ', '');
+        if (isNotFound) {
+          _dashboard = {'incoming_sos': [], 'incoming_blood': []};
+          _error = null;
+        } else {
+          _error = ApiErrorMessage.clean(
+            error,
+            fallback: 'SOS তথ্য লোড করা যায়নি · Could not load SOS requests',
+          );
+        }
         _loading = false;
       });
     }

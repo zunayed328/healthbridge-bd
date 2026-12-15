@@ -1,8 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../shared/widgets/glass_components.dart';
 
 import '../../core/services/inventory_service.dart';
 import '../../core/services/medicine_service.dart';
+import '../../core/utils/api_error_message.dart';
 import '../../shared/widgets/list_state.dart';
 
 class PharmacyOwnerStockScreen extends StatefulWidget {
@@ -49,8 +51,19 @@ class _PharmacyOwnerStockScreenState extends State<PharmacyOwnerStockScreen> {
       });
     } catch (error) {
       if (!mounted) return;
+      final isNotFound = (error is DioException &&
+              error.response?.statusCode == 404) ||
+          error.toString().toLowerCase().contains('no pharmacy is assigned');
       setState(() {
-        _error = error.toString().replaceFirst('Exception: ', '');
+        if (isNotFound) {
+          _items = [];
+          _error = null;
+        } else {
+          _error = ApiErrorMessage.clean(
+            error,
+            fallback: 'স্টক লোড করা যায়নি · Could not load inventory',
+          );
+        }
         _loading = false;
       });
     }

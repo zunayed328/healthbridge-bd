@@ -44,7 +44,47 @@ from app.schemas.owner_features import (
 router = APIRouter(prefix="/pharmacy-owner", tags=["Pharmacy owner"])
 
 
-async def _owned_pharmacy(db: AsyncSession, user: User) -> Pharmacy:
+async def ensure_default_pharmacy(db: AsyncSession, user: User) -> Pharmacy:
+    """Return existing pharmacy owned by user, or create a default active one."""
+    pharmacy = (
+        await db.execute(
+            select(Pharmacy)
+            .where(Pharmacy.owner_id == user.id)
+            .order_by(Pharmacy.id)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if pharmacy is not None:
+        return pharmacy
+
+    owner_name = (getattr(user, "full_name", None) or "").strip() or "Owner"
+    pharmacy = Pharmacy(
+        id=uuid.uuid4(),
+        owner_id=user.id,
+        name=f"{owner_name}'s Pharmacy",
+        address="Mirpur-1, Dhaka",
+        area="Mirpur-1",
+        city="Dhaka",
+        phone=getattr(user, "phone_number", None),
+        opening_hours="09:00-22:00",
+        is_active=True,
+        is_verified=True,
+        latitude=23.8041,
+        longitude=90.4152,
+        location=func.ST_SetSRID(func.ST_MakePoint(90.4152, 23.8041), 4326),
+    )
+    db.add(pharmacy)
+    await db.commit()
+    await db.refresh(pharmacy)
+    return pharmacy
+
+
+async def _owned_pharmacy(
+    db: AsyncSession,
+    user: User,
+    *,
+    auto_provision: bool = False,
+) -> Pharmacy:
     if not user.role or user.role.name not in ("pharmacy", "pharmacy_owner"):
         raise HTTPException(status_code=403, detail="Pharmacy owner role required")
     pharmacy = (
@@ -56,6 +96,8 @@ async def _owned_pharmacy(db: AsyncSession, user: User) -> Pharmacy:
         )
     ).scalar_one_or_none()
     if pharmacy is None:
+        if auto_provision:
+            return await ensure_default_pharmacy(db, user)
         raise HTTPException(status_code=404, detail="No pharmacy is assigned to this account")
     return pharmacy
 
@@ -79,7 +121,7 @@ async def get_owner_profile(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    pharmacy = await _owned_pharmacy(db, current_user)
+    pharmacy = await _owned_pharmacy(db, current_user, auto_provision=True)
     return _pharmacy_profile(pharmacy)
 
 
@@ -89,7 +131,7 @@ async def update_owner_profile(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    pharmacy = await _owned_pharmacy(db, current_user)
+    pharmacy = await _owned_pharmacy(db, current_user, auto_provision=True)
     updates = payload.model_dump(exclude_unset=True)
     if any(updates.get(field) is None for field in ("name", "city") if field in updates):
         raise HTTPException(status_code=422, detail="Pharmacy name and city cannot be empty")
@@ -131,7 +173,7 @@ async def search_owner_catalog(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await _owned_pharmacy(db, current_user)
+    await _owned_pharmacy(db, current_user, auto_provision=True)
     query = select(MedicineCatalog).where(MedicineCatalog.is_active.is_(True))
     if q is not None:
         search = f"%{q.strip()}%"
@@ -190,7 +232,7 @@ async def list_owner_inventory(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    pharmacy = await _owned_pharmacy(db, current_user)
+    pharmacy = await _owned_pharmacy(db, current_user, auto_provision=True)
     rows = (
         await db.execute(
             select(PharmacyInventory, MedicineCatalog)
@@ -218,7 +260,7 @@ async def get_owner_inventory_item(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    pharmacy = await _owned_pharmacy(db, current_user)
+    pharmacy = await _owned_pharmacy(db, current_user, auto_provision=True)
     row = (
         await db.execute(
             select(PharmacyInventory, MedicineCatalog)
@@ -244,7 +286,7 @@ async def update_owner_inventory_item(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    pharmacy = await _owned_pharmacy(db, current_user)
+    pharmacy = await _owned_pharmacy(db, current_user, auto_provision=True)
     return await update_pharmacy_inventory(
         pharmacy.id,
         InventoryUpdateRequest(
@@ -269,7 +311,7 @@ async def list_owner_orders(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    pharmacy = await _owned_pharmacy(db, current_user)
+    pharmacy = await _owned_pharmacy(db, current_user, auto_provision=True)
     query = select(MedicineOrder).where(
         MedicineOrder.pharmacy_id == pharmacy.id
     )
@@ -312,7 +354,7 @@ async def _transition_owner_order(
     notification_title: str,
     notification_message: str,
 ) -> dict:
-    pharmacy = await _owned_pharmacy(db, current_user)
+    pharmacy = await _owned_pharmacy(db, current_user, auto_provision=True)
     order = (
         await db.execute(
             select(MedicineOrder)
@@ -400,7 +442,7 @@ async def get_owner_daily_analytics(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    pharmacy = await _owned_pharmacy(db, current_user)
+    pharmacy = await _owned_pharmacy(db, current_user, auto_provision=True)
     selected_day = day or datetime.now(timezone.utc).date()
     metric = (
         await db.execute(
@@ -424,7 +466,7 @@ async def get_dashboard(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    pharmacy = await _owned_pharmacy(db, current_user)
+    pharmacy = await _owned_pharmacy(db, current_user, auto_provision=True)
     today = datetime.now(timezone.utc).date()
     metric = (
         await db.execute(
@@ -534,7 +576,7 @@ async def accept_owner_sos(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    pharmacy = await _owned_pharmacy(db, current_user)
+    pharmacy = await _owned_pharmacy(db, current_user, auto_provision=True)
     alert = await db.get(SosAlert, alert_id)
     if alert is None:
         raise HTTPException(status_code=404, detail="SOS request not found")
@@ -575,7 +617,7 @@ async def accept_owner_blood(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await _owned_pharmacy(db, current_user)
+    await _owned_pharmacy(db, current_user, auto_provision=True)
     request = await db.get(BloodRequest, request_id)
     if request is None:
         raise HTTPException(status_code=404, detail="Blood request not found")

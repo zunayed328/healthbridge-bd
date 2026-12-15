@@ -73,7 +73,7 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
       _error = null;
     });
     try {
-      final location = await _locationService.getUserLocation();
+      final location = await _locationService.resolveLocationInteractive(context);
       var address = location.isSample
           ? 'Mirpur, Dhaka (${_coordinates(location)})'
           : 'Location (${_coordinates(location)})';
@@ -522,25 +522,48 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
                             },
                           ),
                           const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: OutlinedButton.icon(
-                              onPressed:
-                                  _locating ? null : _useCurrentLocation,
-                              icon: _locating
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.my_location),
-                              label: const Text(
-                                'বর্তমান লাইভ লোকেশন ব্যবহার করুন · '
-                                'Use Current Live Location',
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed:
+                                    _locating ? null : _useCurrentLocation,
+                                icon: _locating
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.my_location),
+                                label: const Text(
+                                  'বর্তমান লাইভ লোকেশন ব্যবহার করুন · '
+                                  'Use Current Live Location',
+                                ),
                               ),
-                            ),
+                              OutlinedButton.icon(
+                                onPressed: _locating
+                                    ? null
+                                    : () async {
+                                        final loc = _capturedLocation ??
+                                            await _locationService
+                                                .resolveLocationInteractive(
+                                                    context);
+                                        if (!mounted) return;
+                                        setState(() => _capturedLocation = loc);
+                                        await LocationService.shareLocation(
+                                          this.context,
+                                          loc,
+                                        );
+                                      },
+                                icon: const Icon(Icons.share_location_rounded),
+                                label: const Text(
+                                  'লোকেশন শেয়ার · Share Location',
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                         const SizedBox(height: 16),

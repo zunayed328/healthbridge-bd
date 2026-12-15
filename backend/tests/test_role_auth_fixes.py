@@ -166,3 +166,49 @@ async def test_pharmacy_endpoints_accept_both_pharmacy_and_pharmacy_owner():
         db = AsyncMock()
         db.execute.return_value = _Result(pharmacy)
         assert await _owned_pharmacy(db, user) is pharmacy
+
+
+@pytest.mark.anyio
+async def test_ensure_default_pharmacy_provisions_verified_dhaka_pharmacy():
+    from app.api.v1.pharmacy_owner import ensure_default_pharmacy
+
+    user = SimpleNamespace(
+        id=uuid.uuid4(),
+        full_name="Karim Uddin",
+        phone_number="+8801712345678",
+        role=SimpleNamespace(name="pharmacy_owner"),
+    )
+    db = AsyncMock()
+    db.add = Mock()
+    db.refresh = AsyncMock()
+    db.execute.return_value = _Result(None)
+
+    pharmacy = await ensure_default_pharmacy(db, user)
+
+    assert pharmacy.owner_id == user.id
+    assert pharmacy.name == "Karim Uddin's Pharmacy"
+    assert pharmacy.is_verified is True
+    assert float(pharmacy.latitude) == pytest.approx(23.8041)
+    assert float(pharmacy.longitude) == pytest.approx(90.4152)
+    db.commit.assert_awaited_once()
+
+
+@pytest.mark.anyio
+async def test_doctor_my_profile_auto_provisions_when_missing():
+    from app.api.v1.doctors import get_my_doctor_profile
+
+    user = SimpleNamespace(
+        id=uuid.uuid4(),
+        full_name="Dr. Rahman",
+        role=SimpleNamespace(name="doctor"),
+    )
+    db = AsyncMock()
+    db.scalar.return_value = None
+    db.add = Mock()
+    db.refresh = AsyncMock()
+
+    payload = await get_my_doctor_profile(user, db)
+
+    assert payload["user_id"] == str(user.id)
+    assert payload["verification_status"] == "pending_admin_review"
+    db.commit.assert_awaited_once()

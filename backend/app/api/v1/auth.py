@@ -99,6 +99,24 @@ _ROLE_DESCRIPTIONS = {
 }
 
 
+async def _ensure_role_profile(
+    db: AsyncSession,
+    user: User,
+    role_name: str | None,
+) -> None:
+    """Auto-provision a default pharmacy or doctor profile on real DB sessions."""
+    if not isinstance(db, AsyncSession):
+        return
+    if role_name in ("pharmacy", "pharmacy_owner"):
+        from app.api.v1.pharmacy_owner import ensure_default_pharmacy
+
+        await ensure_default_pharmacy(db, user)
+    elif role_name == "doctor":
+        from app.api.v1.doctors import ensure_default_doctor_profile
+
+        await ensure_default_doctor_profile(db, user)
+
+
 def _normalize_requested_role(raw_role: str | None) -> str | None:
     if raw_role is None:
         return None
@@ -185,6 +203,7 @@ async def register(
         .where(User.id == new_user_id)
     )
     new_user = result.scalar_one()
+    await _ensure_role_profile(db, new_user, requested_role)
 
     try:
         await _send_user_otp(new_user, code)
@@ -258,6 +277,7 @@ async def login(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="এই অ্যাকাউন্টটি অ্যাডমিন নয় / Admin privileges required",
         )
+    await _ensure_role_profile(db, user, actual_role)
     token = create_access_token({"sub": str(user.id)})
     return {"access_token": token, "token_type": "bearer", "role": actual_role}
 
