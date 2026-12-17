@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -21,6 +22,12 @@ class NearbyPharmaciesScreen extends StatefulWidget {
   final LocationService? locationService;
   final MedicineService? medicineService;
   final MedicineModel? medicine;
+  final Future<RouteResult> Function({
+    required double originLat,
+    required double originLng,
+    required double destLat,
+    required double destLng,
+  })? routeFetcher;
 
   const NearbyPharmaciesScreen({
     super.key,
@@ -29,6 +36,7 @@ class NearbyPharmaciesScreen extends StatefulWidget {
     this.locationService,
     this.medicineService,
     this.medicine,
+    this.routeFetcher,
   });
 
   @override
@@ -45,7 +53,12 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
   final Map<String, PharmacyInventoryData> _inventoryByPharmacy = {};
   final Map<String, String> _inventoryErrors = {};
   final MapController _mapController = MapController();
+  final ScrollController _listController = ScrollController();
   UserLocation? _location;
+  PharmacyModel? _selectedPharmacy;
+  RouteResult? _activeRoute;
+  bool _routeLoading = false;
+  bool _usingCachedFallback = false;
   bool _isLoading = true;
   bool _alternativesLoading = false;
   String? _error;
@@ -56,16 +69,26 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
   @override
   void initState() {
     super.initState();
-    _loadPharmacies();
+    _loadNearbyPharmacies();
   }
 
   @override
   void dispose() {
     _mapController.dispose();
+    _listController.dispose();
     super.dispose();
   }
 
   Future<void> _loadPharmacies({
+    UserLocation? overrideLocation,
+    bool promptIfDenied = false,
+  }) =>
+      _loadNearbyPharmacies(
+        overrideLocation: overrideLocation,
+        promptIfDenied: promptIfDenied,
+      );
+
+  Future<void> _loadNearbyPharmacies({
     UserLocation? overrideLocation,
     bool promptIfDenied = false,
   }) async {
@@ -73,106 +96,176 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
       _isLoading = true;
       _error = null;
     });
-    try {
-      final location = overrideLocation ??
-          (promptIfDenied && mounted
-              ? await _locationService.resolveLocationInteractive(context)
-              : await _locationService.getUserLocation());
-      if (!mounted) return;
-      setState(() => _location = location);
-      if (widget.medicine != null) {
+    final location = overrideLocation ??
+        (mounted
+            ? await _locationService.resolveLocationInteractive(context)
+            : await _locationService.getUserLocation());
+    if (!mounted) return;
+    setState(() => _location = location);
+
+    if (widget.medicine != null) {
+      setState(() {
+        _alternativesLoading = true;
+        _alternativesError = null;
+      });
+      try {
+        final alternatives = await _medicineService.getGenericAlternatives(
+          widget.medicine!.id,
+          lat: location.latitude,
+          lng: location.longitude,
+          radiusKm: _radiusKm,
+        );
+        if (!mounted) return;
         setState(() {
-          _alternativesLoading = true;
-          _alternativesError = null;
+          _alternatives = alternatives;
+          _alternativesLoading = false;
         });
-        try {
-          final alternatives = await _medicineService.getGenericAlternatives(
-            widget.medicine!.id,
-            lat: location.latitude,
-            lng: location.longitude,
-            radiusKm: _radiusKm,
+      } catch (error) {
+        if (!mounted) return;
+        setState(() {
+          _alternativesError = ApiErrorMessage.clean(
+            error,
+            fallback:
+                'বিকল্প ওষুধ লোড করা যায়নি · Could not load alternatives',
           );
-          if (!mounted) return;
-          setState(() {
-            _alternatives = alternatives;
-            _alternativesLoading = false;
-          });
-        } catch (error) {
-          if (!mounted) return;
-          setState(() {
-            _alternativesError = ApiErrorMessage.clean(
-              error,
-              fallback:
-                  'বিকল্প ওষুধ লোড করা যায়নি · Could not load alternatives',
-            );
-            _alternativesLoading = false;
-          });
-        }
+          _alternativesLoading = false;
+        });
       }
-      final pharmacies = await _pharmacyService.getNearbyPharmacies(
+    }
+
+    var usedFallback = false;
+    List<PharmacyModel> rawPharmacies = const [];
+    try {
+      rawPharmacies = await _pharmacyService.getNearbyPharmacies(
         lat: location.latitude,
         lng: location.longitude,
         radiusKm: _radiusKm,
       );
-      if (!mounted) return;
-      pharmacies.sort(
-        (a, b) =>
-            _distanceFor(a, location).compareTo(_distanceFor(b, location)),
+    } catch (_) {
+      usedFallback = true;
+    }
+
+    if (rawPharmacies.isEmpty) {
+      usedFallback = true;
+      rawPharmacies = await _pharmacyService.getCachedOrSeededPharmacies(
+        lat: location.latitude,
+        lng: location.longitude,
+      );
+    }
+    if (!mounted) return;
+
+    final pharmacies = rawPharmacies
+        .map(
+          (item) => item.withDistanceFrom(location.latitude, location.longitude),
+        )
+        .toList()
+      ..sort(
+        (a, b) => _distanceFor(a, location).compareTo(_distanceFor(b, location)),
       );
 
-      final inventoryResults = await Future.wait(
-        pharmacies.map((pharmacy) async {
-          if (pharmacy.source == 'unverified_osm' ||
-              pharmacy.id.startsWith('sample:')) {
-            return (pharmacy.id, null, null);
-          }
-          try {
-            final inventory =
-                await _inventoryService.getPharmacyInventory(pharmacy.id);
-            return (pharmacy.id, inventory, null);
-          } catch (error) {
-            return (
-              pharmacy.id,
-              null,
-              ApiErrorMessage.clean(
-                error,
-                fallback:
-                    'স্টক তথ্য লোড করা যায়নি · Could not load stock details',
+    final inventoryResults = await Future.wait(
+      pharmacies.map((pharmacy) async {
+        if (pharmacy.source == 'unverified_osm' ||
+            pharmacy.id.startsWith('sample:')) {
+          return (pharmacy.id, null, null);
+        }
+        try {
+          final inventory =
+              await _inventoryService.getPharmacyInventory(pharmacy.id);
+          return (pharmacy.id, inventory, null);
+        } catch (error) {
+          return (
+            pharmacy.id,
+            null,
+            ApiErrorMessage.clean(
+              error,
+              fallback:
+                  'স্টক তথ্য লোড করা যায়নি · Could not load stock details',
+            ),
+          );
+        }
+      }),
+    );
+    if (!mounted) return;
+    setState(() {
+      _pharmacies = pharmacies;
+      _usingCachedFallback = usedFallback;
+      _inventoryByPharmacy
+        ..clear()
+        ..addEntries(
+          inventoryResults.where((result) => result.$2 != null).map(
+                (result) => MapEntry(result.$1, result.$2!),
               ),
-            );
-          }
-        }),
-      );
-      if (!mounted) return;
-      setState(() {
-        _pharmacies = pharmacies;
-        _inventoryByPharmacy
-          ..clear()
-          ..addEntries(
-            inventoryResults.where((result) => result.$2 != null).map(
-                  (result) => MapEntry(result.$1, result.$2!),
-                ),
-          );
-        _inventoryErrors
-          ..clear()
-          ..addEntries(
-            inventoryResults.where((result) => result.$3 != null).map(
-                  (result) => MapEntry(result.$1, result.$3!),
-                ),
-          );
-        _isLoading = false;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _error = ApiErrorMessage.clean(
-          error,
-          fallback:
-              'কাছের ফার্মেসি লোড করা যায়নি · Could not load nearby pharmacies',
         );
-        _isLoading = false;
-      });
+      _inventoryErrors
+        ..clear()
+        ..addEntries(
+          inventoryResults.where((result) => result.$3 != null).map(
+                (result) => MapEntry(result.$1, result.$3!),
+              ),
+        );
+      _isLoading = false;
+      _error = null;
+    });
+  }
+
+  Future<void> _showRouteToPharmacy(PharmacyModel pharmacy) async {
+    final location = _location;
+    final destLat = pharmacy.latitude;
+    final destLng = pharmacy.longitude;
+    if (location == null || destLat == null || destLng == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('রুট দেখানোর অবস্থান পাওয়া যায়নি · Coordinates unavailable'),
+        ),
+      );
+      return;
     }
+
+    final initialFallback = LocationService.directRouteFallback(
+      originLat: location.latitude,
+      originLng: location.longitude,
+      destLat: destLat,
+      destLng: destLng,
+    );
+    setState(() {
+      _selectedPharmacy = pharmacy;
+      _activeRoute = initialFallback;
+      _routeLoading = true;
+    });
+    if (_listController.hasClients) {
+      _listController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
+
+    final fetcher = widget.routeFetcher ??
+        ({
+          required double originLat,
+          required double originLng,
+          required double destLat,
+          required double destLng,
+        }) =>
+            LocationService.fetchDrivingRoute(
+              originLat: originLat,
+              originLng: originLng,
+              destLat: destLat,
+              destLng: destLng,
+            );
+    final resolved = await fetcher(
+      originLat: location.latitude,
+      originLng: location.longitude,
+      destLat: destLat,
+      destLng: destLng,
+    );
+    if (!mounted || _selectedPharmacy?.id != pharmacy.id) return;
+    setState(() {
+      _activeRoute = resolved;
+      _routeLoading = false;
+    });
   }
 
   double _distanceFor(PharmacyModel pharmacy, UserLocation location) {
@@ -219,28 +312,40 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
       );
       return;
     }
-    final uri = Uri.https(
-      'www.google.com',
-      '/maps/dir/',
-      {'api': '1', 'destination': '$latitude,$longitude'},
-    );
+    final userLocation = _location;
+    final params = <String, String>{
+      'api': '1',
+      'destination': '$latitude,$longitude',
+      'travelmode': 'driving',
+      if (userLocation != null)
+        'origin': '${userLocation.latitude},${userLocation.longitude}',
+    };
+    final uri = Uri.https('www.google.com', '/maps/dir/', params);
     try {
       final launched = await launchUrl(
         uri,
         mode: LaunchMode.externalApplication,
       );
       if (!launched && mounted) {
+        await Clipboard.setData(ClipboardData(text: uri.toString()));
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('মানচিত্র খোলা যায়নি · Could not open maps'),
+            content: Text(
+              'ম্যাপ অ্যাপ খোলা যায়নি; গুগল ম্যাপ লিংক কপি হয়েছে · '
+              'Google Maps link copied',
+            ),
           ),
         );
       }
     } on Exception {
+      await Clipboard.setData(ClipboardData(text: uri.toString()));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('মানচিত্র খোলা যায়নি · Could not open maps'),
+          content: Text(
+            'গুগল ম্যাপ লিংক কপি হয়েছে · Google Maps link copied',
+          ),
         ),
       );
     }
@@ -327,14 +432,25 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
                 ],
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(12, 6, 12, 4),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: StatusPillBadge.verified(
-                  label: 'নিবন্ধিত, নমুনা ও কমিউনিটি মানচিত্র · '
-                      'Partner, sample & community map',
-                  compact: true,
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    const StatusPillBadge.verified(
+                      label: 'নিবন্ধিত, নমুনা ও কমিউনিটি মানচিত্র · '
+                          'Partner, sample & community map',
+                      compact: true,
+                    ),
+                    if (_usingCachedFallback)
+                      const StatusPillBadge.pending(
+                        label: 'ক্যাশড তালিকা · Dhaka fallback',
+                        compact: true,
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -348,9 +464,12 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
                     ? 'কাছাকাছি ফার্মেসি নেই · No nearby pharmacies'
                     : 'এই স্টক অবস্থায় ফার্মেসি নেই · No matching pharmacies',
                 child: ListView(
+                  controller: _listController,
                   padding: const EdgeInsets.all(12),
                   children: [
                     _buildMap(pharmacies),
+                    if (_selectedPharmacy != null && _activeRoute != null)
+                      _buildRouteBanner(_selectedPharmacy!, _activeRoute!),
                     SizedBox(
                       height: 40,
                       child: SingleChildScrollView(
@@ -473,29 +592,124 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
         key: const ValueKey('nearby-pharmacies-map'),
         mapController: _mapController,
         location: location,
+        routePoints: _activeRoute?.points,
         markers: mappedPharmacies
             .map(
-              (pharmacy) => Marker(
-                point: LatLng(
-                  pharmacy.latitude!,
-                  pharmacy.longitude!,
-                ),
-                width: 42,
-                height: 42,
-                child: Tooltip(
-                  message: '${pharmacy.name} · ${_stockLabel(pharmacy)}',
-                  child: Icon(
-                    Icons.location_on,
-                    color: pharmacy.source == 'unverified_osm'
-                        ? AppColors.textHint
-                        : _stockColor(pharmacy),
-                    size: 36,
+              (pharmacy) {
+                final selected = _selectedPharmacy?.id == pharmacy.id;
+                return Marker(
+                  point: LatLng(
+                    pharmacy.latitude!,
+                    pharmacy.longitude!,
                   ),
-                ),
-              ),
+                  width: selected ? 48 : 42,
+                  height: selected ? 48 : 42,
+                  child: GestureDetector(
+                    onTap: () => _showRouteToPharmacy(pharmacy),
+                    child: Tooltip(
+                      message: '${pharmacy.name} · ${_stockLabel(pharmacy)}',
+                      child: Icon(
+                        Icons.location_on,
+                        color: selected
+                            ? AppColors.primaryTealDark
+                            : (pharmacy.source == 'unverified_osm'
+                                ? AppColors.textHint
+                                : _stockColor(pharmacy)),
+                        size: selected ? 42 : 36,
+                      ),
+                    ),
+                  ),
+                );
+              },
             )
             .toList(),
         height: 240,
+      ),
+    );
+  }
+
+  Widget _buildRouteBanner(PharmacyModel pharmacy, RouteResult route) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: GlassCard(
+        key: const ValueKey('nearby-route-banner'),
+        padding: const EdgeInsets.all(14),
+        borderRadius: 18,
+        tintColor: AppColors.primaryTealLight.withValues(alpha: 0.90),
+        borderColor: AppColors.primaryTeal,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.directions_rounded,
+                  color: AppColors.primaryTealDark,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    pharmacy.name,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primaryTealDark,
+                    ),
+                  ),
+                ),
+                if (_routeLoading)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  IconButton(
+                    tooltip: 'Close route',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setState(() {
+                      _selectedPharmacy = null;
+                      _activeRoute = null;
+                    }),
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              pharmacy.displayAddress,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                StatusPillBadge.verified(
+                  label: '${route.distanceKm.toStringAsFixed(1)} km · '
+                      '~${route.durationMinutes} mins',
+                  compact: true,
+                ),
+                FilledButton.icon(
+                  onPressed: () => _openDirections(pharmacy),
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
+                  icon: const Icon(Icons.navigation_rounded, size: 16),
+                  label: const Text('Google Maps-এ যান · Navigate'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -614,17 +828,7 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
           children: [
             InkWell(
               borderRadius: BorderRadius.circular(12),
-              onTap: isCommunity
-                  ? null
-                  : () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PharmacyInventoryScreen(
-                            pharmacyId: pharmacy.id,
-                            pharmacyName: pharmacy.name,
-                          ),
-                        ),
-                      ),
+              onTap: () => _showRouteToPharmacy(pharmacy),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -671,13 +875,12 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
                                 : AppColors.primaryTeal,
                           ),
                         ),
-                        if (pharmacy.address != null)
-                          Text(
-                            pharmacy.address!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall,
-                          ),
+                        Text(
+                          pharmacy.displayAddress,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
                         const SizedBox(height: 4),
                         Text(
                           distance,
@@ -715,9 +918,14 @@ class _NearbyPharmaciesScreenState extends State<NearbyPharmaciesScreen> {
               spacing: 4,
               children: [
                 TextButton.icon(
+                  onPressed: () => _showRouteToPharmacy(pharmacy),
+                  icon: const Icon(Icons.route_rounded),
+                  label: const Text('রাস্তা দেখুন · Show Route'),
+                ),
+                TextButton.icon(
                   onPressed: () => _openDirections(pharmacy),
-                  icon: const Icon(Icons.directions_outlined),
-                  label: const Text('দিকনির্দেশনা / Directions'),
+                  icon: const Icon(Icons.navigation_outlined),
+                  label: const Text('Google Maps-এ যান · Navigate'),
                 ),
                 if (isCommunity)
                   TextButton.icon(

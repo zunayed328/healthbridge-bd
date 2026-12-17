@@ -29,6 +29,9 @@ class DoctorProfile(Base, TimestampMixin):
     qualifications: Mapped[str] = mapped_column(Text, nullable=False)
     chamber_address: Mapped[str] = mapped_column(Text, nullable=False)
     consultation_fee: Mapped[int] = mapped_column(Integer, nullable=False)
+    experience_years: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=8, server_default="8"
+    )
     available_time_slots: Mapped[list[str]] = mapped_column(
         JSONB, nullable=False, default=list
     )
@@ -40,7 +43,46 @@ class DoctorProfile(Base, TimestampMixin):
         back_populates="doctor",
         cascade="all, delete-orphan",
     )
+    appointments: Mapped[list["DoctorAppointment"]] = relationship(
+        back_populates="doctor",
+        cascade="all, delete-orphan",
+    )
     user: Mapped["User"] = relationship()
+
+
+class DoctorAppointment(Base, TimestampMixin):
+    __tablename__ = "doctor_appointments"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    doctor_profile_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("doctor_profiles.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    patient_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    patient_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    patient_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    patient_age_gender: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    chief_complaint: Mapped[str] = mapped_column(Text, nullable=False)
+    appointment_date: Mapped[str] = mapped_column(String(20), nullable=False)
+    time_slot: Mapped[str] = mapped_column(String(40), nullable=False)
+    consultation_type: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="in_person"
+    )
+    status: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="pending"
+    )
+
+    doctor: Mapped[DoctorProfile] = relationship(back_populates="appointments")
+    patient: Mapped["User | None"] = relationship(foreign_keys=[patient_id])
 
 
 class Prescription(Base, TimestampMixin):
@@ -66,9 +108,11 @@ class Prescription(Base, TimestampMixin):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"),
         nullable=False, index=True,
     )
+    diagnosis: Mapped[str | None] = mapped_column(Text, nullable=True)
     advice: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     doctor: Mapped[DoctorProfile] = relationship(back_populates="prescriptions")
+    patient: Mapped["User"] = relationship(foreign_keys=[patient_id])
     items: Mapped[list["PrescriptionItem"]] = relationship(
         back_populates="prescription",
         cascade="all, delete-orphan",

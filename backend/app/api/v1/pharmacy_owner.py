@@ -44,6 +44,228 @@ from app.schemas.owner_features import (
 router = APIRouter(prefix="/pharmacy-owner", tags=["Pharmacy owner"])
 
 
+_PRIORITY_BRANDS = (
+    "Napa",
+    "Ace",
+    "Seclo",
+    "Sergel",
+    "Monas",
+    "Maxpro",
+    "Fexo",
+    "Napa Extra",
+    "Orsaline-N",
+    "Azithrocin",
+    "Cef-3",
+    "Losectil",
+    "Alatrol",
+    "Comet",
+    "Amdocal",
+    "Renova",
+    "Zimax",
+    "Fast",
+)
+
+
+async def ensure_pharmacy_seeded_inventory(
+    db: AsyncSession,
+    pharmacy: Pharmacy,
+    fallback_user_id: uuid.UUID,
+) -> int:
+    """Seed up to 500 catalog medicines, 4 sample orders, and daily metrics if empty."""
+    changed = False
+    seeded_count = 0
+
+    inv_count = await db.scalar(
+        select(func.count(PharmacyInventory.id)).where(
+            PharmacyInventory.pharmacy_id == pharmacy.id
+        )
+    )
+    selected_medicines: list[MedicineCatalog] = []
+    if not inv_count:
+        priority_rows = (
+            await db.execute(
+                select(MedicineCatalog)
+                .where(
+                    MedicineCatalog.is_active.is_(True),
+                    MedicineCatalog.brand_name.in_(_PRIORITY_BRANDS),
+                )
+                .order_by(
+                    MedicineCatalog.brand_name.asc(),
+                    MedicineCatalog.mrp.asc().nulls_last(),
+                )
+            )
+        ).scalars().all()
+
+        seen_ids: set[uuid.UUID] = set()
+        for med in priority_rows:
+            if med.id not in seen_ids:
+                seen_ids.add(med.id)
+                selected_medicines.append(med)
+                if len(selected_medicines) >= 500:
+                    break
+
+        if len(selected_medicines) < 500:
+            remaining_rows = (
+                await db.execute(
+                    select(MedicineCatalog)
+                    .where(MedicineCatalog.is_active.is_(True))
+                    .order_by(
+                        MedicineCatalog.brand_name.asc(),
+                        MedicineCatalog.id.asc(),
+                    )
+                    .limit(600)
+                )
+            ).scalars().all()
+            for med in remaining_rows:
+                if med.id not in seen_ids:
+                    seen_ids.add(med.id)
+                    selected_medicines.append(med)
+                    if len(selected_medicines) >= 500:
+                        break
+
+        inventory_rows: list[PharmacyInventory] = []
+        for idx, medicine in enumerate(selected_medicines):
+            if 15 <= idx < 30:
+                qty = 15 + (idx % 5)  # 15 low-stock items (15..19 < 20)
+                status_val = StockStatus.LOW_STOCK.value
+            else:
+                qty = 20 + ((idx * 37 + 25) % 431)  # 20..450 units
+                status_val = StockStatus.IN_STOCK.value
+
+            raw_mrp = getattr(medicine, "mrp", None)
+            unit_price = (
+                float(raw_mrp)
+                if raw_mrp is not None and float(raw_mrp) > 0
+                else round(5.0 + (idx % 20) * 2.5, 2)
+            )
+            inventory_rows.append(
+                PharmacyInventory(
+                    id=uuid.uuid4(),
+                    pharmacy_id=pharmacy.id,
+                    medicine_id=medicine.id,
+                    stock_status=status_val,
+                    quantity=qty,
+                    price=unit_price,
+                    price_per_unit=unit_price,
+                    is_available=True,
+                )
+            )
+        if inventory_rows:
+            db.add_all(inventory_rows)
+            seeded_count = len(inventory_rows)
+            changed = True
+
+    order_count = await db.scalar(
+        select(func.count(MedicineOrder.id)).where(
+            MedicineOrder.pharmacy_id == pharmacy.id
+        )
+    )
+    if not order_count:
+        customer_id = (
+            await db.execute(
+                select(User.id).where(User.id != fallback_user_id).limit(1)
+            )
+        ).scalar_one_or_none() or fallback_user_id
+
+        def _order_item(idx: int, fallback_name: str, qty: int, fallback_price: float) -> dict:
+            if idx < len(selected_medicines):
+                med = selected_medicines[idx]
+                price = float(med.mrp) if med.mrp is not None and float(med.mrp) > 0 else fallback_price
+                return {
+                    "medicine_id": str(med.id),
+                    "name": med.brand_name,
+                    "quantity": qty,
+                    "unit_price": price,
+                    "line_total": round(price * qty, 2),
+                }
+            return {
+                "name": fallback_name,
+                "quantity": qty,
+                "unit_price": fallback_price,
+                "line_total": round(fallback_price * qty, 2),
+            }
+
+        order_specs = [
+            (
+                "placed",
+                "cod",
+                "unpaid",
+                "delivery",
+                "House 14, Road 11, Mirpur-10, Dhaka",
+                [_order_item(0, "Napa 500 mg", 2, 12.0), _order_item(2, "Seclo 20 mg", 1, 60.0)],
+            ),
+            (
+                "ready",
+                "sslcommerz",
+                "paid",
+                "pickup",
+                None,
+                [_order_item(3, "Sergel 20 mg", 2, 70.0)],
+            ),
+            (
+                "delivered",
+                "sslcommerz",
+                "paid",
+                "delivery",
+                "Road 7, Mirpur-1, Dhaka",
+                [_order_item(4, "Monas 10 mg", 1, 175.0)],
+            ),
+            (
+                "delivered",
+                "cod",
+                "paid",
+                "delivery",
+                "Sector 7, Uttara, Dhaka",
+                [_order_item(1, "Ace 500 mg", 3, 12.0), _order_item(8, "Orsaline-N", 5, 6.0)],
+            ),
+        ]
+        for o_status, pay_method, pay_status, deliv_method, address, items_list in order_specs:
+            total_amt = max(10, round(sum(item["line_total"] for item in items_list)))
+            db.add(
+                MedicineOrder(
+                    id=uuid.uuid4(),
+                    user_id=customer_id,
+                    pharmacy_id=pharmacy.id,
+                    items=json.dumps(items_list),
+                    total=total_amt,
+                    status=o_status,
+                    payment_status=pay_status,
+                    payment_method=pay_method,
+                    delivery_method=deliv_method,
+                    delivery_address=address,
+                    contact_phone="+8801712345678",
+                )
+            )
+        changed = True
+
+    today = datetime.now(timezone.utc).date()
+    metric = (
+        await db.execute(
+            select(PharmacyDailyMetric).where(
+                PharmacyDailyMetric.pharmacy_id == pharmacy.id,
+                PharmacyDailyMetric.day == today,
+            )
+        )
+    ).scalar_one_or_none()
+    if metric is None:
+        db.add(
+            PharmacyDailyMetric(
+                id=uuid.uuid4(),
+                pharmacy_id=pharmacy.id,
+                day=today,
+                views=128,
+                searches=46,
+                orders=4,
+                sos=1,
+            )
+        )
+        changed = True
+
+    if changed:
+        await db.commit()
+    return seeded_count
+
+
 async def ensure_default_pharmacy(db: AsyncSession, user: User) -> Pharmacy:
     """Return existing pharmacy owned by user, or create a default active one."""
     pharmacy = (
@@ -55,6 +277,8 @@ async def ensure_default_pharmacy(db: AsyncSession, user: User) -> Pharmacy:
         )
     ).scalar_one_or_none()
     if pharmacy is not None:
+        if isinstance(db, AsyncSession):
+            await ensure_pharmacy_seeded_inventory(db, pharmacy, user.id)
         return pharmacy
 
     owner_name = (getattr(user, "full_name", None) or "").strip() or "Owner"
@@ -76,6 +300,8 @@ async def ensure_default_pharmacy(db: AsyncSession, user: User) -> Pharmacy:
     db.add(pharmacy)
     await db.commit()
     await db.refresh(pharmacy)
+    if isinstance(db, AsyncSession):
+        await ensure_pharmacy_seeded_inventory(db, pharmacy, user.id)
     return pharmacy
 
 
@@ -99,6 +325,8 @@ async def _owned_pharmacy(
         if auto_provision:
             return await ensure_default_pharmacy(db, user)
         raise HTTPException(status_code=404, detail="No pharmacy is assigned to this account")
+    if auto_provision and isinstance(db, AsyncSession):
+        await ensure_pharmacy_seeded_inventory(db, pharmacy, user.id)
     return pharmacy
 
 

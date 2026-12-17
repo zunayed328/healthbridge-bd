@@ -17,6 +17,7 @@ from app.api.v1.search import router as search_router
 from app.api.v1.pharmacy_owner import router as pharmacy_owner_router
 from app.api.v1.ai_assistant import router as ai_assistant_router
 from app.api.v1.doctors import router as doctors_router
+from app.api.v1.clinical import router as clinical_router
 from app.api.v1.prescriptions import router as prescriptions_router
 from app.api.v1.payments import router as payments_router
 from app.api.v1.users import router as users_router
@@ -55,6 +56,7 @@ app.include_router(search_router, prefix="/api/v1")
 app.include_router(pharmacy_owner_router, prefix="/api/v1")
 app.include_router(ai_assistant_router, prefix="/api/v1")
 app.include_router(doctors_router, prefix="/api/v1")
+app.include_router(clinical_router, prefix="/api/v1")
 app.include_router(prescriptions_router, prefix="/api/v1")
 app.include_router(payments_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")

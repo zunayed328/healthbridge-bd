@@ -27,6 +27,22 @@ class ClinicalService {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
+  Future<Map<String, dynamic>> getMyAppointments() async {
+    final response = await _api.dio.get('/doctors/my-appointments');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> updateAppointmentStatus(
+    String appointmentId,
+    String status,
+  ) async {
+    final response = await _api.dio.patch(
+      '/doctors/appointments/$appointmentId/status',
+      data: {'status': status},
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
   Future<Map<String, dynamic>> createPrescription({
     required String patientId,
     required List<Map<String, dynamic>> items,
@@ -41,6 +57,39 @@ class ClinicalService {
       },
     );
     return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> issueClinicalPrescription({
+    String? patientId,
+    String? patientEmail,
+    String? patientName,
+    String? appointmentId,
+    String? diagnosis,
+    String? advice,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final response = await _api.dio.post(
+      '/clinical/prescriptions',
+      data: {
+        if (patientId != null && patientId.isNotEmpty) 'patient_id': patientId,
+        if (patientEmail != null && patientEmail.isNotEmpty)
+          'patient_email': patientEmail,
+        if (patientName != null && patientName.isNotEmpty)
+          'patient_name': patientName,
+        if (appointmentId != null && appointmentId.isNotEmpty)
+          'appointment_id': appointmentId,
+        if (diagnosis != null && diagnosis.isNotEmpty) 'diagnosis': diagnosis,
+        if (advice != null && advice.isNotEmpty) 'advice': advice,
+        'items': items,
+      },
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> getDoctorPrescriptions() async {
+    final response = await _api.dio.get('/clinical/doctor/prescriptions');
+    final rows = response.data['prescriptions'] as List<dynamic>? ?? [];
+    return rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
   }
 
   Future<List<Map<String, dynamic>>> getMyPrescriptions() async {

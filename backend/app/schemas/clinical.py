@@ -13,6 +13,7 @@ class DoctorProfileCreate(BaseModel):
     qualifications: Annotated[str, Field(min_length=1, max_length=2000)]
     chamber_address: Annotated[str, Field(min_length=1, max_length=2000)]
     consultation_fee: int = Field(ge=0, le=100000)
+    experience_years: int = Field(default=8, ge=0, le=80)
     available_time_slots: list[ShortText] = Field(default_factory=list, max_length=100)
 
 
@@ -22,7 +23,12 @@ class DoctorProfileUpdate(BaseModel):
     qualifications: Annotated[str, Field(min_length=1, max_length=2000)] | None = None
     chamber_address: Annotated[str, Field(min_length=1, max_length=2000)] | None = None
     consultation_fee: int | None = Field(default=None, ge=0, le=100000)
+    experience_years: int | None = Field(default=None, ge=0, le=80)
     available_time_slots: list[ShortText] | None = Field(default=None, max_length=100)
+
+
+class DoctorAppointmentStatusUpdate(BaseModel):
+    status: str = Field(pattern=r"^(pending|confirmed|completed|cancelled)$")
 
 
 class PrescriptionItemCreate(BaseModel):
@@ -48,6 +54,27 @@ class PrescriptionCreate(BaseModel):
     patient_id: uuid.UUID
     advice: Annotated[str, Field(max_length=2000)] | None = None
     items: list[PrescriptionItemCreate] = Field(min_length=1, max_length=30)
+
+
+class ClinicalPrescriptionItemCreate(BaseModel):
+    medicine_id: uuid.UUID | None = None
+    medicine_name: Annotated[str, Field(max_length=255)] | None = None
+    dosage_schedule: Annotated[
+        str, Field(pattern=r"^\d+\+\d+\+\d+$", max_length=30)
+    ] = "1+0+1"
+    duration_days: int = Field(default=5, ge=1, le=365)
+    meal_timing: Annotated[str, Field(max_length=120)] | None = None
+    instructions: Annotated[str, Field(max_length=1000)] | None = None
+
+
+class ClinicalPrescriptionCreate(BaseModel):
+    patient_id: uuid.UUID | None = None
+    patient_email: Annotated[str, Field(max_length=255)] | None = None
+    patient_name: Annotated[str, Field(max_length=255)] | None = None
+    appointment_id: uuid.UUID | None = None
+    diagnosis: Annotated[str, Field(max_length=1000)] | None = None
+    advice: Annotated[str, Field(max_length=2000)] | None = None
+    items: list[ClinicalPrescriptionItemCreate] = Field(min_length=1, max_length=30)
 
 
 class DoctorProfileReview(BaseModel):

@@ -1,19 +1,35 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import '../../shared/widgets/glass_components.dart';
 
 import '../../core/services/clinical_service.dart';
 import '../../core/services/medicine_service.dart';
+import '../../core/utils/api_error_message.dart';
+import '../../shared/localization/app_locale_controller.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/app_locale_toggle.dart';
+import '../../shared/widgets/glass_components.dart';
+import '../../shared/widgets/responsive_layout.dart';
 
 class IssuePrescriptionScreen extends StatefulWidget {
   final ClinicalService? clinicalService;
   final MedicineService? medicineService;
+  final String? patientId;
+  final String? patientName;
+  final String? patientEmail;
+  final String? appointmentId;
+  final String? chiefComplaint;
 
   const IssuePrescriptionScreen({
     super.key,
     this.clinicalService,
     this.medicineService,
+    this.patientId,
+    this.patientName,
+    this.patientEmail,
+    this.appointmentId,
+    this.chiefComplaint,
   });
 
   @override
@@ -24,24 +40,62 @@ class IssuePrescriptionScreen extends StatefulWidget {
 class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
   late final _clinical = widget.clinicalService ?? ClinicalService();
   late final _medicines = widget.medicineService ?? MedicineService();
-  final _patientId = TextEditingController();
-  final _search = TextEditingController();
-  final _advice = TextEditingController();
+  late final _patientController = TextEditingController(
+    text: widget.patientEmail ?? widget.patientId ?? '',
+  );
+  late final _patientNameController = TextEditingController(
+    text: widget.patientName ?? '',
+  );
+  late final _diagnosisController = TextEditingController(
+    text: widget.chiefComplaint ?? '',
+  );
+  final _searchController = TextEditingController();
+  final _adviceController = TextEditingController();
   final List<_PrescriptionSelection> _selected = [];
   List<MedicineModel> _results = [];
+  Timer? _debounce;
   bool _searching = false;
   bool _saving = false;
   String? _error;
 
+  bool get _isBn => appLocaleController.languageCode == 'bn';
+  String _text(String bn, String en) => _isBn ? bn : en;
+
+  @override
+  void initState() {
+    super.initState();
+    appLocaleController.addListener(_onLocaleChanged);
+  }
+
+  void _onLocaleChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
-    _patientId.dispose();
-    _search.dispose();
-    _advice.dispose();
+    appLocaleController.removeListener(_onLocaleChanged);
+    _debounce?.cancel();
+    _patientController.dispose();
+    _patientNameController.dispose();
+    _diagnosisController.dispose();
+    _searchController.dispose();
+    _adviceController.dispose();
     for (final item in _selected) {
       item.dispose();
     }
     super.dispose();
+  }
+
+  void _onSearchChanged(String query) {
+    _debounce?.cancel();
+    if (query.trim().length < 2) {
+      setState(() => _results = []);
+      return;
+    }
+    _debounce = Timer(
+      const Duration(milliseconds: 280),
+      () => _searchMedicines(query),
+    );
   }
 
   Future<void> _searchMedicines(String query) async {
@@ -51,12 +105,20 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
       _error = null;
     });
     try {
-      final results = await _medicines.searchMedicines(query);
+      final results = await _medicines.searchMedicines(query.trim());
       if (!mounted) return;
-      setState(() => _results = results);
+      setState(() => _results = results.take(8).toList());
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = 'Medicine search failed: $error');
+      setState(
+        () => _error = ApiErrorMessage.clean(
+          error,
+          fallback: _text(
+            'ওষুধ খোঁজা যায়নি · Could not search medicine catalog',
+            'Could not search medicine catalog',
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _searching = false);
     }
@@ -67,50 +129,93 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
     setState(() {
       _selected.add(_PrescriptionSelection(medicine));
       _results = [];
-      _search.clear();
+      _searchController.clear();
     });
   }
 
   Future<void> _submit() async {
-    if (_patientId.text.trim().isEmpty || _selected.isEmpty) {
-      setState(() => _error = 'Enter a patient account ID and add a medicine.');
+    if (_selected.isEmpty) {
+      setState(
+        () => _error = _text(
+          'অন্তত একটি ওষুধ যোগ করুন।',
+          'Add at least one medicine.',
+        ),
+      );
       return;
     }
     final items = <Map<String, dynamic>>[];
     for (final selection in _selected) {
       final duration = int.tryParse(selection.duration.text.trim());
       if (duration == null || duration < 1 || duration > 365) {
-        setState(() => _error = 'Duration must be between 1 and 365 days.');
+        setState(
+          () => _error = _text(
+            'দিনসংখ্যা ১ থেকে ৩৬৫ এর মধ্যে হতে হবে।',
+            'Duration must be between 1 and 365 days.',
+          ),
+        );
+        return;
+      }
+      final schedule = selection.schedule.text.trim();
+      if (!RegExp(r'^\d+\+\d+\+\d+$').hasMatch(schedule)) {
+        setState(
+          () => _error = _text(
+            'সঠিক ডোজ ফরম্যাট দিন (যেমন 1+0+1)।',
+            'Use a valid dosage format (e.g. 1+0+1).',
+          ),
+        );
         return;
       }
       items.add({
         'medicine_id': selection.medicine.id,
-        'dosage_schedule': selection.schedule.text.trim(),
+        'medicine_name': selection.medicine.brandName,
+        'dosage_schedule': schedule,
         'duration_days': duration,
+        'meal_timing': selection.mealTiming,
       });
     }
+
+    final rawIdentifier = _patientController.text.trim();
+    final isEmail = rawIdentifier.contains('@');
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
-      final prescription = await _clinical.createPrescription(
-        patientId: _patientId.text.trim(),
+      final prescription = await _clinical.issueClinicalPrescription(
+        patientId: !isEmail && rawIdentifier.isNotEmpty
+            ? rawIdentifier
+            : widget.patientId,
+        patientEmail: isEmail ? rawIdentifier : widget.patientEmail,
+        patientName: _patientNameController.text.trim().isEmpty
+            ? widget.patientName
+            : _patientNameController.text.trim(),
+        appointmentId: widget.appointmentId,
+        diagnosis: _diagnosisController.text.trim().isEmpty
+            ? null
+            : _diagnosisController.text.trim(),
+        advice: _adviceController.text.trim().isEmpty
+            ? null
+            : _adviceController.text.trim(),
         items: items,
-        advice: _advice.text.trim().isEmpty ? null : _advice.text.trim(),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Prescription created · ${prescription['prescription_number']}',
+            'ই-প্রেসক্রিপশন তৈরি হয়েছে · ${prescription['prescription_number']}',
           ),
         ),
       );
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
-      var message = error.toString();
+      var message = ApiErrorMessage.clean(
+        error,
+        fallback: _text(
+          'প্রেসক্রিপশন সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।',
+          'Could not issue prescription. Please try again.',
+        ),
+      );
       if (error is DioException && error.response?.data is Map) {
         message = error.response?.data['detail']?.toString() ?? message;
       }
@@ -121,78 +226,221 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          leading: const HealthBridgeBackButton(),
-          title: const Text('E-Prescription'),
-        ),
-        body: ListView(
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const dosageOptions = ['1+0+1', '1+0+0', '0+0+1', '1+1+1'];
+    const durationOptions = [5, 7, 14];
+    const mealOptions = [
+      'খাবারের পর · After meal',
+      'খাবারের আগে · Before meal',
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: Text(_text('স্মার্ট ই-প্রেসক্রিপশন', 'Smart E-Prescription')),
+        actions: const [AppLocaleToggle()],
+      ),
+      body: ResponsivePageContainer(
+        child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const Card(
-              color: AppColors.warningLight,
-              child: Padding(
-                padding: EdgeInsets.all(12),
-                child: Text(
-                  'Only profiles approved through internal admin review can '
-                  'issue prescriptions. This status is not an official BMDC claim.',
-                ),
-              ),
-            ),
-            TextField(
-              controller: _patientId,
-              decoration: const InputDecoration(
-                labelText: 'Patient account ID',
-                border: OutlineInputBorder(),
+            LiquidWaveHeader(
+              borderRadius: 20,
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.medical_information_outlined,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _text(
+                            'ডিজিটাল প্রেসক্রিপশন বিল্ডার',
+                            'Digital Prescription Builder',
+                          ),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          _text(
+                            'রোগীর তথ্য, ওষুধ ও পরামর্শ নির্ধারণ করুন',
+                            'Select medicines from catalog, dosage & follow-up advice',
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.9),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _search,
-              onSubmitted: _searchMedicines,
-              decoration: InputDecoration(
-                labelText: 'Search medicine catalog',
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  onPressed: () => _searchMedicines(_search.text),
-                  icon: const Icon(Icons.search),
-                ),
+            GlassCard(
+              padding: const EdgeInsets.all(14),
+              borderRadius: 18,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _text('রোগীর তথ্য · Patient Details', 'Patient Details'),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _patientNameController,
+                    decoration: InputDecoration(
+                      labelText: _text('রোগীর নাম · Patient name', 'Patient name'),
+                      prefixIcon: const Icon(Icons.person_outline),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _patientController,
+                    decoration: InputDecoration(
+                      labelText: _text(
+                        'রোগীর ইমেইল বা আইডি · Patient email or ID',
+                        'Patient email or account ID',
+                      ),
+                      prefixIcon: const Icon(Icons.alternate_email_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _diagnosisController,
+                    decoration: InputDecoration(
+                      labelText: _text(
+                        'রোগ নির্ণয় / উপসর্গ · Clinical diagnosis',
+                        'Clinical diagnosis / symptoms',
+                      ),
+                      prefixIcon: const Icon(Icons.monitor_heart_outlined),
+                    ),
+                  ),
+                ],
               ),
             ),
-            if (_searching) const LinearProgressIndicator(),
-            for (final medicine in _results)
-              ListTile(
-                title: Text(medicine.brandName),
-                subtitle: Text(
-                  '${medicine.genericName} · ${medicine.dosageForm ?? ''}',
-                ),
-                trailing: IconButton(
-                  tooltip: 'Add medicine',
-                  onPressed: () => _addMedicine(medicine),
-                  icon: const Icon(Icons.add_circle_outline),
-                ),
+            const SizedBox(height: 12),
+            GlassCard(
+              padding: const EdgeInsets.all(14),
+              borderRadius: 18,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _text(
+                      'ওষুধ খুঁজুন ও যোগ করুন · Medicine Catalog Search',
+                      'Medicine Catalog Autocomplete',
+                    ),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _searchController,
+                    onChanged: _onSearchChanged,
+                    onSubmitted: _searchMedicines,
+                    decoration: InputDecoration(
+                      labelText: _text(
+                        'ব্র্যান্ড বা জেনেরিক নাম লিখুন (যেমন Napa, Seclo)',
+                        'Type brand or generic name (e.g. Napa, Seclo)',
+                      ),
+                      prefixIcon: const Icon(Icons.medication_outlined),
+                      suffixIcon: IconButton(
+                        onPressed: () =>
+                            _searchMedicines(_searchController.text),
+                        icon: const Icon(Icons.search),
+                      ),
+                    ),
+                  ),
+                  if (_searching) ...[
+                    const SizedBox(height: 8),
+                    const LinearProgressIndicator(),
+                  ],
+                  for (final medicine in _results)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      onTap: () => _addMedicine(medicine),
+                      title: Text(
+                        medicine.brandName,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        [
+                          medicine.genericName,
+                          if (medicine.strength != null) medicine.strength!,
+                          if (medicine.dosageForm != null) medicine.dosageForm!,
+                          if (medicine.mrp != null)
+                            '৳${medicine.mrp!.toStringAsFixed(0)}',
+                        ].join(' · '),
+                      ),
+                      trailing: FilledButton.tonalIcon(
+                        onPressed: () => _addMedicine(medicine),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: Text(_text('যোগ করুন', 'Add')),
+                      ),
+                    ),
+                ],
               ),
+            ),
             if (_selected.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Text(
-                'Prescribed medicines',
-                style: Theme.of(context).textTheme.titleMedium,
+                _text(
+                  'নির্বাচিত ওষুধ (${_selected.length}) · Prescribed Medicines',
+                  'Prescribed Medicines (${_selected.length})',
+                ),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
+              const SizedBox(height: 8),
               for (final selection in _selected)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: GlassCard(
+                    padding: const EdgeInsets.all(14),
+                    borderRadius: 18,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
                             Expanded(
-                              child: Text(
-                                selection.medicine.brandName,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    selection.medicine.brandName,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${selection.medicine.genericName} · '
+                                    '${selection.medicine.dosageForm ?? ''}',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                ],
                               ),
                             ),
                             IconButton(
@@ -200,35 +448,82 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
                                 _selected.remove(selection);
                                 selection.dispose();
                               }),
-                              icon: const Icon(Icons.delete_outline),
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                color: AppColors.emergencyCoral,
+                              ),
                             ),
                           ],
                         ),
-                        Text(
-                          '${selection.medicine.genericName} · '
-                          '${selection.medicine.dosageForm ?? ''}',
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final dose in dosageOptions)
+                              ChoiceChip(
+                                label: Text(dose),
+                                selected:
+                                    selection.schedule.text.trim() == dose,
+                                onSelected: (_) => setState(
+                                  () => selection.schedule.text = dose,
+                                ),
+                              ),
+                          ],
                         ),
                         const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final meal in mealOptions)
+                              ChoiceChip(
+                                label: Text(meal),
+                                selected: selection.mealTiming == meal,
+                                onSelected: (_) => setState(
+                                  () => selection.mealTiming = meal,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final days in durationOptions)
+                              ChoiceChip(
+                                label: Text('$days days'),
+                                selected:
+                                    selection.duration.text.trim() == '$days',
+                                onSelected: (_) => setState(
+                                  () => selection.duration.text = '$days',
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
                         Row(
                           children: [
                             Expanded(
                               child: TextField(
                                 controller: selection.schedule,
-                                decoration: const InputDecoration(
-                                  labelText: 'Schedule (e.g. 1+0+1)',
-                                  border: OutlineInputBorder(),
+                                decoration: InputDecoration(
+                                  labelText: _text(
+                                    'ডোজ (যেমন 1+0+1)',
+                                    'Dosage (1+0+1)',
+                                  ),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 8),
                             SizedBox(
-                              width: 120,
+                              width: 110,
                               child: TextField(
                                 controller: selection.duration,
                                 keyboardType: TextInputType.number,
-                                decoration: const InputDecoration(
-                                  labelText: 'Days',
-                                  border: OutlineInputBorder(),
+                                decoration: InputDecoration(
+                                  labelText: _text('দিন · Days', 'Days'),
                                 ),
                               ),
                             ),
@@ -240,38 +535,60 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
                 ),
             ],
             const SizedBox(height: 12),
-            TextField(
-              controller: _advice,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Advice (optional)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  _error!,
-                  style: const TextStyle(color: AppColors.danger),
+            GlassCard(
+              padding: const EdgeInsets.all(14),
+              borderRadius: 18,
+              child: TextField(
+                controller: _adviceController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: _text(
+                    'পরামর্শ ও ফলো-আপ · Follow-up advice',
+                    'Follow-up advice (optional)',
+                  ),
+                  hintText: _text(
+                    'পর্যাপ্ত পানি পান করুন ও ৭ দিন পর ফলো-আপ করুন',
+                    'Drink plenty of fluids and follow up after 7 days',
+                  ),
                 ),
               ),
-            const SizedBox(height: 12),
-            FilledButton(
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              GlassNotificationBanner.emergency(message: _error!),
+            ],
+            const SizedBox(height: 14),
+            ElevatedButton.icon(
               onPressed: _saving ? null : _submit,
-              child: _saving
-                  ? const CircularProgressIndicator()
-                  : const Text('Issue digital prescription'),
+              icon: _saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.check_circle_outline),
+              label: Text(
+                _text(
+                  'ডিজিটাল প্রেসক্রিপশন জারি করুন · Issue Prescription',
+                  'Issue digital prescription',
+                ),
+              ),
             ),
           ],
         ),
-      );
+      ),
+    );
+  }
 }
 
 class _PrescriptionSelection {
   final MedicineModel medicine;
   final TextEditingController schedule = TextEditingController(text: '1+0+1');
   final TextEditingController duration = TextEditingController(text: '5');
+  String mealTiming = 'খাবারের পর · After meal';
 
   _PrescriptionSelection(this.medicine);
 

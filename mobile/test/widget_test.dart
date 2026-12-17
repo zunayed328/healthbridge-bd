@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:healthbridge_bd/core/services/auth_service.dart';
 import 'package:healthbridge_bd/core/services/admin_service.dart';
 import 'package:healthbridge_bd/core/services/api_service.dart';
+import 'package:healthbridge_bd/core/services/clinical_service.dart';
 import 'package:healthbridge_bd/core/services/demo_service.dart';
 import 'package:healthbridge_bd/core/services/global_search_service.dart';
 import 'package:healthbridge_bd/core/services/inventory_service.dart';
@@ -19,6 +22,7 @@ import 'package:healthbridge_bd/features/auth/otp_demo_screen.dart';
 import 'package:healthbridge_bd/features/auth/register_screen.dart';
 import 'package:healthbridge_bd/features/doctor/doctor_screen.dart';
 import 'package:healthbridge_bd/features/doctor/doctor_workspace_screen.dart';
+import 'package:healthbridge_bd/features/doctor/issue_prescription_screen.dart';
 import 'package:healthbridge_bd/features/doctor/doctor_booking_screen.dart';
 import 'package:healthbridge_bd/features/doctor/doctor_profile_screen.dart';
 import 'package:healthbridge_bd/features/doctor/waiting_room_screen.dart';
@@ -340,7 +344,8 @@ void main() {
 
     expect(find.text('Community Map Pharmacy'), findsOneWidget);
     expect(find.text('Community Map · স্টক তথ্য নেই'), findsNWidgets(2));
-    expect(find.text('দিকনির্দেশনা / Directions'), findsOneWidget);
+    expect(find.text('রাস্তা দেখুন · Show Route'), findsOneWidget);
+    expect(find.text('Google Maps-এ যান · Navigate'), findsOneWidget);
     expect(find.text('কল / Call'), findsOneWidget);
     final callButton = tester.widget<TextButton>(
       find.ancestor(
@@ -1303,6 +1308,163 @@ void main() {
     expect(find.text('Share Location / লোকেশন শেয়ার'), findsOneWidget);
     expect(find.text('Search this area / রিফ্রেশ'), findsOneWidget);
   });
+
+  testWidgets(
+      'NearbyPharmaciesScreen falls back to Dhaka pharmacies with distance when API fails and draws route polyline',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: NearbyPharmaciesScreen(
+          pharmacyService: _FailingPharmacyService(),
+          inventoryService: _NearbyMockInventoryService(),
+          locationService: _MockLocationService(),
+          medicineService: _NearbyMockMedicineService(),
+          routeFetcher: ({
+            required double originLat,
+            required double originLng,
+            required double destLat,
+            required double destLng,
+          }) async =>
+              RouteResult(
+            points: [
+              LatLng(originLat, originLng),
+              LatLng(destLat, destLng),
+            ],
+            distanceKm: 1.4,
+            durationMinutes: 6,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Could not load nearby pharmacies'),
+        findsNothing);
+    expect(find.byKey(const ValueKey('nearby-pharmacies-map')), findsOneWidget);
+    expect(find.textContaining('Mirpur Road, Section 1, Dhaka'), findsOneWidget);
+
+    final showRouteButton = find.text('রাস্তা দেখুন · Show Route').first;
+    await tester.scrollUntilVisible(
+      showRouteButton,
+      200,
+      scrollable: find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(showRouteButton);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('nearby-route-banner')), findsOneWidget);
+    expect(find.textContaining('1.4 km · ~6 mins'), findsOneWidget);
+    expect(find.byType(PolylineLayer), findsOneWidget);
+  });
+
+  testWidgets(
+      'Doctor workspace clinical queue updates appointment and pre-fills e-prescription',
+      (WidgetTester tester) async {
+    final clinicalService = _MockClinicalService();
+    final medicineService = _MockMedicineService();
+    await tester.pumpWidget(
+      AppLocaleBuilder(
+        builder: (_) => MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: DoctorWorkspaceScreen(
+            service: _MockDoctorsDemoService(),
+            clinicalService: clinicalService,
+            medicineService: medicineService,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('BMDC: A-78432'), findsOneWidget);
+    expect(find.text('Rahim Mia'), findsOneWidget);
+    expect(find.text('High fever & body ache'), findsOneWidget);
+
+    await tester.tap(find.text('গ্রহণ / Accept'));
+    await tester.pumpAndSettle();
+    expect(clinicalService.updatedStatuses, ['appt-1:confirmed']);
+
+    await tester.tap(find.text('Write E-Prescription / প্রেসক্রিপশন লিখুন'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(IssuePrescriptionScreen), findsOneWidget);
+    expect(find.text('Rahim Mia'), findsOneWidget);
+    expect(find.text('High fever & body ache'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(
+        TextField,
+        'ব্র্যান্ড বা জেনেরিক নাম লিখুন (যেমন Napa, Seclo)',
+      ),
+      'Napa',
+    );
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sample medicine'));
+    await tester.pumpAndSettle();
+
+    final scrollableFinder = find
+        .descendant(
+          of: find.byType(IssuePrescriptionScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final dosageChip = find.text('1+0+0');
+    await tester.scrollUntilVisible(dosageChip, 200, scrollable: scrollableFinder);
+    await tester.ensureVisible(dosageChip);
+    await tester.pumpAndSettle();
+    await tester.tap(dosageChip);
+    await tester.pumpAndSettle();
+
+    final durationChip = find.text('7 days');
+    await tester.scrollUntilVisible(durationChip, 200, scrollable: scrollableFinder);
+    await tester.ensureVisible(durationChip);
+    await tester.pumpAndSettle();
+    await tester.tap(durationChip);
+    await tester.pumpAndSettle();
+
+    final submitFinder = find.text(
+      'ডিজিটাল প্রেসক্রিপশন জারি করুন · Issue Prescription',
+    );
+    await tester.scrollUntilVisible(
+      submitFinder,
+      200,
+      scrollable: scrollableFinder,
+    );
+    await tester.ensureVisible(submitFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(submitFinder);
+    await tester.pumpAndSettle();
+
+    expect(clinicalService.lastIssuedPayload?['appointment_id'], 'appt-1');
+    final items =
+        clinicalService.lastIssuedPayload?['items'] as List<Map<String, dynamic>>?;
+    expect(items, isNotNull);
+    expect(items!.first['dosage_schedule'], '1+0+0');
+    expect(items.first['duration_days'], 7);
+
+    final logoutFinder = find.byKey(const ValueKey('doctor.logout'));
+    await tester.scrollUntilVisible(
+      logoutFinder,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(DoctorWorkspaceScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(logoutFinder, findsOneWidget);
+  });
 }
 
 Future<void> _pumpMainNavigation(WidgetTester tester) async {
@@ -1353,6 +1515,16 @@ class _MockPharmacyService extends PharmacyService {
     double radiusKm = 5.0,
   }) async =>
       [];
+}
+
+class _FailingPharmacyService extends PharmacyService {
+  @override
+  Future<List<PharmacyModel>> getNearbyPharmacies({
+    double lat = 23.7985,
+    double lng = 90.3537,
+    double radiusKm = 5.0,
+  }) async =>
+      throw Exception('Network timeout');
 }
 
 class _NearbyMockPharmacyService extends PharmacyService {
@@ -2110,3 +2282,77 @@ final _sampleAppointment = DemoAppointment(
   fee: 500,
   status: 'upcoming',
 );
+
+class _MockClinicalService extends ClinicalService {
+  final List<String> updatedStatuses = [];
+  Map<String, dynamic>? lastIssuedPayload;
+
+  @override
+  Future<Map<String, dynamic>> getMyAppointments() async => {
+        'doctor_profile': {
+          'id': 'doc-profile-1',
+          'doctor_name': 'Dr. Sample Karim',
+          'specialty': 'Medicine & Internal Care Specialist',
+          'bmdc_number': 'A-78432',
+          'hospital_name': 'HealthBridge Digital Clinic, Mirpur-10, Dhaka',
+          'consultation_fee': 500,
+          'is_verified': true,
+          'available_time_slots': ['Sat-Thu 10:00-13:00', '17:00-21:00'],
+        },
+        'summary': {
+          'todays_queue': 1,
+          'completed_count': 0,
+          'prescriptions_issued': 0,
+        },
+        'appointments': [
+          {
+            'id': 'appt-1',
+            'patient_id': 'patient-1',
+            'patient_name': 'Rahim Mia',
+            'patient_email': 'rahim@example.com',
+            'patient_age_gender': '34 yrs · Male',
+            'chief_complaint': 'High fever & body ache',
+            'time_slot': '10:30 AM',
+            'status': 'pending',
+          },
+        ],
+      };
+
+  @override
+  Future<Map<String, dynamic>> updateAppointmentStatus(
+    String appointmentId,
+    String status,
+  ) async {
+    updatedStatuses.add('$appointmentId:$status');
+    return {'id': appointmentId, 'status': status};
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getDoctorPrescriptions() async => [];
+
+  @override
+  Future<Map<String, dynamic>> issueClinicalPrescription({
+    String? patientId,
+    String? patientEmail,
+    String? patientName,
+    String? appointmentId,
+    String? diagnosis,
+    String? advice,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    lastIssuedPayload = {
+      'patient_id': patientId,
+      'patient_email': patientEmail,
+      'patient_name': patientName,
+      'appointment_id': appointmentId,
+      'diagnosis': diagnosis,
+      'advice': advice,
+      'items': items,
+    };
+    return {
+      'id': 'rx-1',
+      'prescription_number': 'HB-RX-0001',
+      'items': items,
+    };
+  }
+}

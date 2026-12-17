@@ -7,6 +7,7 @@ class PharmacyResponse(BaseModel):
     id: str
     name: str
     address: Optional[str]
+    road_address: Optional[str] = None
     area: Optional[str]
     city: Optional[str] = None
     phone: Optional[str]

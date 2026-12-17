@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 
 class UserLocation {
   static const mirpur1Latitude = 23.7985;
@@ -58,7 +60,114 @@ double haversineDistanceKm({
 
 double _degreesToRadians(double degrees) => degrees * math.pi / 180;
 
+class RouteResult {
+  final List<LatLng> points;
+  final double distanceKm;
+  final int durationMinutes;
+  final bool isDirectFallback;
+
+  const RouteResult({
+    required this.points,
+    required this.distanceKm,
+    required this.durationMinutes,
+    this.isDirectFallback = false,
+  });
+}
+
 class LocationService {
+  static RouteResult directRouteFallback({
+    required double originLat,
+    required double originLng,
+    required double destLat,
+    required double destLng,
+  }) {
+    final km = haversineDistanceKm(
+      fromLatitude: originLat,
+      fromLongitude: originLng,
+      toLatitude: destLat,
+      toLongitude: destLng,
+    );
+    final mins = (km / 22.0 * 60).ceil().clamp(2, 240);
+    return RouteResult(
+      points: [
+        LatLng(originLat, originLng),
+        LatLng(destLat, destLng),
+      ],
+      distanceKm: km,
+      durationMinutes: mins,
+      isDirectFallback: true,
+    );
+  }
+
+  static Future<RouteResult> fetchDrivingRoute({
+    required double originLat,
+    required double originLng,
+    required double destLat,
+    required double destLng,
+    Dio? dio,
+  }) async {
+    try {
+      final client = dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 5),
+              receiveTimeout: const Duration(seconds: 5),
+            ),
+          );
+      final url =
+          'https://router.project-osrm.org/route/v1/driving/$originLng,$originLat;$destLng,$destLat';
+      final response = await client.get(
+        url,
+        queryParameters: {'overview': 'full', 'geometries': 'geojson'},
+      );
+      final data = response.data;
+      if (data is Map &&
+          data['routes'] is List &&
+          (data['routes'] as List).isNotEmpty) {
+        final route = (data['routes'] as List).first as Map;
+        final geometry = route['geometry'];
+        final rawCoords =
+            geometry is Map ? geometry['coordinates'] as List? : null;
+        if (rawCoords != null && rawCoords.length >= 2) {
+          final points = <LatLng>[];
+          for (final coord in rawCoords) {
+            if (coord is List && coord.length >= 2) {
+              final lng = (coord[0] as num).toDouble();
+              final lat = (coord[1] as num).toDouble();
+              points.add(LatLng(lat, lng));
+            }
+          }
+          if (points.length >= 2) {
+            final meters = (route['distance'] as num?)?.toDouble();
+            final seconds = (route['duration'] as num?)?.toDouble();
+            final km = meters != null
+                ? meters / 1000.0
+                : haversineDistanceKm(
+                    fromLatitude: originLat,
+                    fromLongitude: originLng,
+                    toLatitude: destLat,
+                    toLongitude: destLng,
+                  );
+            final mins = seconds != null
+                ? (seconds / 60.0).ceil().clamp(1, 240)
+                : (km / 22.0 * 60).ceil().clamp(2, 240);
+            return RouteResult(
+              points: points,
+              distanceKm: km,
+              durationMinutes: mins,
+              isDirectFallback: false,
+            );
+          }
+        }
+      }
+    } catch (_) {}
+    return directRouteFallback(
+      originLat: originLat,
+      originLng: originLng,
+      destLat: destLat,
+      destLng: destLng,
+    );
+  }
   static String googleMapsLink(UserLocation location) =>
       'https://maps.google.com/?q=${location.latitude.toStringAsFixed(6)},${location.longitude.toStringAsFixed(6)}';
 

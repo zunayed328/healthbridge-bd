@@ -13,6 +13,7 @@ class PharmacyModel {
   final String? area;
   final String? city;
   final String? address;
+  final String? roadAddress;
   final String? phone;
   final String? openingHours;
   final bool isActive;
@@ -29,6 +30,7 @@ class PharmacyModel {
     this.area,
     this.city,
     this.address,
+    this.roadAddress,
     this.phone,
     this.openingHours,
     required this.isActive,
@@ -40,14 +42,59 @@ class PharmacyModel {
     this.distanceKm,
   });
 
+  String get displayAddress {
+    if (roadAddress != null && roadAddress!.trim().isNotEmpty) {
+      return roadAddress!.trim();
+    }
+    if (address != null && address!.trim().isNotEmpty) {
+      return address!.trim();
+    }
+    final parts = [
+      if (area != null && area!.trim().isNotEmpty) area!.trim(),
+      city?.trim().isNotEmpty == true ? city!.trim() : 'Dhaka',
+    ];
+    return parts.join(', ');
+  }
+
+  PharmacyModel withDistanceFrom(double lat, double lng) {
+    final computed = (latitude != null && longitude != null)
+        ? haversineDistanceKm(
+            fromLatitude: lat,
+            fromLongitude: lng,
+            toLatitude: latitude!,
+            toLongitude: longitude!,
+          )
+        : distanceKm;
+    return PharmacyModel(
+      id: id,
+      name: name,
+      area: area,
+      city: city,
+      address: address,
+      roadAddress: roadAddress ?? displayAddress,
+      phone: phone,
+      openingHours: openingHours,
+      isActive: isActive,
+      isVerified: isVerified,
+      source: source,
+      statusBadge: statusBadge,
+      latitude: latitude,
+      longitude: longitude,
+      distanceKm: computed,
+    );
+  }
+
   factory PharmacyModel.fromJson(Map<String, dynamic> json) {
     final distanceValue = json['distance_km'];
+    final address = json['address']?.toString();
+    final roadAddress = json['road_address']?.toString() ?? address;
     return PharmacyModel(
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
       area: json['area']?.toString(),
       city: json['city']?.toString(),
-      address: json['address']?.toString(),
+      address: address,
+      roadAddress: roadAddress,
       phone: json['phone']?.toString(),
       openingHours: json['opening_hours']?.toString(),
       isActive: json['is_active'] as bool? ?? false,
@@ -65,6 +112,7 @@ class PharmacyModel {
         'area': area,
         'city': city,
         'address': address,
+        'road_address': roadAddress,
         'phone': phone,
         'opening_hours': openingHours,
         'is_active': isActive,
@@ -86,10 +134,11 @@ class PharmacyService {
     double lng = UserLocation.mirpur1Longitude,
   }) {
     const seeds = [
-      ('Mirpur', 23.8067, 90.3686, 'Mirpur, Dhaka'),
-      ('Dhanmondi', 23.7465, 90.3760, 'Dhanmondi, Dhaka'),
-      ('Uttara', 23.8759, 90.3795, 'Uttara, Dhaka'),
-      ('Gulshan', 23.7925, 90.4078, 'Gulshan, Dhaka'),
+      ('Mirpur-10', 23.8067, 90.3686, 'Road 11, Mirpur-10, Dhaka'),
+      ('Mirpur-1', 23.7985, 90.3537, 'Mirpur Road, Section 1, Dhaka'),
+      ('Dhanmondi', 23.7465, 90.3760, 'Road 27, Dhanmondi, Dhaka'),
+      ('Uttara', 23.8759, 90.3795, 'Road 14, Sector 7, Uttara, Dhaka'),
+      ('Gulshan', 23.7925, 90.4078, 'Road 71, Gulshan-2, Dhaka'),
     ];
     return seeds
         .map(
@@ -99,6 +148,7 @@ class PharmacyService {
             area: seed.$1,
             city: 'Dhaka',
             address: seed.$4,
+            roadAddress: seed.$4,
             isActive: true,
             isVerified: false,
             source: 'sample',
@@ -322,7 +372,13 @@ class PharmacyService {
     double lat = UserLocation.mirpur1Latitude,
     double lng = UserLocation.mirpur1Longitude,
   }) async {
-    if (_memoryCache.isNotEmpty) return _memoryCache;
+    if (_memoryCache.isNotEmpty) {
+      return _memoryCache.map((item) => item.withDistanceFrom(lat, lng)).toList()
+        ..sort(
+          (a, b) => (a.distanceKm ?? double.infinity)
+              .compareTo(b.distanceKm ?? double.infinity),
+        );
+    }
     try {
       final preferences = await SharedPreferences.getInstance();
       final raw = preferences.getString(_cacheKey);
@@ -332,8 +388,13 @@ class PharmacyService {
           final cached = decoded
               .whereType<Map>()
               .map((item) =>
-                  PharmacyModel.fromJson(Map<String, dynamic>.from(item)))
-              .toList();
+                  PharmacyModel.fromJson(Map<String, dynamic>.from(item))
+                      .withDistanceFrom(lat, lng))
+              .toList()
+            ..sort(
+              (a, b) => (a.distanceKm ?? double.infinity)
+                  .compareTo(b.distanceKm ?? double.infinity),
+            );
           if (cached.isNotEmpty) {
             _memoryCache = cached;
             return cached;

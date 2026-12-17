@@ -26,11 +26,22 @@ OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 OVERPASS_TIMEOUT_SECONDS = 4.0
 MIN_PARTNER_COUNT = 5
 _DHAKA_SAMPLE_PHARMACIES = (
-    ("Mirpur", "23.8067", "90.3686", "Mirpur, Dhaka"),
-    ("Dhanmondi", "23.7465", "90.3760", "Dhanmondi, Dhaka"),
-    ("Uttara", "23.8759", "90.3795", "Uttara, Dhaka"),
-    ("Gulshan", "23.7925", "90.4078", "Gulshan, Dhaka"),
+    ("Mirpur", "23.8067", "90.3686", "Road 11, Mirpur-10, Dhaka"),
+    ("Dhanmondi", "23.7465", "90.3760", "Road 27, Dhanmondi, Dhaka"),
+    ("Uttara", "23.8759", "90.3795", "Road 14, Sector 7, Uttara, Dhaka"),
+    ("Gulshan", "23.7925", "90.4078", "Road 71, Gulshan-2, Dhaka"),
 )
+
+
+def _format_road_address(
+    address: str | None,
+    area: str | None,
+    city: str | None,
+) -> str:
+    if address and address.strip():
+        return address.strip()
+    parts = [part.strip() for part in (area, city or "Dhaka") if part and part.strip()]
+    return ", ".join(parts) if parts else "Dhaka"
 
 
 def _distance_km(
@@ -85,6 +96,13 @@ def _osm_pharmacy(element: dict) -> PharmacyResponse | None:
             or "Unnamed pharmacy (OpenStreetMap)"
         ),
         address=address,
+        road_address=_format_road_address(
+            address,
+            tags.get("addr:suburb") or tags.get("addr:district"),
+            tags.get("addr:city")
+            or tags.get("addr:town")
+            or tags.get("addr:village"),
+        ),
         area=tags.get("addr:suburb") or tags.get("addr:district"),
         city=(
             tags.get("addr:city")
@@ -155,6 +173,7 @@ def _sample_pharmacies(lat: float, lng: float) -> list[PharmacyResponse]:
             id=f"sample:{area.lower()}",
             name=f"Sample pharmacy - {area}",
             address=address,
+            road_address=address,
             area=area,
             city="Dhaka",
             phone=None,
@@ -233,6 +252,11 @@ async def _database_fallback_pharmacies(
                 id=str(pharmacy.id),
                 name=pharmacy.name,
                 address=pharmacy.address,
+                road_address=_format_road_address(
+                    pharmacy.address,
+                    pharmacy.area,
+                    pharmacy.city,
+                ),
                 area=pharmacy.area,
                 city=pharmacy.city,
                 phone=pharmacy.phone,
@@ -461,10 +485,21 @@ async def find_nearby_pharmacies(
             data["status_badge"] = (
                 "Partner pharmacy" if is_partner else "Sample data"
             )
+            data["road_address"] = _format_road_address(
+                data.get("address"),
+                data.get("area"),
+                data.get("city"),
+            )
             local_pharmacies.append(PharmacyResponse.model_validate(data))
     except SQLAlchemyError as error:
         logger.warning("Geospatial pharmacy query failed: %s", error)
         await db.rollback()
+    except Exception as error:
+        logger.warning("Unexpected geospatial pharmacy error: %s", error)
+        try:
+            await db.rollback()
+        except Exception:
+            pass
 
     if not local_pharmacies:
         try:
@@ -474,9 +509,12 @@ async def find_nearby_pharmacies(
                 lat,
                 lng,
             )
-        except SQLAlchemyError as error:
+        except Exception as error:
             logger.warning("Database pharmacy fallback failed: %s", error)
-            await db.rollback()
+            try:
+                await db.rollback()
+            except Exception:
+                pass
 
     osm_pharmacies = []
     if partner_count < MIN_PARTNER_COUNT:
@@ -521,6 +559,25 @@ async def find_nearby_pharmacies(
 
     if not local_pharmacies:
         local_pharmacies = _sample_pharmacies(lat, lng)
+
+    for item in local_pharmacies:
+        if not item.road_address:
+            item.road_address = _format_road_address(
+                item.address,
+                item.area,
+                item.city,
+            )
+        if (
+            item.distance_km is None
+            and item.latitude is not None
+            and item.longitude is not None
+        ):
+            item.distance_km = _distance_km(
+                lat,
+                lng,
+                float(item.latitude),
+                float(item.longitude),
+            )
 
     pharmacies = sorted(
         local_pharmacies,

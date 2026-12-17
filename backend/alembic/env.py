@@ -15,7 +15,12 @@ from app.models.pharmacy import Pharmacy
 from app.models.medicine import MedicineCatalog, PharmacyInventory
 from app.models.inventory_event import InventoryEvent
 from app.models.design_batch2 import *
-from app.models.clinical import DoctorProfile, Prescription, PrescriptionItem
+from app.models.clinical import (
+    DoctorAppointment,
+    DoctorProfile,
+    Prescription,
+    PrescriptionItem,
+)
 from app.models.payment import PaymentTransaction
 from app.core.config import settings
 

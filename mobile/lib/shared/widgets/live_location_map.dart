@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../../core/services/location_service.dart';
+import '../theme/app_colors.dart';
 
 class LiveLocationMap extends StatefulWidget {
   final UserLocation location;
   final List<Marker> markers;
+  final List<LatLng>? routePoints;
   final double? height;
   final MapController? mapController;
 
@@ -13,6 +15,7 @@ class LiveLocationMap extends StatefulWidget {
     super.key,
     required this.location,
     this.markers = const [],
+    this.routePoints,
     this.height = 220,
     this.mapController,
   });
@@ -27,12 +30,49 @@ class _LiveLocationMapState extends State<LiveLocationMap> {
   late final bool _ownsController = widget.mapController == null;
   bool _mapReady = false;
 
+  void _fitRouteOrCenter() {
+    if (!_mapReady) return;
+    final route = widget.routePoints;
+    if (route != null && route.length >= 2) {
+      try {
+        final bounds = LatLngBounds.fromPoints(route);
+        final ne = bounds.northEast;
+        final sw = bounds.southWest;
+        if ((ne.latitude - sw.latitude).abs() > 0.0005 ||
+            (ne.longitude - sw.longitude).abs() > 0.0005) {
+          _controller.fitCamera(
+            CameraFit.bounds(
+              bounds: bounds,
+              padding: const EdgeInsets.all(42),
+            ),
+          );
+          return;
+        }
+        _controller.move(route.first, 14);
+        return;
+      } catch (_) {}
+    }
+    try {
+      _controller.move(
+        LatLng(widget.location.latitude, widget.location.longitude),
+        _controller.camera.zoom,
+      );
+    } catch (_) {}
+  }
+
   @override
   void didUpdateWidget(covariant LiveLocationMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_mapReady &&
-        (oldWidget.location.latitude != widget.location.latitude ||
-            oldWidget.location.longitude != widget.location.longitude)) {
+    if (!_mapReady) return;
+    final routeChanged = widget.routePoints != oldWidget.routePoints;
+    final locationChanged =
+        oldWidget.location.latitude != widget.location.latitude ||
+            oldWidget.location.longitude != widget.location.longitude;
+    if (routeChanged &&
+        widget.routePoints != null &&
+        widget.routePoints!.length >= 2) {
+      _fitRouteOrCenter();
+    } else if (locationChanged) {
       try {
         _controller.move(
           LatLng(widget.location.latitude, widget.location.longitude),
@@ -90,6 +130,7 @@ class _LiveLocationMapState extends State<LiveLocationMap> {
         ),
       ),
     );
+    final route = widget.routePoints;
     return SizedBox(
       height: widget.height,
       child: ClipRRect(
@@ -103,6 +144,9 @@ class _LiveLocationMapState extends State<LiveLocationMap> {
             onMapReady: () {
               if (mounted) {
                 _mapReady = true;
+                if (route != null && route.length >= 2) {
+                  _fitRouteOrCenter();
+                }
               }
             },
           ),
@@ -114,6 +158,18 @@ class _LiveLocationMapState extends State<LiveLocationMap> {
               maxZoom: 19,
               evictErrorTileStrategy: EvictErrorTileStrategy.notVisible,
             ),
+            if (route != null && route.length >= 2)
+              PolylineLayer(
+                polylines: [
+                  Polyline(
+                    points: route,
+                    color: AppColors.primaryTeal,
+                    strokeWidth: 5.0,
+                    borderColor: Colors.white,
+                    borderStrokeWidth: 2.0,
+                  ),
+                ],
+              ),
             const RichAttributionWidget(
               attributions: [
                 TextSourceAttribution('© OpenStreetMap contributors'),

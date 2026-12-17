@@ -323,3 +323,27 @@ async def test_non_pharmacy_user_cannot_register_a_pharmacy():
 
     assert getattr(error.value, "status_code", None) == 403
     db.execute.assert_not_awaited()
+
+
+@pytest.mark.anyio
+async def test_nearby_always_returns_road_address_and_coordinates_on_unexpected_error(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        pharmacy_api,
+        "_fetch_osm_pharmacies",
+        AsyncMock(return_value=[]),
+    )
+    db = AsyncMock()
+    db.execute.side_effect = RuntimeError("db unavailable")
+    db.scalar.side_effect = RuntimeError("db unavailable")
+
+    response = await pharmacy_api.find_nearby_pharmacies(23.8041, 90.4152, 5, db)
+
+    assert response.total == 4
+    for item in response.pharmacies:
+        assert item.road_address
+        assert item.area
+        assert item.distance_km is not None
+        assert item.latitude is not None
+        assert item.longitude is not None
