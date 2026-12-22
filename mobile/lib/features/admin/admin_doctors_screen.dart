@@ -7,6 +7,7 @@ import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/list_state.dart';
 import '../../shared/widgets/responsive_layout.dart';
 import '../../shared/localization/tr.dart';
+import '../sos/emergency_helpers.dart';
 
 /// Lets an admin review the details a doctor entered before the doctor can
 /// issue prescriptions.
@@ -130,7 +131,7 @@ class _AdminDoctorsScreenState extends State<AdminDoctorsScreen> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           leading: const HealthBridgeBackButton(),
-          title: Text(tr('ডাক্তার অনুমোদন', 'Doctor approvals')),
+          title: Text(tr('ডাক্তার পর্যালোচনা', 'Doctor review')),
           actions: [
             IconButton(
               tooltip: tr('রিফ্রেশ', 'Refresh'),
@@ -247,7 +248,7 @@ class _AdminDoctorsScreenState extends State<AdminDoctorsScreen> {
         (
           Icons.event_outlined,
           tr('নিবন্ধনের তারিখ', 'Registered'),
-          registered.substring(0, 10)
+          dayText(registered)
         ),
     ];
     return Padding(
@@ -323,20 +324,6 @@ class _AdminDoctorsScreenState extends State<AdminDoctorsScreen> {
                 );
               },
             ),
-            if (number.isEmpty) ...[
-              const SizedBox(height: 10),
-              Text(
-                tr(
-                  'ডাক্তার BMDC নম্বর দিলে অনুমোদন করা যাবে।',
-                  'You can approve after the doctor enters a BMDC number.',
-                ),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.brightness == Brightness.dark
-                      ? const Color(0xFFFCD34D)
-                      : AppColors.amberWarmDark,
-                ),
-              ),
-            ],
             const SizedBox(height: 16),
             Wrap(
               spacing: 12,
@@ -362,11 +349,39 @@ class _AdminDoctorsScreenState extends State<AdminDoctorsScreen> {
                   ),
               ],
             ),
+            if (number.isEmpty && status != 'admin_approved') ...[
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline, size: 18, color: _noteColor(theme)),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      tr(
+                        'ডাক্তারের BMDC নম্বরের অপেক্ষায়। নম্বর দিলে অনুমোদন করা যাবে।',
+                        'Waiting for doctor to submit BMDC number. Approve unlocks after that.',
+                      ),
+                      key: ValueKey('doctor-waiting-$id'),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: _noteColor(theme),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
     );
   }
+
+  static Color _noteColor(ThemeData theme) =>
+      theme.brightness == Brightness.dark
+          ? const Color(0xFFFCD34D)
+          : AppColors.amberWarmDark;
 
   Widget _detail(IconData icon, String label, String value) {
     final theme = Theme.of(context);

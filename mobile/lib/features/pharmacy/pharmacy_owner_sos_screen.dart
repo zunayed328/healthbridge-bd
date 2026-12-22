@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../shared/widgets/glass_components.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/services/demo_service.dart';
-import '../../core/services/location_service.dart';
 import '../../core/utils/api_error_message.dart';
 import '../../shared/widgets/list_state.dart';
 import '../../shared/localization/tr.dart';
+import '../sos/blood_request_screen.dart';
+import '../sos/community_sos_section.dart';
+import '../sos/emergency_helpers.dart';
 
 class PharmacyOwnerSosScreen extends StatefulWidget {
   final DemoService? service;
@@ -22,27 +26,41 @@ class _PharmacyOwnerSosScreenState extends State<PharmacyOwnerSosScreen> {
   Map<String, dynamic>? _dashboard;
   bool _loading = true;
   String? _error;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     _load();
+    // A new SOS appears by itself while this tab is on the screen.
+    _timer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted && !_loading && Visibility.of(context)) _load(quiet: true);
+    });
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool quiet = false}) async {
+    if (!quiet) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final result = await _service.getPharmacyOwnerDashboard();
       if (!mounted) return;
       setState(() {
         _dashboard = result;
+        _error = null;
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || quiet) return;
       final isNotFound = ApiErrorMessage.isMissingPharmacy(error);
       setState(() {
         if (isNotFound) {
@@ -92,22 +110,57 @@ class _PharmacyOwnerSosScreenState extends State<PharmacyOwnerSosScreen> {
     }
   }
 
-  String _distance(Map<String, dynamic> request) {
-    final distance = request['distance_km'];
-    return distance is num
-        ? tr('${distance.toStringAsFixed(1)} কিমি দূরে', '${distance.toStringAsFixed(1)} km away')
-        : tr('দূরত্ব জানা নেই', 'Distance unknown');
-  }
-
-  Future<void> _openMap(Map<String, dynamic> request) async {
-    final link = LocationService.googleMapsLink(
-      UserLocation(
-        latitude: (request['latitude'] as num).toDouble(),
-        longitude: (request['longitude'] as num).toDouble(),
-        isSample: false,
+  Widget _sosCard(Map<String, dynamic> request, {required bool accepted}) {
+    final name = request['requester_name']?.toString() ?? '';
+    final time = timeAgo(request['created_at']);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    writtenText(
+                      name.isEmpty ? request['message'] ?? 'SOS' : name,
+                    ),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                sosStatusPill(request['status']),
+              ],
+            ),
+            if (name.isNotEmpty) Text(writtenText(request['message'] ?? 'SOS')),
+            Text(distanceText(request['distance_km'])),
+            if (time.isNotEmpty) Text(time),
+            if (!accepted && request['responder_name'] != null)
+              Text(
+                tr(
+                  '${writtenText(request['responder_name'])} ইতিমধ্যে সাহায্য করছেন',
+                  '${writtenText(request['responder_name'])} is already helping',
+                ),
+              ),
+            if (accepted) Text(tr('আপনি গ্রহণ করেছেন', 'You accepted')),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (!accepted)
+                  FilledButton.icon(
+                    onPressed: () => _acceptSos(request['id'].toString()),
+                    icon: const Icon(Icons.volunteer_activism, size: 18),
+                    label: Text(tr('সাড়া দিন', 'Respond')),
+                  ),
+                ...contactButtons(request),
+              ],
+            ),
+          ],
+        ),
       ),
     );
-    await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
   }
 
   void _showError(Object error) {
@@ -156,38 +209,18 @@ class _PharmacyOwnerSosScreenState extends State<PharmacyOwnerSosScreen> {
               icon: const Icon(Icons.phone),
               label: Text(tr('৯৯৯-এ কল করুন', 'Call 999')),
             ),
+            const SizedBox(height: 12),
             Text(tr('জরুরি SOS', 'Incoming SOS'),
                 style: Theme.of(context).textTheme.titleMedium),
             if (sos.isEmpty)
               Card(
                 child: ListTile(title: Text(tr('কোনো SOS নেই', 'No SOS requests'))),
               ),
-            for (final request in sos)
-              Card(
-                child: ListTile(
-                  title: Text(writtenText(request['message']?.toString() ?? 'SOS')),
-                  subtitle: Text(_distance(request)),
-                  trailing: TextButton(
-                    onPressed: () => _acceptSos(request['id'].toString()),
-                    child: Text(tr('গ্রহণ', 'Accept')),
-                  ),
-                ),
-              ),
+            for (final request in sos) _sosCard(request, accepted: false),
             for (final request in acceptedSos)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.check_circle_rounded),
-                  title: Text(writtenText(request['message']?.toString() ?? 'SOS')),
-                  subtitle: Text(tr('গ্রহণ করেছেন\n${_distance(request)}', 'Accepted\n${_distance(request)}')),
-                  trailing: request['latitude'] is num &&
-                          request['longitude'] is num
-                      ? TextButton(
-                          onPressed: () => _openMap(request),
-                          child: Text(tr('ম্যাপ', 'Map')),
-                        )
-                      : null,
-                ),
-              ),
+              _sosCard(request, accepted: true),
+            const SizedBox(height: 12),
+            CommunitySosSection(service: _service),
             const SizedBox(height: 12),
             Text(tr('রক্তের অনুরোধ', 'Blood requests'),
                 style: Theme.of(context).textTheme.titleMedium),
@@ -208,10 +241,22 @@ class _PharmacyOwnerSosScreenState extends State<PharmacyOwnerSosScreen> {
                   ),
                   trailing: TextButton(
                     onPressed: () => _acceptBlood(request),
-                    child: Text(tr('গ্রহণ', 'Accept')),
+                    child: Text(tr('সাড়া দিন', 'Respond')),
                   ),
                 ),
               ),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => BloodRequestScreen(service: _service),
+                  ),
+                );
+                if (mounted) await _load(quiet: true);
+              },
+              icon: const Icon(Icons.bloodtype_outlined),
+              label: Text(tr('সব রক্তের অনুরোধ', 'All blood requests')),
+            ),
           ],
         ),
       ),

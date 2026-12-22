@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../shared/widgets/desktop_shell.dart';
 import '../settings/settings_screen.dart';
+import '../sos/blood_request_screen.dart';
+import '../sos/sos_screen.dart';
 import 'doctor_workspace_screen.dart';
 
 /// The doctor workspace: alone on phones, with a sidebar on wide windows.
@@ -61,6 +63,19 @@ class _DoctorNavigationState extends State<DoctorNavigation> {
           bn: 'আমার ডাক্তার প্রোফাইল',
           en: 'My doctor profile',
           open: (_) => _run((workspace) => workspace.openProfile()),
+        ),
+        ShellShortcut.page(
+          icon: Icons.bloodtype_outlined,
+          bn: 'রক্তের অনুরোধ',
+          en: 'Blood requests',
+          builder: (_) => const BloodRequestScreen(),
+        ),
+        ShellShortcut.page(
+          icon: Icons.emergency_outlined,
+          bn: 'জরুরি SOS',
+          en: 'Emergency SOS',
+          emergency: true,
+          builder: (_) => const SosScreen(),
         ),
       ],
       body: IndexedStack(

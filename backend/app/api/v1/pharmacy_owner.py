@@ -28,6 +28,8 @@ from app.schemas.inventory import (
     InventoryUpdateResponse,
     StockStatus,
 )
+from app.services.blood_community import notify_donor_found
+from app.services.sos_community import set_responder
 from app.services.sos_routing import parse_coordinates, pharmacy_distance_km
 from app.schemas.owner_features import (
     PharmacyOwnerBloodAccept,
@@ -54,6 +56,10 @@ def _owner_sos_payload(
         "status": alert.status,
         "created_at": alert.created_at.isoformat(),
         "distance_km": pharmacy_distance_km(position, pharmacy),
+        # This pharmacy was asked for help, so it may call right away.
+        "requester_name": alert.requester_name,
+        "requester_phone": alert.requester_phone,
+        "responder_name": alert.responder_name,
         # The exact place is only for the pharmacy that agreed to help.
         "latitude": position[0] if position and accepted else None,
         "longitude": position[1] if position and accepted else None,
@@ -759,6 +765,7 @@ async def get_dashboard(
             .join(SosResponse, SosResponse.alert_id == SosAlert.id)
             .where(
                 SosResponse.pharmacy_id == pharmacy.id,
+                SosAlert.status != "resolved",
                 or_(
                     SosResponse.status == "notified",
                     and_(
@@ -854,8 +861,8 @@ async def accept_owner_sos(
     db: AsyncSession = Depends(get_db),
 ):
     pharmacy = await _owned_pharmacy(db, current_user, auto_provision=True)
-    alert = await db.get(SosAlert, alert_id)
-    if alert is None:
+    alert = await db.get(SosAlert, alert_id, with_for_update=True)
+    if alert is None or alert.status == "resolved":
         raise HTTPException(status_code=404, detail="SOS request not found")
     response = (
         await db.execute(
@@ -873,7 +880,13 @@ async def accept_owner_sos(
         raise HTTPException(status_code=409, detail="SOS request is no longer available")
 
     response.status = "accepted"
-    alert.status = "responding"
+    set_responder(
+        alert,
+        current_user.id,
+        pharmacy.name,
+        pharmacy.phone or current_user.phone_number,
+        "pharmacy_owner",
+    )
     db.add(
         DemoNotification(
             user_id=alert.user_id,
@@ -905,7 +918,7 @@ async def accept_owner_blood(
     db: AsyncSession = Depends(get_db),
 ):
     await _owned_pharmacy(db, current_user, auto_provision=True)
-    request = await db.get(BloodRequest, request_id)
+    request = await db.get(BloodRequest, request_id, with_for_update=True)
     if request is None:
         raise HTTPException(status_code=404, detail="Blood request not found")
     if request.user_id == current_user.id:
@@ -921,6 +934,7 @@ async def accept_owner_blood(
     request.donor_name = donor_name
     request.donor_phone = donor_phone
     request.status = "accepted"
+    notify_donor_found(db, request)
     await db.commit()
     return {
         "id": str(request.id),

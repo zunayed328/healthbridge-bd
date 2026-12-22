@@ -284,12 +284,18 @@ async def login(
             )
             user = result.scalar_one_or_none()
 
-    if (
-        not user
-        or not user.is_active
-        or not user.password_hash
-        or not verify_password(credentials.password, user.password_hash)
-    ):
+    password_is_right = bool(
+        user
+        and user.password_hash
+        and verify_password(credentials.password, user.password_hash)
+    )
+    if password_is_right and not user.is_active:
+        # Only someone who knows the password learns that the account exists.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="এই অ্যাকাউন্টটি স্থগিত আছে / This account is suspended",
+        )
+    if not password_is_right:
         login_failures.record(failure_key)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -306,6 +312,8 @@ async def login(
         )
     await _ensure_role_profile(db, user, actual_role)
     token = _issue_token(user)
+    user.last_login_at = _utc_now()
+    await db.commit()
     return {"access_token": token, "token_type": "bearer", "role": actual_role}
 
 

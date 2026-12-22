@@ -3,7 +3,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,6 +33,13 @@ from app.services.doctor_directory import (
     free_slot,
     list_doctors,
 )
+from app.services.blood_community import (
+    blood_group_of,
+    normal_group,
+    notify_donor_found,
+    tell_matching_donors,
+)
+from app.services.sos_community import responder_payload, set_responder
 from app.services.sos_routing import (
     nearest_pharmacies,
     parse_coordinates,
@@ -676,6 +683,8 @@ async def create_sos(payload: SosCreate, current_user: User = Depends(get_curren
         longitude=str(position[1])[:30] if position else None,
         message=payload.message,
         status="open",
+        requester_name=getattr(current_user, "full_name", None),
+        requester_phone=getattr(current_user, "phone_number", None),
     )
     db.add(item)
     await db.commit()
@@ -749,6 +758,8 @@ async def list_sos(current_user: User = Depends(get_current_user), db: AsyncSess
             "message": alert.message,
             "created_at": alert.created_at.isoformat() if alert.created_at else None,
             "used_location": positions[alert.id] is not None,
+            "responder": responder_payload(alert, with_phone=True),
+            "resolved_at": alert.resolved_at.isoformat() if alert.resolved_at else None,
             "responses": sorted(
                 responses.get(alert.id, []),
                 key=lambda item: (
@@ -771,14 +782,21 @@ async def accept_sos(alert_id: str, payload: SosAccept, current_user: User = Dep
     if pharmacy is None or pharmacy.owner_id != current_user.id:
         raise HTTPException(403, "Only the notified pharmacy can accept this SOS")
     alert = await db.get(SosAlert, _parse_uuid(alert_id, "SOS alert"))
-    if alert is None:
+    if alert is None or alert.status == "resolved":
         raise HTTPException(404, "SOS alert not found")
     response = (await db.execute(select(SosResponse).where(SosResponse.alert_id == alert.id, SosResponse.pharmacy_id == pharmacy_id).limit(1))).scalar_one_or_none()
     if response is None:
         raise HTTPException(404, "Response not found")
     was_accepted = response.status == "accepted"
     response.status = "accepted"
-    alert.status = "responding"
+    set_responder(
+        alert,
+        current_user.id,
+        getattr(pharmacy, "name", None) or "",
+        getattr(pharmacy, "phone", None)
+        or getattr(current_user, "phone_number", None),
+        "pharmacy_owner",
+    )
     if not was_accepted:
         db.add(
             DemoNotification(
@@ -822,6 +840,8 @@ async def create_blood(payload: BloodCreate, current_user: User = Depends(get_cu
         status="open",
     )
     db.add(item)
+    await db.flush()
+    await tell_matching_donors(db, item)
     await db.commit()
     await db.refresh(item)
     return {
@@ -830,7 +850,11 @@ async def create_blood(payload: BloodCreate, current_user: User = Depends(get_cu
     }
 
 
-def _blood_request_payload(item: BloodRequest, current_user_id: uuid.UUID) -> dict:
+def _blood_request_payload(
+    item: BloodRequest,
+    current_user_id: uuid.UUID,
+    viewer_blood_group: str | None = None,
+) -> dict:
     is_requester = str(item.user_id) == str(current_user_id)
     is_donor = (
         item.donor_user_id is not None
@@ -848,12 +872,22 @@ def _blood_request_payload(item: BloodRequest, current_user_id: uuid.UUID) -> di
         "requester_name": item.requester_name,
         "is_requester": is_requester,
         "is_donor": is_donor,
+        "matches_my_group": (
+            not is_requester
+            and viewer_blood_group is not None
+            and viewer_blood_group == normal_group(item.blood_group)
+        ),
+        "created_at": (
+            item.created_at.isoformat()
+            if getattr(item, "created_at", None)
+            else None
+        ),
         "can_accept": item.status == "open" and not is_requester,
         "data_label": "নমুনা ডেটা · Sample data",
     }
     if is_requester:
         response["requester_phone"] = item.requester_phone
-        if item.status == "accepted":
+        if item.status in ("accepted", "fulfilled"):
             response["donor_name"] = item.donor_name
             response["donor_phone"] = item.donor_phone
     elif is_donor:
@@ -865,13 +899,21 @@ def _blood_request_payload(item: BloodRequest, current_user_id: uuid.UUID) -> di
 
 @router.get("/blood")
 async def list_blood(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Everyone's requests: the ones that still need a donor come first."""
     result = await db.execute(
-        select(BloodRequest).order_by(BloodRequest.created_at.desc())
+        select(BloodRequest)
+        .order_by(
+            case((BloodRequest.status == "open", 0), else_=1),
+            BloodRequest.created_at.desc(),
+        )
+        .limit(200)
     )
+    my_group = await blood_group_of(db, current_user)
     return {
         "data_label": "নমুনা ডেটা · Sample data",
+        "my_blood_group": my_group,
         "requests": [
-            _blood_request_payload(request, current_user.id)
+            _blood_request_payload(request, current_user.id, my_group)
             for request in result.scalars().all()
         ],
     }
@@ -889,7 +931,7 @@ async def accept_blood_request(
     except ValueError as error:
         raise HTTPException(400, "Invalid request UUID") from error
 
-    item = await db.get(BloodRequest, request_uuid)
+    item = await db.get(BloodRequest, request_uuid, with_for_update=True)
     if item is None:
         raise HTTPException(404, "Blood request not found")
     if str(item.user_id) == str(current_user.id):
@@ -906,6 +948,7 @@ async def accept_blood_request(
     item.donor_name = donor_name
     item.donor_phone = donor_phone
     item.status = "accepted"
+    notify_donor_found(db, item)
     await db.commit()
     return _blood_request_payload(item, current_user.id)
 

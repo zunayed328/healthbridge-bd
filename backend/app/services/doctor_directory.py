@@ -140,6 +140,21 @@ async def sync_all_approved_doctors(db: AsyncSession) -> int:
     return count
 
 
+async def set_doctor_listed(db: AsyncSession, user, *, listed: bool) -> None:
+    """Hide a suspended doctor from patients, or show them again."""
+    profile = await db.scalar(
+        select(DoctorProfile).where(DoctorProfile.user_id == user.id)
+    )
+    if profile is None:
+        return
+    if listed:
+        await sync_doctor_listing(db, profile, user.full_name)
+        return
+    listing = await listing_for(db, profile.id)
+    if listing is not None:
+        listing.is_listed = False
+
+
 async def hide_doctor_listing(db: AsyncSession, user_id: uuid.UUID) -> None:
     """Used when a doctor deletes the account; old bookings keep their row."""
     await db.execute(

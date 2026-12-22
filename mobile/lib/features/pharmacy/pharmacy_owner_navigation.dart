@@ -5,6 +5,7 @@ import 'pharmacy_owner_orders_screen.dart';
 import 'pharmacy_owner_sos_screen.dart';
 import 'pharmacy_owner_stock_screen.dart';
 import '../settings/settings_screen.dart';
+import '../sos/blood_request_screen.dart';
 import '../../shared/widgets/desktop_shell.dart';
 import '../../shared/localization/tr.dart';
 
@@ -95,6 +96,14 @@ class _PharmacyOwnerNavigationState extends State<PharmacyOwnerNavigation> {
           activeIcon: Icons.settings,
           bn: 'সেটিংস',
           en: 'Settings',
+        ),
+      ],
+      shortcuts: [
+        ShellShortcut.page(
+          icon: Icons.bloodtype_outlined,
+          bn: 'রক্তের অনুরোধ',
+          en: 'Blood requests',
+          builder: (_) => const BloodRequestScreen(),
         ),
       ],
       body: IndexedStack(index: _currentIndex, children: _screens),

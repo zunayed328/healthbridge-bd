@@ -64,6 +64,9 @@ class User(Base, TimestampMixin):
     email_otp_attempts: Mapped[int] = mapped_column(
         Integer, default=0, nullable=False
     )
+    last_login_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     is_active: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False
     )

@@ -255,6 +255,7 @@ const _sampleNames = <(String, String)>[
 ];
 
 const _phrases = <(String, String)>[
+  ('জরুরি সহায়তা প্রয়োজন', 'Emergency help needed'),
   // Specialties
   ('সাধারণ', 'General'),
   ('জেনারেল মেডিসিন', 'General Medicine'),

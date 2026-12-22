@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -148,7 +149,23 @@ class SosAlert(Base, TimestampMixin):
     latitude: Mapped[str | None] = mapped_column(String(30), nullable=True)
     longitude: Mapped[str | None] = mapped_column(String(30), nullable=True)
     message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # open -> responding -> resolved
     status: Mapped[str] = mapped_column(String(30), default="open")
+    requester_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    requester_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    # The first person or pharmacy that agreed to help.
+    responder_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    responder_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    responder_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    responder_role: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    responded_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class SosResponse(Base, TimestampMixin):

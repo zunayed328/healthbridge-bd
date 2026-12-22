@@ -28,12 +28,14 @@ class LegalDocumentScreen extends StatelessWidget {
             ? [
                 'HealthBridge BD প্রোফাইল সম্পাদনা ও স্বাস্থ্য-সেবা ফিচার চালাতে আপনার দেওয়া নাম, ফোন, ঠিকানা, রক্তের গ্রুপ, অ্যালার্জি, জরুরি যোগাযোগ এবং প্রোফাইল ছবি ব্যবহার করে।',
                 'এই তথ্য আপনার অ্যাকাউন্টের সঙ্গে সংরক্ষিত হয় এবং সংশ্লিষ্ট ফিচার দেখানোর জন্য ব্যবহৃত হয়। সংবেদনশীল স্বাস্থ্যতথ্য দেওয়া ঐচ্ছিক।',
+                'SOS পাঠালে কাছের ফার্মেসি আপনার নাম, ফোন ও দূরত্ব পায়; কাছের ব্যবহারকারীরা নাম ও দূরত্ব দেখেন; যিনি সাড়া দেন তিনি ফোন ও অবস্থান পান। রক্তের অনুরোধ সব লগইন করা ব্যবহারকারী দেখেন, তবে ফোন নম্বর শুধু দাতা ও অনুরোধকারী পরস্পর দেখেন। অ্যাডমিন সব জরুরি অনুরোধ দেখতে পারেন।',
                 'সেটিংস থেকে অ্যাকাউন্ট মুছলে প্রবেশ বন্ধ হয় এবং প্রোফাইল শনাক্তকারী তথ্য ও ছবি মুছে দেওয়া হয়। আইনগত বা সেবা-রেকর্ডের প্রয়োজনে কিছু লেনদেন বা চিকিৎসা রেকর্ড নিষ্ক্রিয় অ্যাকাউন্ট রেকর্ডের সঙ্গে সংরক্ষিত থাকতে পারে।',
                 'এটি একটি শিক্ষামূলক প্রকল্প। গোপনীয়তা বা তথ্য মুছে ফেলার অনুরোধে অ্যাপের সহায়তা চ্যানেলে যোগাযোগ করুন।',
               ]
             : [
                 'HealthBridge BD uses the name, phone, address, blood group, allergies, emergency contact, and profile photo you provide to operate profile and healthcare features.',
                 'This information is stored with your account and used to provide the related features. Providing sensitive health information is optional.',
+                'When you send an SOS, nearby pharmacies get your name, phone and distance; nearby users see your name and distance; whoever answers gets your phone and location. Every signed-in user can see blood requests, but only the donor and the requester see each other\'s phone number. Admins can see all emergency requests.',
                 'Deleting your account from Settings disables access and removes profile identifiers and the profile photo. Some transaction or clinical records may be retained with an inactive account record where required for legal or service-record purposes.',
                 'This is an educational project. Contact the app support channel with privacy or deletion requests.',
               ];

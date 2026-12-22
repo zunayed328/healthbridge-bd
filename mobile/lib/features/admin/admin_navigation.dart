@@ -5,7 +5,9 @@ import '../../shared/widgets/desktop_shell.dart';
 import '../settings/settings_screen.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_doctors_screen.dart';
+import 'admin_emergency_screen.dart';
 import 'admin_reports_screen.dart';
+import 'admin_users_screen.dart';
 import '../../shared/localization/tr.dart';
 
 class AdminNavigation extends StatefulWidget {
@@ -21,9 +23,49 @@ class _AdminNavigationState extends State<AdminNavigation> {
   int _currentIndex = 0;
   late final List<Widget> _screens = [
     AdminDashboardScreen(service: widget.service),
-    AdminReportsScreen(service: widget.service),
+    AdminUsersScreen(service: widget.service),
     AdminDoctorsScreen(service: widget.service),
+    AdminEmergencyScreen(service: widget.service),
+    AdminReportsScreen(service: widget.service),
     const SettingsScreen(role: 'admin'),
+  ];
+  static const _destinations = [
+    ShellDestination(
+      icon: Icons.dashboard_outlined,
+      activeIcon: Icons.dashboard,
+      bn: 'ওভারভিউ',
+      en: 'Overview',
+    ),
+    ShellDestination(
+      icon: Icons.group_outlined,
+      activeIcon: Icons.group,
+      bn: 'ব্যবহারকারী',
+      en: 'Users',
+    ),
+    ShellDestination(
+      icon: Icons.badge_outlined,
+      activeIcon: Icons.badge,
+      bn: 'ডাক্তার',
+      en: 'Doctors',
+    ),
+    ShellDestination(
+      icon: Icons.emergency_outlined,
+      activeIcon: Icons.emergency,
+      bn: 'জরুরি',
+      en: 'Emergency',
+    ),
+    ShellDestination(
+      icon: Icons.flag_outlined,
+      activeIcon: Icons.flag,
+      bn: 'প্রতিবেদন',
+      en: 'Reports',
+    ),
+    ShellDestination(
+      icon: Icons.settings_outlined,
+      activeIcon: Icons.settings,
+      bn: 'সেটিংস',
+      en: 'Settings',
+    ),
   ];
   // A tab loads its data the first time it is opened.
   final Set<int> _opened = {0};
@@ -39,32 +81,7 @@ class _AdminNavigationState extends State<AdminNavigation> {
         role: 'admin',
         currentIndex: _currentIndex,
         onSelected: _select,
-        destinations: const [
-          ShellDestination(
-            icon: Icons.dashboard_outlined,
-            activeIcon: Icons.dashboard,
-            bn: 'ওভারভিউ',
-            en: 'Overview',
-          ),
-          ShellDestination(
-            icon: Icons.flag_outlined,
-            activeIcon: Icons.flag,
-            bn: 'প্রতিবেদন',
-            en: 'Reports',
-          ),
-          ShellDestination(
-            icon: Icons.badge_outlined,
-            activeIcon: Icons.badge,
-            bn: 'ডাক্তার',
-            en: 'Doctors',
-          ),
-          ShellDestination(
-            icon: Icons.settings_outlined,
-            activeIcon: Icons.settings,
-            bn: 'সেটিংস',
-            en: 'Settings',
-          ),
-        ],
+        destinations: _destinations,
         body: IndexedStack(
           index: _currentIndex,
           children: [
@@ -75,28 +92,16 @@ class _AdminNavigationState extends State<AdminNavigation> {
         bottomNavigationBar: BottomNavigationBar(
           currentIndex: _currentIndex,
           type: BottomNavigationBarType.fixed,
+          selectedFontSize: 11,
+          unselectedFontSize: 11,
           onTap: _select,
           items: [
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.dashboard_outlined),
-              activeIcon: const Icon(Icons.dashboard),
-              label: tr('ওভারভিউ', 'Overview'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.flag_outlined),
-              activeIcon: const Icon(Icons.flag),
-              label: tr('প্রতিবেদন', 'Reports'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.badge_outlined),
-              activeIcon: const Icon(Icons.badge),
-              label: tr('ডাক্তার', 'Doctors'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.settings_outlined),
-              activeIcon: const Icon(Icons.settings),
-              label: tr('সেটিংস', 'Settings'),
-            ),
+            for (final item in _destinations)
+              BottomNavigationBarItem(
+                icon: Icon(item.icon),
+                activeIcon: Icon(item.activeIcon),
+                label: tr(item.bn, item.en),
+              ),
           ],
         ),
       );

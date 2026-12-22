@@ -176,6 +176,9 @@ class PharmacyOwnerSosRequest(BaseModel):
     status: str
     created_at: str
     distance_km: float | None = None
+    requester_name: str | None = None
+    requester_phone: str | None = None
+    responder_name: str | None = None
     latitude: float | None = None
     longitude: float | None = None
 

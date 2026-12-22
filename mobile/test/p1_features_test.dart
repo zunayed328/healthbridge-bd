@@ -197,6 +197,13 @@ class _SosService extends DemoService {
 
   @override
   Future<void> acceptOwnerSos(String alertId) async => accepted = true;
+
+  @override
+  Future<List<Map<String, dynamic>>> getCommunitySos({
+    double? latitude,
+    double? longitude,
+  }) async =>
+      [];
 }
 
 Future<void> _show(WidgetTester tester, Widget home) async {
@@ -457,7 +464,7 @@ void main() {
       await _show(tester, PharmacyOwnerSosScreen(service: _SosService()));
       expect(find.text('0.6 কিমি দূরে'), findsOneWidget);
       expect(find.text('ম্যাপ'), findsNothing);
-      await tester.tap(find.text('গ্রহণ'));
+      await tester.tap(find.text('সাড়া দিন'));
       await tester.pumpAndSettle();
       expect(find.text('ম্যাপ'), findsOneWidget);
     });

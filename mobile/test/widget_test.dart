@@ -1125,6 +1125,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('রক্তের অনুরোধ'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('blood-new')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(2), 'নমুনা অবস্থান');
     await tester.enterText(find.byType(TextField).at(3), 'Sample hospital');
     await tester.drag(find.byType(ListView).first, const Offset(0, -240));
@@ -1933,6 +1935,13 @@ class _MockDemoService extends DemoService {
 
   @override
   Future<Map<String, dynamic>> getSos() async => {'alerts': []};
+
+  @override
+  Future<List<Map<String, dynamic>>> getCommunitySos({
+    double? latitude,
+    double? longitude,
+  }) async =>
+      [];
 
   @override
   Future<List<Map<String, dynamic>>> getBlood() async => [];

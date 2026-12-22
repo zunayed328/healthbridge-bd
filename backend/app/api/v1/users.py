@@ -166,10 +166,26 @@ async def delete_me(
     await db.execute(
         delete(SosResponse).where(SosResponse.alert_id.in_(sos_alert_ids))
     )
+    # Someone who still waits for blood needs a new donor.
+    await db.execute(
+        update(BloodRequest)
+        .where(
+            BloodRequest.donor_user_id == current_user.id,
+            BloodRequest.status == "accepted",
+        )
+        .values(status="open")
+    )
     await db.execute(
         update(BloodRequest)
         .where(BloodRequest.donor_user_id == current_user.id)
         .values(donor_user_id=None, donor_name=None, donor_phone=None)
+    )
+    await db.execute(
+        update(SosAlert)
+        .where(SosAlert.responder_id == current_user.id)
+        .values(
+            responder_id=None, responder_name="Former user", responder_phone=None
+        )
     )
     await db.execute(
         delete(BloodRequest).where(BloodRequest.user_id == current_user.id)

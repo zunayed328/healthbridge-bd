@@ -11,7 +11,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager, joinedload
 
@@ -22,7 +22,8 @@ from app.models.clinical import DoctorProfile
 from app.models.medicine import MedicineCatalog
 from app.models.pharmacy import Pharmacy
 from app.models.suspicious_report import SuspiciousReport
-from app.models.user import User
+from app.models.design_batch2 import BloodRequest, SosAlert
+from app.models.user import Role, User
 from app.schemas.clinical import DoctorProfileReview
 from app.services.doctor_directory import (
     LEGACY_PLACEHOLDER_BMDC,
@@ -31,7 +32,14 @@ from app.services.doctor_directory import (
     has_real_registration_number,
     notify,
     rejection_message,
+    set_doctor_listed,
     sync_doctor_listing,
+)
+from app.services.sos_community import (
+    ACTIVE_STATUSES,
+    admin_payload,
+    resolve,
+    role_of,
 )
 
 router = APIRouter(
@@ -69,6 +77,9 @@ async def review_doctor_profile(
     await sync_doctor_listing(
         db, profile, profile.user.full_name if profile.user else None
     )
+    if profile.user and not getattr(profile.user, "is_active", True):
+        # Approving a suspended doctor must not show them to patients yet.
+        await set_doctor_listed(db, profile.user, listed=False)
     approved = payload.verification_status == "admin_approved"
     notify(
         db,
@@ -167,6 +178,204 @@ async def list_doctor_profiles(
                 ),
             }
             for profile in profiles
+        ]
+    }
+
+
+_DELETED_EMAIL = "%@deleted.invalid"
+_ROLE_GROUPS = {
+    "patient": ("patient",),
+    "doctor": ("doctor",),
+    "pharmacy": ("pharmacy", "pharmacy_owner"),
+    "admin": ("admin",),
+}
+
+
+class AccountStatusUpdate(BaseModel):
+    is_active: bool
+
+
+def _account_payload(user: User) -> dict:
+    """Account facts only: never health data, messages or credentials."""
+    return {
+        "id": str(user.id),
+        "name": user.full_name,
+        "email": user.email,
+        "role": role_of(user),
+        "is_active": user.is_active,
+        "joined_at": user.created_at.isoformat() if user.created_at else None,
+        "last_login_at": (
+            user.last_login_at.isoformat() if user.last_login_at else None
+        ),
+        # Admins cannot lock each other, or themselves, out.
+        "can_change_status": role_of(user) != "admin",
+    }
+
+
+@router.get("/users")
+async def list_accounts(
+    role: str | None = Query(None, pattern="^(patient|doctor|pharmacy|admin)$"),
+    q: str | None = Query(None, max_length=100),
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: AsyncSession = Depends(get_db),
+):
+    filters = [User.email.not_like(_DELETED_EMAIL)]
+    if role is not None:
+        filters.append(Role.name.in_(_ROLE_GROUPS[role]))
+    text = (q or "").strip()
+    if text:
+        filters.append(
+            or_(
+                User.full_name.icontains(text, autoescape=True),
+                User.email.icontains(text, autoescape=True),
+            )
+        )
+    total = await db.scalar(
+        select(func.count(User.id)).join(User.role).where(*filters)
+    )
+    users = (
+        await db.execute(
+            select(User)
+            .join(User.role)
+            .options(contains_eager(User.role))
+            .where(*filters)
+            .order_by(User.created_at.desc(), User.id)
+            .limit(limit)
+            .offset(offset)
+        )
+    ).scalars().unique().all()
+    return {
+        "total": total or 0,
+        "users": [_account_payload(user) for user in users],
+    }
+
+
+@router.patch("/users/{user_id}/status")
+async def change_account_status(
+    user_id: UUID,
+    payload: AccountStatusUpdate,
+    db: AsyncSession = Depends(get_db),
+    admin_user: User = Depends(require_admin),
+):
+    user = await db.scalar(
+        select(User).options(joinedload(User.role)).where(User.id == user_id)
+    )
+    if user is None or user.email.endswith("@deleted.invalid"):
+        raise HTTPException(status_code=404, detail="Account not found")
+    if role_of(user) == "admin":
+        raise HTTPException(
+            status_code=409,
+            detail="অ্যাডমিন অ্যাকাউন্ট স্থগিত করা যায় না / Admin accounts cannot be suspended",
+        )
+    if user.is_active != payload.is_active:
+        user.is_active = payload.is_active
+        # Patients must not book or order from an account nobody can open.
+        await set_doctor_listed(db, user, listed=payload.is_active)
+        await db.execute(
+            update(Pharmacy)
+            .where(Pharmacy.owner_id == user.id)
+            .values(is_active=payload.is_active)
+        )
+        db.add(
+            AuditEvent(
+                actor_id=admin_user.id,
+                action="activate_account" if payload.is_active else "suspend_account",
+                resource_type="user",
+                resource_id=str(user.id),
+            )
+        )
+        await db.commit()
+    return _account_payload(user)
+
+
+@router.get("/sos")
+async def list_all_sos(
+    limit: int = Query(100, ge=1, le=200), db: AsyncSession = Depends(get_db)
+):
+    """Every alert; the ones that still need help come first."""
+    rows = (
+        await db.execute(
+            select(SosAlert, User)
+            .join(User, User.id == SosAlert.user_id)
+            .order_by(
+                case(
+                    (SosAlert.status == "open", 0),
+                    (SosAlert.status == "responding", 1),
+                    else_=2,
+                ),
+                SosAlert.created_at.desc(),
+            )
+            .limit(limit)
+        )
+    ).all()
+    alerts = [admin_payload(alert, requester) for alert, requester in rows]
+    return {
+        "alerts": alerts,
+        "active": sum(alert["status"] in ACTIVE_STATUSES for alert in alerts),
+    }
+
+
+@router.post("/sos/{alert_id}/resolve")
+async def resolve_sos(
+    alert_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    admin_user: User = Depends(require_admin),
+):
+    alert = await db.get(SosAlert, alert_id, with_for_update=True)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="SOS alert not found")
+    if alert.status != "resolved":
+        resolve(db, alert, by_admin=True)
+        db.add(
+            AuditEvent(
+                actor_id=admin_user.id,
+                action="resolve_sos",
+                resource_type="sos_alert",
+                resource_id=str(alert.id),
+            )
+        )
+        await db.commit()
+    return {"id": str(alert.id), "status": alert.status}
+
+
+@router.get("/blood")
+async def list_all_blood_requests(
+    limit: int = Query(100, ge=1, le=200), db: AsyncSession = Depends(get_db)
+):
+    requests = (
+        await db.execute(
+            select(BloodRequest)
+            .order_by(
+                case(
+                    (BloodRequest.status == "open", 0),
+                    (BloodRequest.status == "accepted", 1),
+                    else_=2,
+                ),
+                BloodRequest.created_at.desc(),
+            )
+            .limit(limit)
+        )
+    ).scalars().all()
+    return {
+        "requests": [
+            {
+                "id": str(item.id),
+                "blood_group": item.blood_group,
+                "location": item.location,
+                "hospital": item.hospital,
+                "urgency": item.urgency,
+                "units_needed": item.units_needed,
+                "status": item.status,
+                "requester_name": item.requester_name,
+                "requester_phone": item.requester_phone,
+                "donor_name": item.donor_name,
+                "donor_phone": item.donor_phone,
+                "created_at": (
+                    item.created_at.isoformat() if item.created_at else None
+                ),
+            }
+            for item in requests
         ]
     }
 

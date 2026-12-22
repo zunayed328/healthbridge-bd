@@ -10,6 +10,8 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/live_location_map.dart';
 import '../../shared/localization/app_strings.dart';
 import 'blood_request_screen.dart';
+import 'community_sos_section.dart';
+import 'emergency_helpers.dart';
 import '../../shared/localization/tr.dart';
 
 class SosScreen extends StatefulWidget {
@@ -122,9 +124,38 @@ class _SosScreenState extends State<SosScreen> {
     }
   }
 
+  Future<void> _markSafe(String id) async {
+    final agreed = await confirmAction(
+      context,
+      title: tr('আপনি কি নিরাপদ?', 'Are you safe?'),
+      message: tr(
+        'SOS বন্ধ হবে এবং অন্যরা আর দেখবেন না।',
+        'This closes the SOS and others will no longer see it.',
+      ),
+      confirm: tr('হ্যাঁ, আমি নিরাপদ', 'Yes, I am safe'),
+    );
+    if (!agreed || !mounted) return;
+    try {
+      await _service.resolveSos(id);
+      await _load();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('সংরক্ষণ হয়নি', 'Not saved'))),
+      );
+    }
+  }
+
   Future<void> _turnOnLocation() async {
     final location = await _locationService.resolveLocationInteractive(context);
     if (mounted) setState(() => _location = location);
+  }
+
+  String? _responderPhone(Map<dynamic, dynamic> alert) {
+    final responder = alert['responder'];
+    final phone =
+        responder is Map ? responder['phone']?.toString().trim() ?? '' : '';
+    return phone.isEmpty ? null : phone;
   }
 
   List<Map<String, dynamic>> _responsesOf(Object? alert) =>
@@ -134,7 +165,8 @@ class _SosScreenState extends State<SosScreen> {
           .toList();
 
   /// Pharmacies of the newest alert that can be shown on the map.
-  List<Map<String, dynamic>> get _mapped => _alerts.isEmpty
+  List<Map<String, dynamic>> get _mapped => _alerts.isEmpty ||
+          (_alerts.first as Map)['status'] == 'resolved'
       ? const []
       : _responsesOf(_alerts.first)
           .where((item) => item['latitude'] is num && item['longitude'] is num)
@@ -306,21 +338,53 @@ class _SosScreenState extends State<SosScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    writtenText((alert as Map)['message']?.toString() ?? 'SOS'),
-                    style: Theme.of(context).textTheme.titleSmall,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          writtenText(
+                              (alert as Map)['message']?.toString() ?? 'SOS'),
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                      sosStatusPill(alert['status']),
+                    ],
                   ),
                   Text(
-                    alert['status'] == 'responding'
-                        ? tr('একটি ফার্মেসি সাড়া দিয়েছে', 'A pharmacy accepted')
-                        : tr('সাড়ার অপেক্ষায়', 'Waiting for an answer'),
+                    respondedByText(alert) ??
+                        switch (alert['status']) {
+                          'resolved' => tr('SOS বন্ধ হয়েছে', 'This SOS is closed'),
+                          'responding' =>
+                            tr('একটি ফার্মেসি সাড়া দিয়েছে', 'A pharmacy accepted'),
+                          _ => tr('সাড়ার অপেক্ষায়', 'Waiting for an answer'),
+                        },
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
-                  if (_responsesOf(alert).isEmpty)
+                  if (alert['status'] != 'resolved') ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (_responderPhone(alert) case final phone?)
+                          CallButton(phone: phone),
+                        OutlinedButton.icon(
+                          key: ValueKey('sos-safe-${alert['id']}'),
+                          onPressed: () => _markSafe(alert['id'].toString()),
+                          icon: const Icon(Icons.check_rounded, size: 18),
+                          label: Text(tr('আমি নিরাপদ', 'I am safe')),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (alert['status'] != 'resolved' &&
+                      _responsesOf(alert).isEmpty)
                     Text(
                       tr('কাছে কোনো ফার্মেসি পাওয়া যায়নি, ৯৯৯-এ কল করুন', 'No pharmacy nearby. Call 999.'),
                     ),
-                  for (final item in _responsesOf(alert)) _buildResponse(item),
+                  if (alert['status'] != 'resolved')
+                    for (final item in _responsesOf(alert))
+                      _buildResponse(item),
                 ],
               ),
             ),
@@ -374,6 +438,14 @@ class _SosScreenState extends State<SosScreen> {
                         ),
                       ),
                     ),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr(
+                      'কাছের ফার্মেসি আপনার ফোন নম্বর পাবে। কাছের ব্যবহারকারীরা নাম ও দূরত্ব দেখবেন; যিনি সাড়া দেবেন তিনি আপনার ফোন ও অবস্থান পাবেন।',
+                      'Nearby pharmacies get your phone number. Nearby users see your name and distance; whoever answers gets your phone and location.',
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: () async {
@@ -394,7 +466,13 @@ class _SosScreenState extends State<SosScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          Text(
+            tr('আমার SOS', 'My SOS'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           _buildAlerts(),
+          const SizedBox(height: 12),
+          CommunitySosSection(service: _service, location: _location),
           const SizedBox(height: 12),
           if (_location != null)
             _buildLocation(_location!)

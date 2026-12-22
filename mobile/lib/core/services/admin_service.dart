@@ -120,6 +120,45 @@ class AdminService {
     );
   }
 
+  /// One page of accounts: `{total, users}`. [role] null means everyone.
+  Future<Map<String, dynamic>> getUsers({
+    String? role,
+    String query = '',
+    int offset = 0,
+  }) async {
+    final response = await _dio.get(
+      '/admin/users',
+      queryParameters: {
+        if (role != null) 'role': role,
+        if (query.isNotEmpty) 'q': query,
+        'offset': offset,
+        'limit': 50,
+      },
+    );
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<void> setUserActive(String userId, {required bool active}) async {
+    await _dio
+        .patch('/admin/users/$userId/status', data: {'is_active': active});
+  }
+
+  Future<List<Map<String, dynamic>>> getSosAlerts() =>
+      _list('/admin/sos', 'alerts');
+
+  Future<void> resolveSos(String alertId) async {
+    await _dio.post('/admin/sos/$alertId/resolve');
+  }
+
+  Future<List<Map<String, dynamic>>> getBloodRequests() =>
+      _list('/admin/blood', 'requests');
+
+  Future<List<Map<String, dynamic>>> _list(String path, String key) async {
+    final response = await _dio.get(path);
+    final rows = response.data[key] as List<dynamic>? ?? [];
+    return rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+  }
+
   Future<void> reviewReport(
     String reportId, {
     required bool markSuspicious,

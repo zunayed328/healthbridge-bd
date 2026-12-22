@@ -5,7 +5,7 @@
     "display": "standalone",
     "background_color": "#0F3460",
     "theme_color": "#0F3460",
-    "description": "A Bangla-first healthcare app. BUBT capstone prototype.",
+    "description": "A Bangla-first healthcare app.",
     "orientation": "any",
     "prefer_related_applications": false,
     "icons": [

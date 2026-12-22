@@ -1,6 +1,6 @@
 # HealthBridge BD: handoff (23 December 2026)
 
-BUBT capstone prototype. Backend `v15`, the web app and the Android APK were built from the same code.
+BUBT capstone prototype. Backend `v16`, the web app and the Android APK were built from the same code.
 
 ## Live addresses
 
@@ -11,14 +11,14 @@ BUBT capstone prototype. Backend `v15`, the web app and the Android APK were bui
 | API docs | https://hb-api-app.jollyhill-1f1908e1.koreacentral.azurecontainerapps.io/docs |
 | Web app | Not hosted yet. Add the address here after the step below. |
 
-Azure: app `hb-api-app`, resource group `hb-88d81c20`, image `hbacr88d81c20.azurecr.io/healthbridge-api:v15`.
+Azure: app `hb-api-app`, resource group `hb-88d81c20`, image `hbacr88d81c20.azurecr.io/healthbridge-api:v16`.
 
 ## Build files
 
 | File | Path |
 |---|---|
 | Web app | `mobile/build/web` (upload the whole folder) |
-| Android APK | `mobile/build/app/outputs/flutter-apk/app-release.apk` (78.0 MB, built 23 December 2026 at 01:24, SHA-256 `dc2a56da8341…fb15cd`) |
+| Android APK | `mobile/build/app/outputs/flutter-apk/app-release.apk` (78.2 MB, built 23 December 2026 at 02:34, SHA-256 `84f519445c34…8a2762`) |
 
 The APK is signed with the debug key. That is fine for installing it by hand, but not for the Play Store.
 
@@ -26,13 +26,15 @@ The APK is signed with the debug key. That is fine for installing it by hand, bu
 
 | Check | Result |
 |---|---|
-| `pytest` (in `backend`) | 285 passed |
+| `pytest` (in `backend`) | 309 passed |
 | `flutter analyze` (in `mobile`) | No issues found |
-| `flutter test` (in `mobile`) | 112 passed |
+| `flutter test` (in `mobile`) | 120 passed |
 | Upgrade from `v13` to `v14` | Rehearsed on a throwaway PostGIS database, then run on the live one |
 | Web app in Chrome | Patient, doctor, pharmacy and admin pages opened against a local `v14` in Bengali and English, light and dark. A new doctor signed up, was approved by an admin and then appeared first in the patient list |
 | Admin and pharmacy pages of `v15` | Approve, reject with a reason, change password and stock `+` / `-` worked in Chrome against a local `v15` |
-| Web app against the live `v15` | Map, road route, pharmacy stock and medicine search worked |
+| Upgrade from `v15` to `v16` | Rehearsed on a throwaway PostGIS database, then run on the live one |
+| SOS, blood and user pages of `v16` | One user's SOS and blood request were seen and answered by another user, and an SOS by a pharmacy, in Chrome against a local `v16`; the admin pages were opened in both languages. Doctor answers, admin resolve and suspend were checked through the API |
+| Web app against the live `v16` | Map, road route, pharmacy stock and medicine search worked |
 
 Not tested: the new APK running. It builds and passes the signature check, but the emulator crashes on the
 build PC, so the app has not been opened. Open it on a real phone before the viva. Also not tested: signing in to the live server with this build, the admin pages with real data, the camera scanner in a browser, and AI replies from Gemini.
@@ -107,33 +109,25 @@ Backend (Docker Desktop must be running; use a new version number each time):
 ```powershell
 cd F:\SDP_4
 az acr login -n hbacr88d81c20
-docker build -t hbacr88d81c20.azurecr.io/healthbridge-api:v16 -f backend/Dockerfile .
-docker push hbacr88d81c20.azurecr.io/healthbridge-api:v16
-az containerapp update -n hb-api-app -g hb-88d81c20 --image hbacr88d81c20.azurecr.io/healthbridge-api:v16
+docker build -t hbacr88d81c20.azurecr.io/healthbridge-api:v17 -f backend/Dockerfile .
+docker push hbacr88d81c20.azurecr.io/healthbridge-api:v17
+az containerapp update -n hb-api-app -g hb-88d81c20 --image hbacr88d81c20.azurecr.io/healthbridge-api:v17
 ```
 
 The database upgrade runs by itself when the server starts.
 
-## Go back to v14
+## Go back to v15 (or older)
 
-`v14` uses the same database version, so this is enough. Saving pharmacy stock fails in `v14`; `v15` fixed it.
-
-```powershell
-az containerapp update -n hb-api-app -g hb-88d81c20 --image hbacr88d81c20.azurecr.io/healthbridge-api:v14
-```
-
-## Go back to v13
-
-`v13` will not start on the upgraded database by itself, because it tries to run its own upgrade first. These
-commands (PowerShell) start `v13` without that step. No data is lost; the new doctor fields stay in the database unused.
+Older versions will not start on the upgraded database by themselves, because they try to run their own upgrade first.
+These commands (PowerShell) start `v15` without that step. No data is lost; the new SOS fields stay unused. For another
+version, change `v15` in all four places. Saving pharmacy stock fails in `v14`, and `v13` does not list approved doctors.
 
 ```powershell
 $r = "hbacr88d81c20.azurecr.io/healthbridge-api"
-"FROM ${r}:v13", 'CMD ["uvicorn","app.main:app","--host","0.0.0.0","--port","8000"]' | docker build -t "${r}:v13-rollback" -
+"FROM ${r}:v15", 'CMD ["uvicorn","app.main:app","--host","0.0.0.0","--port","8000"]' | docker build -t "${r}:v15-rollback" -
 az acr login -n hbacr88d81c20
-docker push "${r}:v13-rollback"
-az containerapp update -n hb-api-app -g hb-88d81c20 --image "${r}:v13-rollback"
+docker push "${r}:v15-rollback"
+az containerapp update -n hb-api-app -g hb-88d81c20 --image "${r}:v15-rollback"
 ```
 
-Starting `v13` this way was tested on a throwaway database, not on Azure. Approved doctors would no longer appear in the
-patient list.
+This way of starting was tested with `v13` on a throwaway database, not with `v15` and not on Azure.

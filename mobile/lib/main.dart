@@ -26,6 +26,7 @@ import 'features/ai_assistant/health_assistant_screen.dart';
 import 'features/pharmacy/nearby_pharmacies_screen.dart';
 import 'features/prescriptions/prescriptions_screen.dart';
 import 'features/reminders/medicine_reminder_screen.dart';
+import 'features/sos/blood_request_screen.dart';
 import 'features/sos/sos_screen.dart';
 import 'features/admin/admin_navigation.dart';
 
@@ -310,6 +311,12 @@ class _MainNavigationState extends State<MainNavigation> {
           bn: 'ওষুধের রিমাইন্ডার',
           en: 'Medicine reminders',
           builder: (_) => const MedicineReminderScreen(),
+        ),
+        ShellShortcut.page(
+          icon: Icons.bloodtype_outlined,
+          bn: 'রক্তের অনুরোধ',
+          en: 'Blood requests',
+          builder: (_) => const BloodRequestScreen(),
         ),
         ShellShortcut.page(
           icon: Icons.emergency_outlined,

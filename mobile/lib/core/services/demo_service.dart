@@ -442,6 +442,36 @@ class DemoService {
     return Map<String, dynamic>.from(response.data as Map);
   }
 
+  /// Other people's active alerts, nearest known ones only.
+  Future<List<Map<String, dynamic>>> getCommunitySos({
+    double? latitude,
+    double? longitude,
+  }) async {
+    final response = await _dio.get(
+      '/community/sos',
+      queryParameters: {
+        if (latitude != null && longitude != null) ...{
+          'lat': latitude,
+          'lng': longitude,
+        },
+      },
+    );
+    final items = response.data['alerts'] as List<dynamic>? ?? [];
+    return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  Future<void> respondToSos(String alertId) async {
+    await _dio.post('/community/sos/$alertId/respond');
+  }
+
+  /// The person who asked for help is safe now.
+  Future<void> resolveSos(String alertId) async {
+    await _dio.post('/community/sos/$alertId/resolve');
+  }
+
+  /// The saved blood group of this user, known after [getBlood].
+  String? myBloodGroup;
+
   Future<Map<String, dynamic>> createBlood(
     String bloodGroup,
     String location,
@@ -465,6 +495,7 @@ class DemoService {
 
   Future<List<Map<String, dynamic>>> getBlood() async {
     final response = await _dio.get('/demo/blood');
+    myBloodGroup = response.data['my_blood_group']?.toString();
     final items = response.data['requests'] as List<dynamic>? ?? [];
     return items.map((item) => Map<String, dynamic>.from(item as Map)).toList();
   }
