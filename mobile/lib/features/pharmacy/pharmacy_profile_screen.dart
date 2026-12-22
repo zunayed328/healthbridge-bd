@@ -7,6 +7,8 @@ import '../../core/services/location_service.dart';
 import '../../core/services/pharmacy_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/widgets/osm_tiles.dart';
+import '../../shared/localization/tr.dart';
 
 class PharmacyProfileScreen extends StatefulWidget {
   final PharmacyService? pharmacyService;
@@ -35,6 +37,7 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
   final _licenseController = TextEditingController();
   final _phoneController = TextEditingController();
   final _hoursController = TextEditingController();
+  late final TileProvider _tiles = osmTileProvider();
   final _mapController = MapController();
   LatLng? _position;
   bool _mapReady = false;
@@ -116,9 +119,10 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
       if (!mounted) return;
       if (location.isSample) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'আসল অবস্থান পাওয়া যায়নি · Current location unavailable; nothing saved',
+              tr('আসল অবস্থান পাওয়া যায়নি',
+                  'Current location unavailable; nothing saved'),
             ),
           ),
         );
@@ -131,7 +135,7 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('অবস্থান পাওয়া যায়নি · ${error.toString()}'),
+          content: Text(tr('অবস্থান পাওয়া যায়নি', 'Location unavailable')),
         ),
       );
     }
@@ -142,8 +146,8 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
     final position = _position;
     if (position == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('মানচিত্রে অবস্থান বাছুন · Select a map location'),
+        SnackBar(
+          content: Text(tr('মানচিত্রে অবস্থান বাছুন', 'Select a map location')),
         ),
       );
       return;
@@ -167,10 +171,10 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
       if (!mounted) return;
       setState(() => _isNewProfile = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'প্রোফাইল সংরক্ষিত; লাইসেন্স যাচাই হয়নি · '
-            'Profile saved; license not verified',
+            tr('প্রোফাইল সংরক্ষিত; লাইসেন্স যাচাই হয়নি',
+                'Profile saved; license not verified'),
           ),
         ),
       );
@@ -193,8 +197,8 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
         leading: const HealthBridgeBackButton(),
         title: Text(
           _isNewProfile
-              ? 'ফার্মেসি নিবন্ধন / Register pharmacy'
-              : 'ফার্মেসি প্রোফাইল / Pharmacy profile',
+              ? tr('ফার্মেসি নিবন্ধন', 'Register pharmacy')
+              : tr('ফার্মেসি প্রোফাইল', 'Pharmacy profile'),
         ),
       ),
       body: ListStateView(
@@ -211,40 +215,39 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
               TextFormField(
                 controller: _nameController,
                 decoration:
-                    const InputDecoration(labelText: 'নাম / Pharmacy name'),
+                    InputDecoration(labelText: tr('নাম', 'Pharmacy name')),
                 validator: _required,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _addressController,
-                decoration:
-                    const InputDecoration(labelText: 'ঠিকানা / Address'),
+                decoration: InputDecoration(labelText: tr('ঠিকানা', 'Address')),
                 validator: _required,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _areaController,
-                decoration: const InputDecoration(
-                  labelText: 'এলাকা / Area',
+                decoration: InputDecoration(
+                  labelText: tr('এলাকা', 'Area'),
                 ),
                 validator: _required,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _cityController,
-                decoration: const InputDecoration(
-                  labelText: 'শহর / City or district',
+                decoration: InputDecoration(
+                  labelText: tr('শহর', 'City or district'),
                 ),
                 validator: _required,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _licenseController,
-                decoration: const InputDecoration(
-                  labelText: 'DGDA লাইসেন্স নম্বর / DGDA license number',
-                  helperText:
-                      'নম্বরটি স্ব-প্রদত্ত; স্বয়ংক্রিয়ভাবে যাচাই হয় না / '
-                      'Self-reported; not automatically verified',
+                decoration: InputDecoration(
+                  labelText: tr('DGDA লাইসেন্স নম্বর', 'DGDA license number'),
+                  helperText: tr(
+                      'নম্বরটি স্ব-প্রদত্ত; স্বয়ংক্রিয়ভাবে যাচাই হয় না',
+                      'Self-reported; not automatically verified'),
                 ),
                 validator: _required,
               ),
@@ -253,21 +256,22 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
                 decoration:
-                    const InputDecoration(labelText: 'ফোন / Phone number'),
+                    InputDecoration(labelText: tr('ফোন', 'Phone number')),
                 validator: _required,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _hoursController,
-                decoration: const InputDecoration(
-                  labelText: 'খোলার সময় / Opening hours',
+                decoration: InputDecoration(
+                  labelText: tr('খোলার সময়', 'Opening hours'),
                   hintText: 'e.g. 09:00-21:00',
                 ),
                 validator: _required,
               ),
               const SizedBox(height: 16),
               Text(
-                'মানচিত্রে পিনে ট্যাপ করে অবস্থান বাছুন / Tap the map to set location',
+                tr('মানচিত্রে পিনে ট্যাপ করে অবস্থান বাছুন',
+                    'Tap the map to set location'),
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 8),
@@ -284,16 +288,8 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
                       onMapReady: () => _mapReady = true,
                     ),
                     children: [
-                      TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.healthbridge.bd',
-                      ),
-                      const RichAttributionWidget(
-                        attributions: [
-                          TextSourceAttribution('© OpenStreetMap contributors'),
-                        ],
-                      ),
+                      osmTileLayer(provider: _tiles),
+                      osmAttribution(),
                       if (_position != null)
                         MarkerLayer(
                           markers: [
@@ -322,18 +318,18 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
                   ),
                 ),
               if (_position == null)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text(
-                    'নমুনা মানচিত্র কেন্দ্র, সংরক্ষিত নয় · '
-                    'Sample map center only; not saved',
+                    tr('নমুনা মানচিত্র কেন্দ্র, সংরক্ষিত নয়',
+                        'Sample map center only; not saved'),
                   ),
                 ),
               OutlinedButton.icon(
                 onPressed: _useCurrentLocation,
                 icon: const Icon(Icons.my_location),
-                label: const Text(
-                    'বর্তমান অবস্থান ব্যবহার করুন / Use my current location'),
+                label: Text(tr(
+                    'বর্তমান অবস্থান ব্যবহার করুন', 'Use my current location')),
               ),
               const SizedBox(height: 12),
               FilledButton(
@@ -344,10 +340,8 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('সংরক্ষণ / Save pharmacy profile'),
+                    : Text(tr('সংরক্ষণ', 'Save pharmacy profile')),
               ),
-              const SizedBox(height: 12),
-              const Center(child: Text('BUBT capstone prototype')),
             ],
           ),
         ),
@@ -356,5 +350,5 @@ class _PharmacyProfileScreenState extends State<PharmacyProfileScreen> {
   }
 
   String? _required(String? value) =>
-      (value?.trim().isEmpty ?? true) ? 'তথ্য দিন / Required' : null;
+      (value?.trim().isEmpty ?? true) ? tr('তথ্য দিন', 'Required') : null;
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/localization/tr.dart';
 import '../../shared/widgets/glass_components.dart';
 
 enum LegalDocumentType { privacy, terms, medicalDisclaimer }
@@ -11,11 +12,11 @@ class LegalDocumentScreen extends StatelessWidget {
   String get _title {
     switch (type) {
       case LegalDocumentType.privacy:
-        return 'গোপনীয়তা নীতি / Privacy Policy';
+        return tr('গোপনীয়তা নীতি', 'Privacy Policy');
       case LegalDocumentType.terms:
-        return 'ব্যবহারের শর্তাবলি / Terms';
+        return tr('ব্যবহারের শর্তাবলি', 'Terms');
       case LegalDocumentType.medicalDisclaimer:
-        return 'চিকিৎসা সংক্রান্ত সতর্কতা / Medical Disclaimer';
+        return tr('চিকিৎসা সংক্রান্ত সতর্কতা', 'Medical Disclaimer');
     }
   }
 
@@ -28,23 +29,23 @@ class LegalDocumentScreen extends StatelessWidget {
                 'HealthBridge BD প্রোফাইল সম্পাদনা ও স্বাস্থ্য-সেবা ফিচার চালাতে আপনার দেওয়া নাম, ফোন, ঠিকানা, রক্তের গ্রুপ, অ্যালার্জি, জরুরি যোগাযোগ এবং প্রোফাইল ছবি ব্যবহার করে।',
                 'এই তথ্য আপনার অ্যাকাউন্টের সঙ্গে সংরক্ষিত হয় এবং সংশ্লিষ্ট ফিচার দেখানোর জন্য ব্যবহৃত হয়। সংবেদনশীল স্বাস্থ্যতথ্য দেওয়া ঐচ্ছিক।',
                 'সেটিংস থেকে অ্যাকাউন্ট মুছলে প্রবেশ বন্ধ হয় এবং প্রোফাইল শনাক্তকারী তথ্য ও ছবি মুছে দেওয়া হয়। আইনগত বা সেবা-রেকর্ডের প্রয়োজনে কিছু লেনদেন বা চিকিৎসা রেকর্ড নিষ্ক্রিয় অ্যাকাউন্ট রেকর্ডের সঙ্গে সংরক্ষিত থাকতে পারে।',
-                'এই অ্যাপটি BUBT capstone prototype। গোপনীয়তা বা তথ্য মুছে ফেলার অনুরোধে অ্যাপের সহায়তা চ্যানেলে যোগাযোগ করুন।',
+                'এটি একটি শিক্ষামূলক প্রকল্প। গোপনীয়তা বা তথ্য মুছে ফেলার অনুরোধে অ্যাপের সহায়তা চ্যানেলে যোগাযোগ করুন।',
               ]
             : [
                 'HealthBridge BD uses the name, phone, address, blood group, allergies, emergency contact, and profile photo you provide to operate profile and healthcare features.',
                 'This information is stored with your account and used to provide the related features. Providing sensitive health information is optional.',
                 'Deleting your account from Settings disables access and removes profile identifiers and the profile photo. Some transaction or clinical records may be retained with an inactive account record where required for legal or service-record purposes.',
-                'This app is a BUBT capstone prototype. Contact the app support channel with privacy or deletion requests.',
+                'This is an educational project. Contact the app support channel with privacy or deletion requests.',
               ];
       case LegalDocumentType.terms:
         return isBengali
             ? [
-                'HealthBridge BD একটি BUBT capstone prototype। এতে নমুনা বা প্রদর্শনী তথ্য থাকতে পারে; বাস্তব সেবা, চিকিৎসক, ফার্মেসি বা লেনদেনের নিশ্চয়তা দেওয়া হয় না।',
+                'HealthBridge BD একটি শিক্ষামূলক প্রকল্প। এতে নমুনা বা প্রদর্শনী তথ্য থাকতে পারে; বাস্তব সেবা, চিকিৎসক, ফার্মেসি বা লেনদেনের নিশ্চয়তা দেওয়া হয় না।',
                 'অ্যাকাউন্টের তথ্য সঠিক ও হালনাগাদ রাখুন এবং নিজের লগইন তথ্য সুরক্ষিত রাখুন। অন্যের স্বাস্থ্যতথ্য অনুমতি ছাড়া যোগ করবেন না।',
                 'অ্যাপটি জরুরি পরিষেবা নয়। জরুরি পরিস্থিতিতে ৯৯৯-এ কল করুন বা নিকটস্থ জরুরি চিকিৎসা নিন।',
               ]
             : [
-                'HealthBridge BD is a BUBT capstone prototype. It may contain sample or demonstration information and does not guarantee real services, providers, pharmacies, or transactions.',
+                'HealthBridge BD is an educational project. It may contain sample or demonstration information and does not guarantee real services, providers, pharmacies, or transactions.',
                 'Keep account information accurate and protect your sign-in credentials. Do not submit another person’s health information without permission.',
                 'The app is not an emergency service. In an emergency, call 999 or seek local emergency care.',
               ];

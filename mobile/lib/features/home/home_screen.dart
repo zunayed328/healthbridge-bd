@@ -4,9 +4,11 @@ import '../../core/services/demo_service.dart';
 import '../../core/services/global_search_service.dart';
 import '../../core/services/pharmacy_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/widgets/desktop_shell.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/list_state.dart';
 import '../../shared/widgets/responsive_layout.dart';
+import '../../shared/widgets/service_tile.dart';
 import '../../shared/localization/app_locale_controller.dart';
 import '../../shared/localization/app_strings.dart';
 import '../doctor/doctor_screen.dart';
@@ -27,6 +29,7 @@ import '../ai_assistant/health_assistant_screen.dart';
 import '../prescriptions/prescriptions_screen.dart';
 import '../reminders/medicine_reminder_screen.dart';
 import '../activity/my_activity_screen.dart';
+import '../../shared/localization/tr.dart';
 
 class HomeScreen extends StatefulWidget {
   final PharmacyService? pharmacyService;
@@ -67,8 +70,8 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('ভাষা এই ডিভাইসে সংরক্ষিত; সার্ভার আপডেট হয়নি'),
+        SnackBar(
+          content: Text(tr('ভাষা এই ডিভাইসে সংরক্ষিত; সার্ভার আপডেট হয়নি', 'Language saved on this device; the server was not updated')),
         ),
       );
     }
@@ -260,8 +263,8 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.all(9),
             child: Tooltip(
               message: _notificationCountFailed
-                  ? 'Could not load unread notification count'
-                  : 'Notifications',
+                  ? tr('নোটিফিকেশনের সংখ্যা লোড করা যায়নি', 'Could not load unread notification count')
+                  : tr('নোটিফিকেশন', 'Notifications'),
               child: Badge(
                 isLabelVisible: _unreadNotificationCount > 0,
                 label: Text(
@@ -278,30 +281,33 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        GlassCard(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-          borderRadius: 999,
-          onTap: _toggleLanguage,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.translate_rounded,
-                size: 14,
-                color: isDark ? const Color(0xFF2DD4BF) : AppColors.primaryTeal,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                'বাংলা / EN',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white : AppColors.slateInk,
+        // The desktop top bar already has a language switch.
+        if (!DesktopShellScope.contains(context)) ...[
+          const SizedBox(width: 8),
+          GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+            borderRadius: 999,
+            onTap: _toggleLanguage,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.translate_rounded,
+                  size: 14,
+                  color: isDark ? const Color(0xFF2DD4BF) : AppColors.primaryTeal,
                 ),
-              ),
-            ],
+                const SizedBox(width: 5),
+                Text(
+                  isBengaliApp ? 'EN' : 'বাংলা',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : AppColors.slateInk,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -352,14 +358,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       Row(
                         children: [
                           const Icon(
-                            Icons.location_on_rounded,
+                            Icons.favorite_rounded,
                             color: Colors.white70,
                             size: 14,
                           ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              'অবস্থান নমুনা · Sample location',
+                              tr('আপনার স্বাস্থ্য আমাদের দায়িত্ব', 'Your health is our responsibility'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall?.copyWith(
@@ -448,10 +454,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final isBengali = appLocaleController.languageCode == 'bn';
     return GlassNotificationBanner.emergency(
       title: isBengali
-          ? 'জরুরি সহায়তা · 999 / 16263'
+          ? 'জরুরি সহায়তা · ৯৯৯ / ১৬২৬৩'
           : 'Emergency Care · 999 / 16263',
       message: isBengali
-          ? 'জরুরি চিকিৎসা বা অ্যাম্বুলেন্সের জন্য 999 এবং স্বাস্থ্য বাতায়নের জন্য 16263 নম্বরে কল করুন।'
+          ? 'জরুরি চিকিৎসা বা অ্যাম্বুলেন্সের জন্য ৯৯৯ এবং স্বাস্থ্য বাতায়নের জন্য ১৬২৬৩ নম্বরে কল করুন।'
           : 'Call 999 for national emergency & ambulance, or 16263 for 24/7 Shastho Batayon.',
       actionLabel: isBengali ? 'SOS দেখুন' : 'Open SOS',
       onAction: () => Navigator.of(context).push(
@@ -468,9 +474,9 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         Row(
           children: [
-            const Icon(
+            Icon(
               Icons.grid_view_rounded,
-              color: AppColors.primaryTeal,
+              color: AppColors.accentOn(context),
               size: 19,
             ),
             const SizedBox(width: 8),
@@ -493,138 +499,114 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildQuickActions() {
-    final actions = <({
-      String label,
-      IconData icon,
-      Color color,
-      Color background,
-      bool featured,
-      Widget page
-    })>[
+    final actions =
+        <({String id, String label, IconData icon, Color color, Widget page})>[
       (
-        label: 'AI health assistant',
+        id: 'AI health assistant',
+        label: 'home.ai',
         icon: Icons.auto_awesome_rounded,
-        color: AppColors.primaryTeal,
-        background: AppColors.primaryTealLight,
-        featured: true,
-        page: const HealthAssistantScreen()
+        color: const Color(0xFF6366F1),
+        page: const HealthAssistantScreen(),
       ),
       (
+        id: 'home.doctors',
         label: 'home.doctors',
         icon: Icons.medical_services_rounded,
-        color: AppColors.primaryTealDark,
-        background: AppColors.primaryTealLight,
-        featured: true,
-        page: const DoctorScreen()
+        color: const Color(0xFF2563EB),
+        page: const DoctorScreen(),
       ),
       (
+        id: 'home.medicine',
         label: 'home.medicine',
         icon: Icons.medication_rounded,
-        color: AppColors.emeraldAccent,
-        background: AppColors.emeraldSoft,
-        featured: true,
-        page: const MedicineFinderScreen()
+        color: const Color(0xFF0D9488),
+        page: const MedicineFinderScreen(),
       ),
       (
-        label: 'E-prescriptions',
+        id: 'E-prescriptions',
+        label: 'home.eprescriptions',
         icon: Icons.medical_information_outlined,
-        color: AppColors.emeraldAccent,
-        background: AppColors.emeraldSoft,
-        featured: false,
-        page: const PrescriptionsScreen()
+        color: const Color(0xFF0891B2),
+        page: const PrescriptionsScreen(),
       ),
       (
+        id: 'home.reminders',
         label: 'home.reminders',
-        icon: Icons.alarm_outlined,
-        color: AppColors.amberWarmDark,
-        background: AppColors.amberWarmLight,
-        featured: false,
-        page: const MedicineReminderScreen()
+        icon: Icons.alarm_rounded,
+        color: const Color(0xFFD97706),
+        page: const MedicineReminderScreen(),
       ),
       (
+        id: 'home.activity',
         label: 'home.activity',
         icon: Icons.history_rounded,
-        color: AppColors.primaryTeal,
-        background: AppColors.primaryTealLight,
-        featured: false,
-        page: const MyActivityScreen()
+        color: const Color(0xFF475569),
+        page: const MyActivityScreen(),
       ),
       (
+        id: 'home.sos',
         label: 'home.sos',
         icon: Icons.emergency_rounded,
-        color: AppColors.emergencyCoral,
-        background: AppColors.emergencyCoralLight,
-        featured: true,
-        page: const SosScreen()
+        color: const Color(0xFFDC2626),
+        page: const SosScreen(),
       ),
       (
+        id: 'home.scan',
         label: 'home.scan',
         icon: Icons.qr_code_scanner_rounded,
-        color: AppColors.teal,
-        background: AppColors.primaryTealLight,
-        featured: false,
-        page: const MedicineScannerScreen()
+        color: const Color(0xFF14B8A6),
+        page: const MedicineScannerScreen(),
       ),
       (
+        id: 'home.prescription',
         label: 'home.prescription',
         icon: Icons.receipt_long_outlined,
-        color: AppColors.emeraldAccent,
-        background: AppColors.emeraldSoft,
-        featured: false,
-        page: const PrescriptionScanDemoScreen()
+        color: const Color(0xFF0284C7),
+        page: const PrescriptionScanDemoScreen(),
       ),
       (
+        id: 'home.symptoms',
         label: 'home.symptoms',
-        icon: Icons.smart_toy_outlined,
-        color: AppColors.teal,
-        background: AppColors.primaryTealLight,
-        featured: false,
-        page: const SymptomCheckerScreen()
+        icon: Icons.monitor_heart_outlined,
+        color: const Color(0xFF9333EA),
+        page: const SymptomCheckerScreen(),
       ),
       (
+        id: 'home.orders',
         label: 'home.orders',
         icon: Icons.shopping_bag_outlined,
-        color: AppColors.primaryTeal,
-        background: AppColors.primaryTealLight,
-        featured: false,
-        page: OrdersScreen(service: _demoService)
+        color: const Color(0xFF0F766E),
+        page: OrdersScreen(service: _demoService),
       ),
       (
+        id: 'home.payments',
         label: 'home.payments',
-        icon: Icons.receipt_long_rounded,
-        color: AppColors.purple,
-        background: const Color(0xFFEDE9FE),
-        featured: false,
-        page: PaymentHistoryScreen(service: _demoService)
+        icon: Icons.payments_outlined,
+        color: const Color(0xFF4F46E5),
+        page: PaymentHistoryScreen(service: _demoService),
       ),
       (
+        id: 'home.records',
         label: 'home.records',
-        icon: Icons.folder_outlined,
-        color: AppColors.teal,
-        background: AppColors.primaryTealLight,
-        featured: false,
-        page: HealthRecordsScreen(service: _demoService)
+        icon: Icons.folder_shared_outlined,
+        color: const Color(0xFF16A34A),
+        page: HealthRecordsScreen(service: _demoService),
       ),
       (
+        id: 'home.blood',
         label: 'home.blood',
         icon: Icons.bloodtype_outlined,
-        color: AppColors.emergencyCoral,
-        background: AppColors.emergencyCoralLight,
-        featured: false,
-        page: BloodRequestScreen(service: _demoService)
+        color: const Color(0xFFE11D48),
+        page: BloodRequestScreen(service: _demoService),
       ),
       (
+        id: 'home.appointments',
         label: 'home.appointments',
         icon: Icons.event_note_outlined,
-        color: AppColors.primaryTeal,
-        background: AppColors.primaryTealLight,
-        featured: false,
-        page: AppointmentsScreen(service: _demoService)
+        color: const Color(0xFF0369A1),
+        page: AppointmentsScreen(service: _demoService),
       ),
     ];
-
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -637,59 +619,24 @@ class _HomeScreenState extends State<HomeScreen> {
             child: GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
+              // Room for the shadow and the lift of a hovered card.
+              padding: const EdgeInsets.symmetric(vertical: 4),
               itemCount: actions.length,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: columns,
                 mainAxisExtent: 116,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
               ),
               itemBuilder: (context, index) {
                 final action = actions[index];
-                return GlassCard(
-                  key: ValueKey(action.label),
-                  borderRadius: 18,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                  borderColor: action.featured && !isDark
-                      ? action.color.withValues(alpha: 0.22)
-                      : null,
+                return ServiceTile(
+                  key: ValueKey(action.id),
+                  label: AppStrings.text(context, action.label),
+                  icon: action.icon,
+                  color: action.color,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => action.page),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? action.color.withValues(alpha: 0.20)
-                              : action.background,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(
-                          action.icon,
-                          color: action.color,
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        AppStrings.text(context, action.label),
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          height: 1.35,
-                          color: isDark ? Colors.white : AppColors.slateInk,
-                        ),
-                      ),
-                    ],
                   ),
                 );
               },
@@ -716,14 +663,14 @@ class _HomeScreenState extends State<HomeScreen> {
         Expanded(
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.local_pharmacy_outlined,
-                color: AppColors.primaryTeal,
+                color: AppColors.accentOn(context),
                 size: 19,
               ),
               const SizedBox(width: 6),
               Text(
-                'কাছের Pharmacy',
+                tr('কাছের ফার্মেসি', 'Nearby pharmacies'),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -731,7 +678,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  'মানচিত্রের তথ্য · Map listings',
+                  tr('মানচিত্রের তথ্য', 'Map listings'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall,
@@ -751,7 +698,7 @@ class _HomeScreenState extends State<HomeScreen> {
             minimumSize: Size.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          child: const Text('সব দেখুন'),
+          child: Text(tr('সব দেখুন', 'See all')),
         ),
       ],
     );
@@ -765,7 +712,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _pharmacyError == null &&
           _pharmacies.isEmpty,
       onRetry: _loadPharmacies,
-      emptyMessage: 'No pharmacies found nearby',
+      emptyMessage: tr('কাছে কোনো ফার্মেসি পাওয়া যায়নি', 'No pharmacies found nearby'),
       child: SizedBox(
         height: 44,
         child: ListView.separated(
@@ -781,11 +728,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildPharmacyCard(PharmacyModel pharmacy) {
     final distance = pharmacy.distanceKm != null
-        ? '${pharmacy.distanceKm!.toStringAsFixed(1)} km'
-        : 'Nearby';
+        ? tr('${pharmacy.distanceKm!.toStringAsFixed(1)} কিমি', '${pharmacy.distanceKm!.toStringAsFixed(1)} km')
+        : tr('কাছাকাছি', 'Nearby');
 
     return StatusPillBadge(
-      label: '${pharmacy.name} ($distance)',
+      label: '${serverText(pharmacy.name)} ($distance)',
       type: pharmacy.isActive
           ? StatusPillType.inStock
           : StatusPillType.outOfStock,

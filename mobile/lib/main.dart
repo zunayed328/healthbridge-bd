@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
@@ -9,7 +10,9 @@ import 'core/theme/app_theme.dart';
 import 'shared/theme/app_theme_controller.dart';
 import 'shared/localization/app_locale_controller.dart';
 import 'shared/localization/app_strings.dart';
+import 'shared/localization/tr.dart';
 import 'shared/widgets/api_connectivity_banner.dart';
+import 'shared/widgets/desktop_shell.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/medicine_finder/medicine_finder_screen.dart';
@@ -18,7 +21,12 @@ import 'features/health_records/health_records_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/pharmacy/pharmacy_owner_home_screen.dart';
 import 'features/pharmacy/pharmacy_owner_navigation.dart';
-import 'features/doctor/doctor_workspace_screen.dart';
+import 'features/doctor/doctor_navigation.dart';
+import 'features/ai_assistant/health_assistant_screen.dart';
+import 'features/pharmacy/nearby_pharmacies_screen.dart';
+import 'features/prescriptions/prescriptions_screen.dart';
+import 'features/reminders/medicine_reminder_screen.dart';
+import 'features/sos/sos_screen.dart';
 import 'features/admin/admin_navigation.dart';
 
 final _navigatorKey = GlobalKey<NavigatorState>();
@@ -27,11 +35,23 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await appLocaleController.loadLocal();
   await appThemeController.loadLocal();
-  await medicineCartService.load();
-  await MedicineReminderService.instance.initialize(_navigatorKey);
-  SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-  ]);
+  // Damaged saved data must never stop the app from opening.
+  try {
+    await medicineCartService.load();
+  } catch (error) {
+    debugPrint('Saved cart could not be read: $error');
+  }
+  try {
+    await MedicineReminderService.instance.initialize(_navigatorKey);
+  } catch (error) {
+    debugPrint('Saved reminders could not be read: $error');
+  }
+  // A browser window cannot be locked to portrait.
+  if (!kIsWeb) {
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+    ]);
+  }
   runApp(const HealthBridgeApp());
 }
 
@@ -77,18 +97,36 @@ class HealthBridgeApp extends StatelessWidget {
   }
 }
 
-class AppLocaleBuilder extends StatelessWidget {
+class AppLocaleBuilder extends StatefulWidget {
   final WidgetBuilder builder;
 
   const AppLocaleBuilder({super.key, required this.builder});
 
   @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: appLocaleController,
-      builder: (context, _) => builder(context),
-    );
+  State<AppLocaleBuilder> createState() => _AppLocaleBuilderState();
+}
+
+class _AppLocaleBuilderState extends State<AppLocaleBuilder> {
+  @override
+  void initState() {
+    super.initState();
+    appLocaleController.addListener(_onLanguageChanged);
   }
+
+  void _onLanguageChanged() {
+    if (!mounted) return;
+    setState(() {});
+    rebuildAllText(context);
+  }
+
+  @override
+  void dispose() {
+    appLocaleController.removeListener(_onLanguageChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
 }
 
 class StartupScreen extends StatefulWidget {
@@ -197,7 +235,7 @@ class _MainNavigationState extends State<MainNavigation> {
       return const PharmacyOwnerNavigation();
     }
     if (widget.role == 'doctor' && widget.screens == null) {
-      return const DoctorWorkspaceScreen();
+      return const DoctorNavigation();
     }
     if (widget.role == 'admin' && widget.screens == null) {
       return const AdminNavigation();
@@ -212,7 +250,75 @@ class _MainNavigationState extends State<MainNavigation> {
           const HealthRecordsScreen(),
           SettingsScreen(role: widget.role),
         ];
-    return Scaffold(
+    return AdaptiveShell(
+      role: widget.role,
+      currentIndex: _currentIndex,
+      onSelected: (index) => setState(() => _currentIndex = index),
+      destinations: const [
+        ShellDestination(
+          icon: Icons.home_outlined,
+          activeIcon: Icons.home,
+          bn: 'হোম',
+          en: 'Home',
+        ),
+        ShellDestination(
+          icon: Icons.medical_services_outlined,
+          activeIcon: Icons.medical_services,
+          bn: 'ডাক্তার',
+          en: 'Doctors',
+        ),
+        ShellDestination(
+          icon: Icons.medication_outlined,
+          activeIcon: Icons.medication,
+          bn: 'ওষুধ',
+          en: 'Medicine',
+        ),
+        ShellDestination(
+          icon: Icons.folder_outlined,
+          activeIcon: Icons.folder,
+          bn: 'রেকর্ড',
+          en: 'Records',
+        ),
+        ShellDestination(
+          icon: Icons.person_outline,
+          activeIcon: Icons.person,
+          bn: 'প্রোফাইল ও সেটিংস',
+          en: 'Profile & settings',
+        ),
+      ],
+      shortcuts: [
+        ShellShortcut.page(
+          icon: Icons.forum_outlined,
+          bn: 'AI স্বাস্থ্য সহায়ক',
+          en: 'AI health assistant',
+          builder: (_) => const HealthAssistantScreen(),
+        ),
+        ShellShortcut.page(
+          icon: Icons.map_outlined,
+          bn: 'কাছের ফার্মেসি',
+          en: 'Nearby pharmacies',
+          builder: (_) => const NearbyPharmaciesScreen(),
+        ),
+        ShellShortcut.page(
+          icon: Icons.description_outlined,
+          bn: 'প্রেসক্রিপশন',
+          en: 'Prescriptions',
+          builder: (_) => const PrescriptionsScreen(),
+        ),
+        ShellShortcut.page(
+          icon: Icons.alarm_rounded,
+          bn: 'ওষুধের রিমাইন্ডার',
+          en: 'Medicine reminders',
+          builder: (_) => const MedicineReminderScreen(),
+        ),
+        ShellShortcut.page(
+          icon: Icons.emergency_outlined,
+          bn: 'জরুরি SOS',
+          en: 'Emergency SOS',
+          emergency: true,
+          builder: (_) => const SosScreen(),
+        ),
+      ],
       body: IndexedStack(
         index: _currentIndex,
         children: screens,

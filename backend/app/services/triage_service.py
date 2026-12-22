@@ -1,4 +1,6 @@
 import json
+import re
+import unicodedata
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List
@@ -187,72 +189,210 @@ def home_first_aid_guidance(text: str) -> Dict[str, List[str]]:
     return {"bn": bn_steps, "en": en_steps, "combined": combined}
 
 
-def _rule_assessment(text: str) -> Dict[str, Any]:
-    normalized = text.lower()
-    rules = [
-        (
-            (
-                ("বুকে" in normalized or "বুক" in normalized or "chest" in normalized)
-                and (
-                    "শ্বাস" in normalized
-                    or "শ্বাসকষ্ট" in normalized
-                    or "শ্বাস নিতে কষ্ট" in normalized
-                    or "breath" in normalized
-                    or "dyspnea" in normalized
-                )
-            ),
-            ["Chest Pain", "Dyspnea"],
-            "Cardiologist / Emergency Medicine",
-            "Call 999 or go to the nearest emergency room immediately.",
-        ),
-        (
-            any(
-                term in normalized
-                for term in (
-                    "অজ্ঞান",
-                    "শ্বাস নিচ্ছে না",
-                    "শ্বাস বন্ধ",
-                    "খিঁচুনি",
-                    "বিদ্যুৎ স্পর্শ",
-                    "ডুবে",
-                    "not breathing",
-                    "unconscious",
-                    "seizure",
-                )
-            ),
-            ["Loss of consciousness or breathing emergency"],
-            "Emergency Medicine",
-            "Call 999 or go to the nearest emergency room immediately.",
-        ),
-        (
-            any(
-                term in normalized
-                for term in (
-                    "রক্ত পড়ছে",
-                    "রক্তক্ষরণ",
-                    "মুখ বেঁকে",
-                    "হাত পা অবশ",
-                    "stroke",
-                    "severe bleeding",
-                )
-            ),
-            ["Possible stroke or severe bleeding"],
-            "Emergency Medicine",
-            "Call 999 or go to the nearest emergency room immediately.",
-        ),
-    ]
+def normalize_text(text: str) -> str:
+    """One spelling per word: Bengali letters such as য় have two encodings."""
+    text = unicodedata.normalize("NFC", text).casefold()
+    return re.sub(r"\s+", " ", text.replace("\u2019", "'"))
 
-    for matched, red_flags, specialty, action in rules:
-        if matched:
-            return {
-                "triage_category": "emergency",
-                "red_flags": red_flags,
-                "recommended_specialty": specialty,
-                "action": action,
-                "confidence": 1.0,
-                "safety_override": True,
-            }
-    return {}
+
+def contains_term(normalized_text: str, terms) -> bool:
+    return any(normalize_text(term) in normalized_text for term in terms)
+
+
+# These rules deliberately over-warn: a needless 999 prompt is safer than a
+# missed emergency, and the ML model below can never undo one.
+_CHEST_PAIN = re.compile(
+    unicodedata.normalize(
+        "NFC",
+        r"chest (?:\w+ ){0,2}(?:pain|pressure|tight|ache|hurt)"
+        r"|(?:pain|pressure|tightness) in (?:my |the |his |her )?chest"
+        r"|বুক(?:ে|ের)? (?:\S+ ){0,2}(?:ব্যথা|ব্যাথা|চাপ|বেদনা)",
+    )
+)
+_BREATHING_TERMS = (
+    "শ্বাসকষ্ট",
+    "শ্বাস কষ্ট",
+    "শ্বাস নিতে কষ্ট",
+    "শ্বাস নিতে পারছি না",
+    "শ্বাস নিতে পারছে না",
+    "শ্বাস নিচ্ছে না",
+    "শ্বাস বন্ধ",
+    "দম বন্ধ",
+    "difficulty breathing",
+    "breathing difficulty",
+    "trouble breathing",
+    "shortness of breath",
+    "short of breath",
+    "not breathing",
+    "cannot breathe",
+    "can't breathe",
+    "cant breathe",
+    "dyspnea",
+)
+_EMERGENCY_TERMS = (
+    (
+        _BREATHING_TERMS,
+        "Breathing difficulty",
+        "Emergency Medicine",
+    ),
+    (
+        (
+            "heart attack",
+            "হার্ট অ্যাটাক",
+            "হার্ট এটাক",
+            "হার্ট অ্যাটাক",
+        ),
+        "Possible heart attack",
+        "Cardiologist / Emergency Medicine",
+    ),
+    (
+        (
+            "অজ্ঞান",
+            "অচেতন",
+            "জ্ঞান হারি",
+            "জ্ঞান নেই",
+            "খিঁচুনি",
+            "বিদ্যুৎ স্পর্শ",
+            "বিদ্যুৎস্পৃষ্ট",
+            "ডুবে",
+            "unconscious",
+            "unresponsive",
+            "passed out",
+            "seizure",
+            "convulsion",
+            "electric shock",
+            "electrocuted",
+            "drowning",
+            "drowned",
+        ),
+        "Loss of consciousness or breathing emergency",
+        "Emergency Medicine",
+    ),
+    (
+        (
+            "রক্ত পড়ছে",
+            "রক্তক্ষরণ",
+            "রক্ত বমি",
+            "রক্তবমি",
+            "বমিতে রক্ত",
+            "বমির সাথে রক্ত",
+            "কাশিতে রক্ত",
+            "কাশির সাথে রক্ত",
+            "মুখ বেঁকে",
+            "হাত পা অবশ",
+            "এক পাশ অবশ",
+            "কথা জড়িয়ে",
+            "স্ট্রোক",
+            "stroke",
+            "slurred speech",
+            "face drooping",
+            "severe bleeding",
+            "heavy bleeding",
+            "bleeding heavily",
+            "won't stop bleeding",
+            "vomiting blood",
+            "coughing blood",
+            "coughing up blood",
+        ),
+        "Possible stroke or severe bleeding",
+        "Emergency Medicine",
+    ),
+    (
+        (
+            "বিষ খে",
+            "বিষপান",
+            "বিষ পান",
+            "কীটনাশক",
+            "অতিরিক্ত ওষুধ খে",
+            "অনেকগুলো ওষুধ খে",
+            "সাপে কা",
+            "সাপে কেটে",
+            "সাপের কামড়",
+            "overdose",
+            "drank poison",
+            "swallowed poison",
+            "took poison",
+            "ate poison",
+            "drank bleach",
+            "pesticide",
+            "snake bite",
+            "snakebite",
+            "bitten by a snake",
+        ),
+        "Possible poisoning, overdose or snake bite",
+        "Emergency Medicine",
+    ),
+    (
+        (
+            "throat swelling",
+            "throat is swelling",
+            "swollen throat",
+            "swelling of the throat",
+            "anaphylaxis",
+            "গলা ফুলে",
+        ),
+        "Possible severe allergic reaction",
+        "Emergency Medicine",
+    ),
+    (
+        (
+            "আত্মহত্যা",
+            "নিজেকে শেষ করে",
+            "নিজের ক্ষতি কর",
+            "মরে যেতে চাই",
+            "মরে যেতে ইচ্ছ",
+            "বাঁচতে চাই না",
+            "suicide",
+            "suicidal",
+            "kill myself",
+            "end my life",
+            "want to die",
+            "self-harm",
+            "self harm",
+            "hurt myself",
+        ),
+        "Risk of self-harm",
+        "Emergency Medicine",
+    ),
+)
+_CALL_999 = "Call 999 or go to the nearest emergency room immediately."
+_SELF_HARM_ACTION = (
+    "Call 999 now, or go to the nearest emergency room. Do not stay alone: "
+    "ask someone you trust to stay with you."
+)
+
+
+def _rule_assessment(text: str) -> Dict[str, Any]:
+    normalized = normalize_text(text)
+    red_flags: List[str] = []
+    specialty = "Emergency Medicine"
+    action = _CALL_999
+
+    if _CHEST_PAIN.search(normalized):
+        red_flags.append("Chest Pain")
+        specialty = "Cardiologist / Emergency Medicine"
+    for terms, red_flag, rule_specialty in _EMERGENCY_TERMS:
+        if contains_term(normalized, terms):
+            red_flags.append(red_flag)
+            if "Cardiologist" in rule_specialty:
+                specialty = rule_specialty
+            if red_flag == "Risk of self-harm":
+                action = _SELF_HARM_ACTION
+    if contains_term(normalized, ("pregnan", "গর্ভবতী")) and contains_term(
+        normalized, ("bleeding", "রক্ত")
+    ):
+        red_flags.append("Bleeding during pregnancy")
+
+    if not red_flags:
+        return {}
+    return {
+        "triage_category": "emergency",
+        "red_flags": red_flags,
+        "recommended_specialty": specialty,
+        "action": action,
+        "confidence": 1.0,
+        "safety_override": True,
+    }
 
 
 def assess_symptoms(symptom_text: str) -> Dict[str, Any]:

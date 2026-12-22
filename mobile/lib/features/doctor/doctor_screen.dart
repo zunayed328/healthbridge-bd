@@ -9,6 +9,7 @@ import '../../shared/widgets/list_state.dart';
 import '../../shared/widgets/live_location_map.dart';
 import '../../shared/localization/app_strings.dart';
 import 'doctor_profile_screen.dart';
+import '../../shared/localization/tr.dart';
 
 class DoctorScreen extends StatefulWidget {
   final DemoService? service;
@@ -34,11 +35,28 @@ class _DoctorScreenState extends State<DoctorScreen> {
   String _sort = 'distance';
 
   static const _specialties = [
-    ('all', 'doctors.all', ''),
-    ('general', 'doctors.general', 'সাধারণ'),
-    ('womens_health', 'doctors.womens_health', 'সাধারণ স্ত্রীরোগ'),
-    ('pediatrics', 'doctors.pediatrics', 'শিশু'),
+    ('all', 'doctors.all'),
+    ('general', 'doctors.general'),
+    ('womens_health', 'doctors.womens_health'),
+    ('pediatrics', 'doctors.pediatrics'),
   ];
+
+  static const _womensWords = ['স্ত্রী', 'প্রসূতি', 'women', 'gyn', 'obst'];
+  static const _childWords = ['শিশু', 'child', 'pediat', 'paediat'];
+  static const _generalWords = ['সাধারণ', 'মেডিসিন', 'general', 'medicine'];
+
+  /// Doctors type their own specialty, so groups match on words.
+  static bool _inGroup(String group, String specialty) {
+    final text = specialty.toLowerCase();
+    bool hasAny(List<String> words) => words.any(text.contains);
+    return switch (group) {
+      'womens_health' => hasAny(_womensWords),
+      'pediatrics' => hasAny(_childWords),
+      'general' =>
+        hasAny(_generalWords) && !hasAny(_womensWords) && !hasAny(_childWords),
+      _ => true,
+    };
+  }
 
   @override
   void initState() {
@@ -63,7 +81,8 @@ class _DoctorScreenState extends State<DoctorScreen> {
       setState(() => _doctors = doctors);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'ডাক্তারের তথ্য লোড করা যায়নি');
+      setState(() => _error =
+          tr('ডাক্তারের তথ্য লোড করা যায়নি', 'Could not load doctors'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -76,29 +95,26 @@ class _DoctorScreenState extends State<DoctorScreen> {
   }
 
   List<DemoDoctor> get _filtered {
-    final query = _searchController.text.toLowerCase();
-    var result = _doctors.where((doctor) {
-      final selectedSpecialty =
-          _specialties.firstWhere((item) => item.$1 == _specialty);
-      final doctorSpecialty = _specialties.firstWhere(
-        (item) => item.$3 == doctor.specialty,
-        orElse: () => ('', '', ''),
-      );
-      final specialtyMatch =
-          _specialty == 'all' || doctor.specialty == selectedSpecialty.$3;
-      final queryMatch = query.isEmpty ||
-          doctor.name.toLowerCase().contains(query) ||
-          doctor.specialty.toLowerCase().contains(query) ||
-          AppStrings.text(context, doctorSpecialty.$2)
-              .toLowerCase()
-              .contains(query) ||
-          doctor.hospital.toLowerCase().contains(query);
-      return specialtyMatch && queryMatch;
+    final query = _searchController.text.trim().toLowerCase();
+    final result = _doctors.where((doctor) {
+      if (!_inGroup(_specialty, doctor.specialty)) return false;
+      if (query.isEmpty) return true;
+      return [
+        doctor.name,
+        doctor.specialty,
+        doctor.hospital,
+        serverText(doctor.name),
+        serverText(doctor.specialty),
+        serverText(doctor.hospital),
+      ].any((text) => text.toLowerCase().contains(query));
     }).toList();
     if (_sort == 'fee') {
-      result.sort((a, b) => a.fee.compareTo(b.fee));
+      result.sort((a, b) {
+        if (a.isVerified != b.isVerified) return a.isVerified ? -1 : 1;
+        return a.fee.compareTo(b.fee);
+      });
     } else {
-      result.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+      result.sort(compareDoctorsByDistance);
     }
     return result;
   }
@@ -106,19 +122,20 @@ class _DoctorScreenState extends State<DoctorScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
         title: Text(AppStrings.text(context, 'doctors.title')),
         actions: [
           IconButton(
             key: const ValueKey('doctor-map-toggle'),
-            tooltip: _showMap ? 'List view' : 'Map view',
+            tooltip: _showMap
+                ? tr('তালিকা দেখুন', 'List view')
+                : tr('মানচিত্র দেখুন', 'Map view'),
             onPressed: () => setState(() => _showMap = !_showMap),
             icon: Icon(_showMap ? Icons.list_alt : Icons.map_outlined),
           ),
           PopupMenuButton<String>(
-            tooltip: 'Sort',
+            tooltip: tr('সাজান', 'Sort'),
             initialValue: _sort,
             onSelected: (value) => setState(() => _sort = value),
             itemBuilder: (_) => [
@@ -136,16 +153,6 @@ class _DoctorScreenState extends State<DoctorScreen> {
       ),
       body: Column(
         children: [
-          Container(
-            width: double.infinity,
-            color: AppColors.warningLight,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: const Text(
-              'নমুনা ডেটা · Sample data',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
@@ -157,28 +164,28 @@ class _DoctorScreenState extends State<DoctorScreen> {
               ),
             ),
           ),
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              children: _specialties.map((item) {
-                final selected = item.$1 == _specialty;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(AppStrings.text(context, item.$2)),
-                    selected: selected,
-                    onSelected: (_) => setState(() => _specialty = item.$1),
-                  ),
-                );
-              }).toList(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final (group, label) in _specialties)
+                    ChoiceChip(
+                      label: Text(AppStrings.text(context, label)),
+                      selected: group == _specialty,
+                      onSelected: (_) => setState(() => _specialty = group),
+                    ),
+                ],
+              ),
             ),
           ),
           Expanded(
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
+                constraints: const BoxConstraints(maxWidth: 860),
                 child: _showMap ? _buildMap() : _buildList(),
               ),
             ),
@@ -209,10 +216,10 @@ class _DoctorScreenState extends State<DoctorScreen> {
     if (location == null) {
       return ListStateView(
         loading: _loading,
-        error: _error ?? 'অবস্থান লোড করা যায়নি / Location unavailable',
+        error: _error ?? tr('অবস্থান লোড করা যায়নি', 'Location unavailable'),
         isEmpty: false,
         onRetry: _load,
-        emptyMessage: 'মানচিত্রের তথ্য নেই',
+        emptyMessage: tr('মানচিত্রের তথ্য নেই', 'No map data'),
       );
     }
     final markers = _filtered
@@ -225,7 +232,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
             width: 46,
             height: 46,
             child: Tooltip(
-              message: '${doctor.name} · Sample data',
+              message: serverText(doctor.name),
               child: const Icon(
                 Icons.medical_services,
                 color: AppColors.danger,
@@ -251,6 +258,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
             child: LiveLocationMap(
               location: location,
               markers: markers,
+              watchLocation: _locationService.watchUserLocation,
               height: null,
             ),
           ),
@@ -260,46 +268,100 @@ class _DoctorScreenState extends State<DoctorScreen> {
   }
 
   Widget _buildCard(DemoDoctor doctor) {
-    return Card(
-      child: Padding(
+    final theme = Theme.of(context);
+    final distance = doctor.distanceKm;
+    final hospital = serverText(doctor.hospital);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GlassCard(
+        key: ValueKey('doctor-card-${doctor.id}'),
         padding: const EdgeInsets.all(14),
+        borderRadius: 18,
+        borderColor: doctor.isVerified
+            ? AppColors.accentOn(context).withValues(alpha: 0.45)
+            : null,
         child: Row(
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 28,
-              backgroundColor: AppColors.primaryLight,
-              child: Icon(Icons.person, color: AppColors.primary, size: 30),
+              backgroundColor: AppColors.primaryTeal.withValues(alpha: 0.16),
+              child: Icon(
+                doctor.isVerified
+                    ? Icons.verified_user_rounded
+                    : Icons.person_rounded,
+                color: AppColors.accentOn(context),
+                size: 28,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(doctor.name,
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text(doctor.specialty,
-                      style: const TextStyle(color: AppColors.primary)),
-                  Text(doctor.hospital,
-                      style: const TextStyle(
-                          fontSize: 12, color: AppColors.textSecondary)),
                   Text(
-                      '${doctor.experienceYears} · ${doctor.distanceKm} km · ৳${doctor.fee}',
-                      style: const TextStyle(fontSize: 12)),
+                    serverText(doctor.name),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (doctor.isVerified)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: StatusPillBadge.verified(
+                        label: tr('যাচাইকৃত', 'Verified'),
+                        compact: true,
+                      ),
+                    ),
+                  Text(
+                    serverText(doctor.specialty),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.accentOn(context),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (hospital.isNotEmpty)
+                    Text(
+                      hospital,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      tr(
+                        '${doctor.experienceYears} বছরের অভিজ্ঞতা',
+                        '${doctor.experienceYears} yrs experience',
+                      ),
+                      if (distance != null)
+                        tr(
+                          '${distance.toStringAsFixed(1)} কিমি',
+                          '${distance.toStringAsFixed(1)} km',
+                        ),
+                      '৳${doctor.fee}',
+                    ].join(' · '),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.inkOn(context),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
             ElevatedButton(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(
-                    builder: (_) => DoctorProfileScreen(
-                          doctor: doctor,
-                          service: _service,
-                        )),
+                  builder: (_) => DoctorProfileScreen(
+                    doctor: doctor,
+                    service: _service,
+                  ),
+                ),
               ),
               style: ElevatedButton.styleFrom(
-                minimumSize: const Size(0, 52),
+                minimumSize: const Size(0, 48),
               ),
-              child: const Text('Profile'),
+              child: Text(tr('প্রোফাইল', 'Profile')),
             ),
           ],
         ),

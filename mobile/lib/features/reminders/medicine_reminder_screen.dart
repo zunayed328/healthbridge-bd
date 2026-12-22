@@ -6,6 +6,8 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
 import 'medicine_reminder_service.dart';
+import 'reminder_alarms.dart';
+import '../../shared/localization/tr.dart';
 
 class MedicineReminderScreen extends StatefulWidget {
   final MedicineReminderService? service;
@@ -16,7 +18,8 @@ class MedicineReminderScreen extends StatefulWidget {
   State<MedicineReminderScreen> createState() => _MedicineReminderScreenState();
 }
 
-class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
+class _MedicineReminderScreenState extends State<MedicineReminderScreen>
+    with WidgetsBindingObserver {
   late final MedicineReminderService _service =
       widget.service ?? MedicineReminderService.instance;
   final _nameController = TextEditingController();
@@ -30,6 +33,14 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
   void initState() {
     super.initState();
     _service.addListener(_onChanged);
+    WidgetsBinding.instance.addObserver(this);
+    _service.syncAlarms();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The user may be back from the phone's settings.
+    if (state == AppLifecycleState.resumed) _service.syncAlarms();
   }
 
   void _onChanged() {
@@ -38,6 +49,7 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _service.removeListener(_onChanged);
     _nameController.dispose();
     super.dispose();
@@ -79,6 +91,9 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
       if (!mounted) return;
       _nameController.clear();
       _selectedDoses.clear();
+      if (_service.alarmStatus == ReminderAlarmStatus.blocked) {
+        await _service.allowNotifications();
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -129,6 +144,70 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
         return 'দুপুর';
       default:
         return 'রাত';
+    }
+  }
+
+  List<Widget> _buildAlarmStatus() {
+    const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 10);
+    switch (_service.alarmStatus) {
+      case ReminderAlarmStatus.unsupported:
+        return [
+          GlassNotificationBanner.info(
+            icon: Icons.notifications_outlined,
+            message: tr(
+                'অ্যাপ খোলা থাকলে অ্যালার্ম বাজবে। ডোজের হিসাব এই ডিভাইসে থাকে।',
+                'In-app alarm works while HealthBridge is open. Dose logs are stored on this device.'),
+            padding: padding,
+          ),
+        ];
+      case ReminderAlarmStatus.blocked:
+        return [
+          GlassNotificationBanner.warning(
+            icon: Icons.notifications_off_outlined,
+            message: _isBengali
+                ? 'নোটিফিকেশন বন্ধ আছে, তাই অ্যাপ বন্ধ থাকলে রিমাইন্ডার আসবে না।'
+                : 'Notifications are off, so reminders will not arrive while '
+                    'the app is closed.',
+            padding: padding,
+          ),
+          TextButton.icon(
+            onPressed: () => _service.allowNotifications(openSettings: true),
+            icon: const Icon(Icons.notifications_active_outlined),
+            label: Text(
+              _isBengali ? 'নোটিফিকেশন চালু করুন' : 'Turn on notifications',
+            ),
+          ),
+        ];
+      case ReminderAlarmStatus.approximate:
+        return [
+          GlassNotificationBanner.info(
+            icon: Icons.notifications_active_outlined,
+            message: _isBengali
+                ? 'অ্যাপ বন্ধ থাকলেও রিমাইন্ডার আসবে, তবে ফোন কিছুটা দেরি করতে পারে।'
+                : 'Reminders arrive even when the app is closed, but the phone '
+                    'may delay them a little.',
+            padding: padding,
+          ),
+          TextButton.icon(
+            onPressed: _service.allowExactTime,
+            icon: const Icon(Icons.alarm_on_rounded),
+            label: Text(
+              _isBengali ? 'ঠিক সময়ে বাজার অনুমতি দিন' : 'Allow exact time',
+            ),
+          ),
+        ];
+      case ReminderAlarmStatus.exact:
+        return [
+          GlassNotificationBanner.success(
+            icon: Icons.notifications_active_outlined,
+            message: _isBengali
+                ? 'অ্যাপ বন্ধ থাকলেও ঠিক সময়ে রিমাইন্ডার আসবে। কিছু ফোনের ব্যাটারি '
+                    'সেভার এতে বাধা দিতে পারে।'
+                : 'Reminders arrive on time even when the app is closed. '
+                    'Battery saver on some phones can still block them.',
+            padding: padding,
+          ),
+        ];
     }
   }
 
@@ -247,9 +326,9 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                     controller: _nameController,
                     decoration: InputDecoration(
                       labelText: _isBengali ? 'ওষুধের নাম' : 'Medicine name',
-                      prefixIcon: const Icon(
+                      prefixIcon: Icon(
                         Icons.medication_outlined,
-                        color: AppColors.primaryTeal,
+                        color: AppColors.accentOn(context),
                       ),
                     ),
                   ),
@@ -268,9 +347,9 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                               tooltip:
                                   _isBengali ? 'সময় বদলান' : 'Change time',
                               onPressed: () => _selectTime(dose),
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.schedule_rounded,
-                                color: AppColors.primaryTeal,
+                                color: AppColors.accentOn(context),
                               ),
                             )
                           : null,
@@ -314,12 +393,7 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            const GlassNotificationBanner.info(
-              icon: Icons.notifications_outlined,
-              message: 'In-app alarm works while HealthBridge is open. '
-                  'Dose logs are stored on this device.',
-              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            ),
+            ..._buildAlarmStatus(),
             const SizedBox(height: 14),
             if (_service.reminders.isEmpty)
               GlassCard(
@@ -331,7 +405,7 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                         ? 'কোনো রিমাইন্ডার যোগ করা হয়নি'
                         : 'No medicine reminders yet',
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: AppColors.mutedOn(context),
                     ),
                   ),
                 ),
@@ -350,12 +424,12 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                           width: 38,
                           height: 38,
                           decoration: BoxDecoration(
-                            color: AppColors.primaryTealLight,
+                            color: AppColors.tealTintOn(context),
                             borderRadius: BorderRadius.circular(11),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.alarm_on_rounded,
-                            color: AppColors.primaryTeal,
+                            color: AppColors.accentOn(context),
                             size: 20,
                           ),
                         ),
@@ -398,9 +472,7 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                           subtitle: Text(
                             _service.isTaken(reminder.id, dose.key)
                                 ? (_isBengali ? 'খেয়েছি' : 'Taken')
-                                : (_isBengali
-                                    ? 'খেয়েছি / Mark as Taken'
-                                    : 'Mark as Taken / খেয়েছি'),
+                                : (_isBengali ? 'খেয়েছি' : 'খেয়েছি'),
                           ),
                           value: _service.isTaken(reminder.id, dose.key),
                           onChanged: (value) => _markTaken(

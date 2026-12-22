@@ -17,7 +17,7 @@ class UserCreate(BaseModel):
     email: EmailStr
     full_name: Optional[str] = None
     phone_number: str
-    password: str
+    password: str = Field(min_length=8, max_length=128)
     role: str = "patient"
 
     @field_validator("role", mode="before")

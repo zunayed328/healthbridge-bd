@@ -6,6 +6,7 @@ import '../../core/utils/api_error_message.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
+import '../../shared/localization/tr.dart';
 
 class EditProfileScreen extends StatefulWidget {
   final DemoService? service;
@@ -29,13 +30,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _privacyAcknowledged = false;
   String? _error;
 
-  static const _fields = {
-    'full_name': 'নাম / Name',
-    'phone': 'ফোন / Phone',
-    'address': 'ঠিকানা / Address',
-    'blood_group': 'রক্তের গ্রুপ / Blood group',
-    'allergies': 'অ্যালার্জি / Allergies',
-    'emergency_contact': 'জরুরি যোগাযোগ / Emergency contact',
+  static Map<String, String> get _fields => {
+    'full_name': tr('নাম', 'Name'),
+    'phone': tr('ফোন', 'Phone'),
+    'address': tr('ঠিকানা', 'Address'),
+    'blood_group': tr('রক্তের গ্রুপ', 'Blood group'),
+    'allergies': tr('অ্যালার্জি', 'Allergies'),
+    'emergency_contact': tr('জরুরি যোগাযোগ', 'Emergency contact'),
   };
 
   @override
@@ -69,7 +70,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       }
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'প্রোফাইল লোড করা যায়নি');
+      setState(() => _error = tr('প্রোফাইল লোড করা যায়নি', 'Could not load the profile'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -95,7 +96,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (!mounted) return;
       setState(() => _profile = updated);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('প্রোফাইল সংরক্ষিত · Profile saved')),
+        SnackBar(content: Text(tr('প্রোফাইল সংরক্ষিত', 'Profile saved'))),
       );
     } catch (error) {
       if (!mounted) return;
@@ -105,7 +106,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ApiErrorMessage.clean(
               error,
               fallback:
-                  'প্রোফাইল সংরক্ষণ করা যায়নি · Could not save profile',
+                  tr('প্রোফাইল সংরক্ষণ করা যায়নি', 'Could not save profile'),
             ),
           ),
         ),
@@ -128,12 +129,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (!mounted) return;
       setState(() => _profile = updated);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ছবি আপলোড হয়েছে · Photo updated')),
+        SnackBar(content: Text(tr('ছবি আপলোড হয়েছে', 'Photo updated'))),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ছবি আপলোড করা যায়নি · Upload failed')),
+        SnackBar(content: Text(tr('ছবি আপলোড করা যায়নি', 'Upload failed'))),
       );
     } finally {
       if (mounted) setState(() => _uploadingAvatar = false);
@@ -155,7 +156,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('প্রোফাইল সম্পাদনা / Edit profile'),
+        title: Text(tr('প্রোফাইল সম্পাদনা', 'Edit profile')),
       ),
       body: ResponsivePageContainer(
         child: _loading
@@ -171,7 +172,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           const SizedBox(height: 8),
                           TextButton(
                             onPressed: _load,
-                            child: const Text('আবার চেষ্টা করুন'),
+                            child: Text(tr('আবার চেষ্টা করুন', 'Retry')),
                           ),
                         ],
                       ),
@@ -192,7 +193,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 radius: 44,
                               ),
                               IconButton(
-                                tooltip: 'Upload profile photo',
+                                tooltip: tr('প্রোফাইল ছবি আপলোড করুন', 'Upload profile photo'),
                                 onPressed:
                                     _uploadingAvatar ? null : _pickAvatar,
                                 icon: _uploadingAvatar
@@ -233,12 +234,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const GlassNotificationBanner.warning(
+                      GlassNotificationBanner.warning(
                         icon: Icons.lock_outline_rounded,
-                        title: 'গোপনীয়তা',
+                        title: tr('গোপনীয়তা', 'Privacy'),
                         message:
-                            'এই সংবেদনশীল তথ্য আপনার অ্যাকাউন্টে সংরক্ষিত হবে। '
-                            'শুধু প্রয়োজনীয় তথ্য দিন।',
+                            tr('এই সংবেদনশীল তথ্য আপনার অ্যাকাউন্টে সংরক্ষিত হবে। শুধু প্রয়োজনীয় তথ্য দিন।', 'This sensitive information is saved in your account. Give only what is needed.'),
                       ),
                       CheckboxListTile(
                         activeColor: AppColors.primaryTeal,
@@ -246,7 +246,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         onChanged: (value) => setState(
                           () => _privacyAcknowledged = value ?? false,
                         ),
-                        title: const Text('তথ্য সংরক্ষণে সম্মতি দিচ্ছি'),
+                        title: Text(tr('তথ্য সংরক্ষণে সম্মতি দিচ্ছি', 'I agree to save this information')),
                         controlAffinity: ListTileControlAffinity.leading,
                       ),
                       ElevatedButton(
@@ -256,7 +256,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             ? const CircularProgressIndicator(
                                 color: Colors.white,
                               )
-                            : const Text('সংরক্ষণ করুন / Save'),
+                            : Text(tr('সংরক্ষণ করুন', 'Save')),
                       ),
                     ],
                   ),

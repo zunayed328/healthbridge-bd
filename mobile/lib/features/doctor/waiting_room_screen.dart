@@ -3,6 +3,7 @@ import '../../shared/widgets/glass_components.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
 import 'demo_video_call_screen.dart';
+import '../../shared/localization/tr.dart';
 
 class WaitingRoomScreen extends StatefulWidget {
   final DemoAppointment appointment;
@@ -23,14 +24,14 @@ class _WaitingRoomScreenState extends State<WaitingRoomScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('অপেক্ষার কক্ষ / Waiting room'),
+        title: Text(tr('অপেক্ষার কক্ষ', 'Waiting room')),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Chip(
-            avatar: Icon(Icons.science_outlined),
-            label: Text('ডেমো · Sample data'),
+          Chip(
+            avatar: const Icon(Icons.science_outlined),
+            label: Text(tr('ডেমো', 'Demo')),
           ),
           Card(
             child: Padding(
@@ -38,46 +39,49 @@ class _WaitingRoomScreenState extends State<WaitingRoomScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'অ্যাপয়েন্টমেন্টের সারাংশ / Appointment summary',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  Text(
+                    tr('অ্যাপয়েন্টমেন্টের সারাংশ', 'Appointment summary'),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
-                  Text(appointment.doctorName),
-                  Text(appointment.specialty),
+                  Text(serverText(appointment.doctorName)),
+                  Text(serverText(appointment.specialty)),
                   Text('${appointment.date} · ${appointment.time}'),
                   Text(
-                    '${appointment.consultationType} · ৳${appointment.fee}',
+                    '${serverText(appointment.consultationType)} · ৳${appointment.fee}',
                   ),
                 ],
               ),
             ),
           ),
-          const Card(
+          Card(
             child: ListTile(
-              leading: Icon(Icons.people_outline),
-              title: Text('সারির অবস্থান / Queue position'),
-              subtitle: Text('ডেমোতে লাইভ সারি যুক্ত নেই / Not connected'),
+              leading: const Icon(Icons.people_outline),
+              title: Text(tr('সারির অবস্থান / Queue position',
+                  'সারির অবস্থান / Queue position')),
+              subtitle: Text(tr('ডেমোতে লাইভ সারি যুক্ত নেই', 'Not connected')),
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
-            'ক্যামেরা ও শব্দ পরীক্ষা / Camera and sound test',
-            style: TextStyle(fontWeight: FontWeight.bold),
+          Text(
+            tr('ক্যামেরা ও শব্দ পরীক্ষা', 'Camera and sound test'),
+            style: const TextStyle(fontWeight: FontWeight.bold),
           ),
-          const Padding(
-            padding: EdgeInsets.only(top: 4, bottom: 8),
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 8),
             child: Text(
-              'ডেমো UI মাত্র; ডিভাইসের ক্যামেরা বা মাইক্রোফোন পরীক্ষা করা হয় না।',
-              style: TextStyle(color: AppColors.textSecondary),
+              tr('ডেমো UI মাত্র; ডিভাইসের ক্যামেরা বা মাইক্রোফোন পরীক্ষা করা হয় না।',
+                  'This is a demo screen; the device camera and microphone are not tested.'),
+              style: TextStyle(color: AppColors.mutedOn(context)),
             ),
           ),
           SwitchListTile(
             secondary: Icon(
               _cameraEnabled ? Icons.videocam : Icons.videocam_off,
             ),
-            title: const Text('ক্যামেরা / Camera'),
-            subtitle: Text(_cameraEnabled ? 'চালু / On' : 'বন্ধ / Off'),
+            title: Text(tr('ক্যামেরা', 'Camera')),
+            subtitle:
+                Text(_cameraEnabled ? tr('চালু', 'On') : tr('বন্ধ', 'Off')),
             value: _cameraEnabled,
             onChanged: (value) => setState(() => _cameraEnabled = value),
           ),
@@ -85,8 +89,9 @@ class _WaitingRoomScreenState extends State<WaitingRoomScreen> {
             secondary: Icon(
               _microphoneEnabled ? Icons.mic : Icons.mic_off,
             ),
-            title: const Text('শব্দ / Sound'),
-            subtitle: Text(_microphoneEnabled ? 'চালু / On' : 'বন্ধ / Off'),
+            title: Text(tr('শব্দ', 'Sound')),
+            subtitle:
+                Text(_microphoneEnabled ? tr('চালু', 'On') : tr('বন্ধ', 'Off')),
             value: _microphoneEnabled,
             onChanged: (value) => setState(() => _microphoneEnabled = value),
           ),
@@ -98,14 +103,7 @@ class _WaitingRoomScreenState extends State<WaitingRoomScreen> {
               ),
             ),
             icon: const Icon(Icons.video_call_outlined),
-            label: const Text('ডেমো কলে প্রবেশ করুন / Join demo call'),
-          ),
-          const SizedBox(height: 24),
-          const Center(
-            child: Text(
-              'BUBT capstone prototype',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
+            label: Text(tr('ডেমো কলে প্রবেশ করুন', 'Join demo call')),
           ),
         ],
       ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/localization/tr.dart';
 
 class DemoVideoCallScreen extends StatefulWidget {
   final DemoAppointment appointment;
@@ -45,22 +46,18 @@ class _DemoVideoCallScreenState extends State<DemoVideoCallScreen> {
       backgroundColor: AppColors.primaryDark,
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('ডেমো ভিডিও কল / Demo video call'),
+        title: Text(tr('ডেমো ভিডিও কল', 'Demo video call')),
       ),
       body: SafeArea(
         child: Column(
           children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
+            Padding(
+              padding: const EdgeInsets.all(16),
               child: Text(
-                'Demo call, no real video',
+                tr('ডেমো কল, আসল ভিডিও নেই', 'Demo call, no real video'),
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: 16),
+                style: const TextStyle(color: Colors.white, fontSize: 16),
               ),
-            ),
-            const Text(
-              'Sample data · BUBT capstone prototype',
-              style: TextStyle(color: Colors.white70),
             ),
             Expanded(
               child: Center(
@@ -74,7 +71,7 @@ class _DemoVideoCallScreenState extends State<DemoVideoCallScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      widget.appointment.doctorName,
+                      serverText(widget.appointment.doctorName),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 20,
@@ -99,14 +96,17 @@ class _DemoVideoCallScreenState extends State<DemoVideoCallScreen> {
                 children: [
                   IconButton.filledTonal(
                     key: const ValueKey('mute-control'),
-                    tooltip: _muted ? 'Unmute' : 'Mute',
+                    tooltip: _muted
+                        ? tr('শব্দ চালু করুন', 'Unmute')
+                        : tr('শব্দ বন্ধ করুন', 'Mute'),
                     onPressed: () => setState(() => _muted = !_muted),
                     icon: Icon(_muted ? Icons.mic_off : Icons.mic),
                   ),
                   IconButton.filledTonal(
                     key: const ValueKey('camera-control'),
-                    tooltip:
-                        _cameraEnabled ? 'Turn camera off' : 'Turn camera on',
+                    tooltip: _cameraEnabled
+                        ? tr('ক্যামেরা বন্ধ করুন', 'Turn camera off')
+                        : tr('ক্যামেরা চালু করুন', 'Turn camera on'),
                     onPressed: () =>
                         setState(() => _cameraEnabled = !_cameraEnabled),
                     icon: Icon(
@@ -115,7 +115,7 @@ class _DemoVideoCallScreenState extends State<DemoVideoCallScreen> {
                   ),
                   IconButton.filled(
                     key: const ValueKey('end-call-control'),
-                    tooltip: 'End demo call',
+                    tooltip: tr('ডেমো কল শেষ করুন', 'End demo call'),
                     style: IconButton.styleFrom(
                       backgroundColor: AppColors.danger,
                       foregroundColor: Colors.white,

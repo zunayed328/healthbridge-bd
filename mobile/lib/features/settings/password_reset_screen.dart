@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../shared/widgets/glass_components.dart';
 
 import '../../core/services/auth_service.dart';
+import '../../shared/localization/tr.dart';
 
 class PasswordResetScreen extends StatefulWidget {
   final AuthService? authService;
@@ -36,18 +37,17 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
       if (!mounted) return;
       setState(() => _codeSent = true);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'যদি অ্যাকাউন্টটি থাকে, ইমেইলে কোড পাঠানো হয়েছে · '
-            'If the account exists, a code was sent',
+            tr('যদি অ্যাকাউন্টটি থাকে, ইমেইলে কোড পাঠানো হয়েছে',
+                'If the account exists, a code was sent'),
           ),
         ),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('কোড পাঠানো যায়নি · Could not send code')),
+        SnackBar(content: Text(tr('কোড পাঠানো যায়নি', 'Could not send code'))),
       );
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -57,8 +57,9 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
   Future<void> _resetPassword() async {
     if (_password.text.length < 8) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে'),
+        SnackBar(
+          content: Text(tr('পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে',
+              'Password must be at least 8 characters')),
         ),
       );
       return;
@@ -72,17 +73,17 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('পাসওয়ার্ড পরিবর্তিত হয়েছে · Password reset'),
+        SnackBar(
+          content: Text(tr('পাসওয়ার্ড পরিবর্তিত হয়েছে', 'Password reset')),
         ),
       );
       Navigator.of(context).pop();
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content:
-              Text('কোড বা পাসওয়ার্ড যাচাই করুন · Could not reset password'),
+        SnackBar(
+          content: Text(
+              tr('কোড বা পাসওয়ার্ড যাচাই করুন', 'Could not reset password')),
         ),
       );
     } finally {
@@ -95,7 +96,7 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('পাসওয়ার্ড রিসেট / Reset password'),
+        title: Text(tr('পাসওয়ার্ড রিসেট', 'Reset password')),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -103,30 +104,30 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
           TextField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: 'ইমেইল / Email'),
+            decoration: InputDecoration(labelText: tr('ইমেইল', 'Email')),
           ),
           const SizedBox(height: 12),
           ElevatedButton(
             onPressed: _sending ? null : _sendCode,
             child: _sending
                 ? const CircularProgressIndicator()
-                : const Text('ইমেইলে কোড পাঠান / Send code'),
+                : Text(tr('ইমেইলে কোড পাঠান', 'Send code')),
           ),
           if (_codeSent) ...[
             const SizedBox(height: 24),
             TextField(
               controller: _code,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'ইমেইল OTP / Email code',
+              decoration: InputDecoration(
+                labelText: tr('ইমেইল OTP', 'Email code'),
               ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _password,
               obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'নতুন পাসওয়ার্ড / New password',
+              decoration: InputDecoration(
+                labelText: tr('নতুন পাসওয়ার্ড', 'New password'),
               ),
             ),
             const SizedBox(height: 12),
@@ -134,7 +135,7 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
               onPressed: _resetting ? null : _resetPassword,
               child: _resetting
                   ? const CircularProgressIndicator()
-                  : const Text('পাসওয়ার্ড রিসেট করুন / Reset password'),
+                  : Text(tr('পাসওয়ার্ড রিসেট করুন', 'Reset password')),
             ),
           ],
         ],

@@ -3,7 +3,7 @@ import logging
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -13,6 +13,15 @@ from app.core.security import (
     get_password_hash,
     verify_password,
     create_access_token,
+    password_fingerprint,
+)
+from app.core.rate_limit import (
+    auth_requests,
+    client_ip,
+    limit_by_ip,
+    login_failures,
+    login_requests,
+    otp_requests,
 )
 from app.core.config import settings
 from app.core.email import EmailDeliveryError, create_otp, send_otp_email
@@ -56,6 +65,12 @@ def _otp_hash(email: str, code: str) -> str:
     return hashlib.sha256(
         f"{email}:{code}:{settings.SECRET_KEY}".encode("utf-8")
     ).hexdigest()
+
+
+def _issue_token(user: User) -> str:
+    return create_access_token(
+        {"sub": str(user.id), "pwd": password_fingerprint(user.password_hash)}
+    )
 
 
 def _utc_now() -> datetime:
@@ -128,7 +143,12 @@ def _normalize_requested_role(raw_role: str | None) -> str | None:
     return normalized
 
 
-@router.post("/register", response_model=RegistrationResponse, status_code=201)
+@router.post(
+    "/register",
+    response_model=RegistrationResponse,
+    status_code=201,
+    dependencies=[Depends(limit_by_ip(auth_requests))],
+)
 async def register(
     user_data: UserCreate,
     db: AsyncSession = Depends(get_db),
@@ -234,8 +254,13 @@ async def register(
 async def login(
     credentials: LoginRequest,
     db: AsyncSession = Depends(get_db),
+    request: Request = None,
 ):
     raw_identifier = (credentials.identifier or credentials.email).strip()
+    address = client_ip(request)
+    login_requests.hit(address)
+    failure_key = f"{address}:{raw_identifier.lower()}"
+    login_failures.check(failure_key)
     user = None
     if "@" in raw_identifier:
         result = await db.execute(
@@ -265,10 +290,12 @@ async def login(
         or not user.password_hash
         or not verify_password(credentials.password, user.password_hash)
     ):
+        login_failures.record(failure_key)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email/phone or password",
         )
+    login_failures.clear(failure_key)
     role_obj = getattr(user, "role", None)
     actual_role = getattr(role_obj, "name", None) or "patient"
     requested_role = _normalize_requested_role(credentials.role)
@@ -278,7 +305,7 @@ async def login(
             detail="এই অ্যাকাউন্টটি অ্যাডমিন নয় / Admin privileges required",
         )
     await _ensure_role_profile(db, user, actual_role)
-    token = create_access_token({"sub": str(user.id)})
+    token = _issue_token(user)
     return {"access_token": token, "token_type": "bearer", "role": actual_role}
 
 
@@ -318,8 +345,12 @@ async def update_me(
     return current_user
 
 
-@router.post("/send-otp", include_in_schema=False)
-@router.post("/otp/send")
+@router.post(
+    "/send-otp",
+    include_in_schema=False,
+    dependencies=[Depends(limit_by_ip(auth_requests))],
+)
+@router.post("/otp/send", dependencies=[Depends(limit_by_ip(auth_requests))])
 async def send_otp(
     payload: OtpSendRequest,
     db: AsyncSession = Depends(get_db),
@@ -350,6 +381,7 @@ async def send_otp(
                 headers={"Retry-After": str(retry_after)},
             )
 
+    otp_requests.hit(email)
     code = _issue_otp(user, now)
     await db.commit()
     try:
@@ -370,8 +402,12 @@ async def send_otp(
     }
 
 
-@router.post("/verify-otp", include_in_schema=False)
-@router.post("/otp/verify")
+@router.post(
+    "/verify-otp",
+    include_in_schema=False,
+    dependencies=[Depends(limit_by_ip(auth_requests))],
+)
+@router.post("/otp/verify", dependencies=[Depends(limit_by_ip(auth_requests))])
 async def verify_otp(
     payload: OtpVerifyRequest,
     db: AsyncSession = Depends(get_db),
@@ -440,10 +476,18 @@ async def change_password(
         raise HTTPException(status_code=400, detail="New password must be at least 8 characters")
     current_user.password_hash = get_password_hash(payload.new_password)
     await db.commit()
-    return {"changed": True}
+    # The change signs out every other device; this one continues with a new token.
+    return {
+        "changed": True,
+        "access_token": _issue_token(current_user),
+        "token_type": "bearer",
+    }
 
 
-@router.post("/forgot-password")
+@router.post(
+    "/forgot-password",
+    dependencies=[Depends(limit_by_ip(auth_requests))],
+)
 async def forgot_password(
     payload: OtpSendRequest,
     db: AsyncSession = Depends(get_db),
@@ -470,6 +514,13 @@ async def forgot_password(
                 "message": "If the account exists, a password reset code was sent."
             }
 
+    try:
+        otp_requests.hit(email)
+    except HTTPException:
+        # Same reply as for an unknown address, so accounts are not disclosed.
+        return {
+            "message": "If the account exists, a password reset code was sent."
+        }
     code = _issue_otp(user, now)
     await db.commit()
     try:
@@ -485,7 +536,10 @@ async def forgot_password(
     }
 
 
-@router.post("/reset-password")
+@router.post(
+    "/reset-password",
+    dependencies=[Depends(limit_by_ip(auth_requests))],
+)
 async def reset_password(
     payload: PasswordResetRequest,
     db: AsyncSession = Depends(get_db),

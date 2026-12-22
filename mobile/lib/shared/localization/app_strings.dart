@@ -28,6 +28,8 @@ class AppStrings {
     'home.appointments': {'bn': 'অ্যাপয়েন্টমেন্ট', 'en': 'Appointments'},
     'home.reminders': {'bn': 'ওষুধের রিমাইন্ডার', 'en': 'Medicine reminders'},
     'home.activity': {'bn': 'আমার ইতিহাস', 'en': 'My Activity'},
+    'home.ai': {'bn': 'AI স্বাস্থ্য সহায়ক', 'en': 'AI health assistant'},
+    'home.eprescriptions': {'bn': 'ই-প্রেসক্রিপশন', 'en': 'E-prescriptions'},
     'home.count': {'bn': '১৫টি সেবা', 'en': '15 services'},
     'doctors.title': {'bn': 'ডাক্তার খুঁজুন', 'en': 'Find doctors'},
     'doctors.search': {
@@ -59,10 +61,6 @@ class AppStrings {
     'appointments.waiting_room': {'bn': 'অপেক্ষার কক্ষ', 'en': 'Waiting room'},
     'appointments.feedback': {'bn': 'মতামত', 'en': 'Feedback'},
     'appointments.cancel': {'bn': 'বাতিল', 'en': 'Cancel'},
-    'appointments.sample': {
-      'bn': 'নমুনা ডেটা · Sample data',
-      'en': 'Sample data'
-    },
     'settings.title': {'bn': 'প্রোফাইল ও সেটিংস', 'en': 'Profile & settings'},
     'settings.language': {'bn': 'ভাষা', 'en': 'Language'},
     'activity.title': {'bn': 'আমার ইতিহাস', 'en': 'My Activity'},
@@ -84,11 +82,9 @@ class AppStrings {
     'settings.sos': {'bn': 'জরুরি SOS', 'en': 'Emergency SOS'},
     'settings.notifications_page': {'bn': 'নোটিফিকেশন', 'en': 'Notifications'},
     'settings.pharmacy_stock': {'bn': 'ফার্মেসি স্টক', 'en': 'Pharmacy stock'},
-    'settings.sample': {'bn': 'নমুনা ডেটা · Sample data', 'en': 'Sample data'},
     'records.title': {'bn': 'স্বাস্থ্য রেকর্ড', 'en': 'Health records'},
     'records.none': {'bn': 'কোন হেলথ রেকর্ড নেই', 'en': 'No health records'},
     'records.add': {'bn': 'নতুন রেকর্ড', 'en': 'Add record'},
-    'records.sample': {'bn': 'নমুনা ডেটা · Sample data', 'en': 'Sample data'},
     'records.delete_failed': {
       'bn': 'রেকর্ড মুছে ফেলা যায়নি',
       'en': 'Could not delete record'
@@ -102,11 +98,10 @@ class AppStrings {
       'en': 'Could not load health records'
     },
     'sos.title': {'bn': 'জরুরি SOS', 'en': 'Emergency SOS'},
-    'sos.call': {'bn': 'Call 999', 'en': 'Call 999'},
+    'sos.call': {'bn': '৯৯৯-এ কল করুন', 'en': 'Call 999'},
     'sos.send': {'bn': 'SOS অ্যালার্ট পাঠান', 'en': 'Send SOS alert'},
     'sos.blood': {'bn': 'রক্তের অনুরোধ', 'en': 'Blood request'},
     'sos.none': {'bn': 'কোন SOS অ্যালার্ট নেই', 'en': 'No SOS alerts'},
-    'sos.sample': {'bn': 'নমুনা ডেটা · Sample data', 'en': 'Sample data'},
     'sos.failed': {
       'bn': 'SOS প্রতিক্রিয়া লোড করা যায়নি',
       'en': 'Could not load SOS responses'

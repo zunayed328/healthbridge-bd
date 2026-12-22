@@ -33,7 +33,13 @@ class Settings(BaseSettings):
     UPLOADS_DIR: str = "uploads"
 
     ALLOWED_ORIGINS: List[str] = ["http://localhost:3000"]
+    # Extra web addresses (such as a custom domain), separated by commas.
     CORS_ORIGINS: str = "http://localhost:3000"
+    # Local development on any port, and the free web hosts used for the demo.
+    CORS_ORIGIN_REGEX: str = (
+        r"http://(localhost|127\.0\.0\.1)(:\d{1,5})?"
+        r"|https://([a-z0-9-]+\.)+(vercel\.app|netlify\.app|pages\.dev)"
+    )
 
     class Config:
         env_file = ".env"

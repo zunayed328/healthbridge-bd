@@ -7,6 +7,7 @@ import '../../core/utils/csv_download_stub.dart'
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/localization/tr.dart';
 
 class PaymentHistoryScreen extends StatefulWidget {
   final DemoService? service;
@@ -52,21 +53,21 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
       final transactions = <_DemoTransaction>[
         for (final order in orders)
           _DemoTransaction(
-            title: 'ওষুধ অর্ডার · Medicine order',
+            title: tr('ওষুধ অর্ডার', 'Medicine order'),
             amount: (order['total'] as num?)?.toInt() ?? 0,
             status: order['payment_status']?.toString() ?? 'unknown',
             date: DateTime.tryParse(order['created_at']?.toString() ?? ''),
-            source: 'অর্ডার / Order',
+            source: tr('অর্ডার', 'Order'),
           ),
         for (final appointment in appointments)
           _DemoTransaction(
-            title: appointment.doctorName,
+            title: serverText(appointment.doctorName),
             amount: appointment.fee,
             status: appointment.paymentStatus == 'paid'
                 ? 'paid'
                 : appointment.status,
             date: DateTime.tryParse(appointment.date),
-            source: 'অ্যাপয়েন্টমেন্ট / Appointment',
+            source: tr('অ্যাপয়েন্টমেন্ট', 'Appointment'),
           ),
       ]..sort((a, b) {
           if (a.date == null && b.date == null) return 0;
@@ -84,7 +85,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'লেনদেনের নমুনা তথ্য লোড করা যায়নি');
+      setState(() => _error = tr('লেনদেনের তথ্য লোড করা যায়নি', 'Could not load the payment history'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -113,17 +114,17 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('পেমেন্ট ইতিহাস / Payment history'),
+        title: Text(tr('পেমেন্ট ইতিহাস', 'Payment history')),
         actions: [
           if (kIsWeb)
             IconButton(
               key: const ValueKey('payment-history-export-csv'),
-              tooltip: 'CSV রপ্তানি / Export CSV',
+              tooltip: tr('CSV রপ্তানি', 'Export CSV'),
               onPressed: _exportCsv,
               icon: const Icon(Icons.download_outlined),
             ),
           IconButton(
-            tooltip: 'আবার চেষ্টা করুন / Retry',
+            tooltip: tr('আবার চেষ্টা করুন', 'Retry'),
             onPressed: _load,
             icon: const Icon(Icons.refresh),
           ),
@@ -131,11 +132,11 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
       ),
       body: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Chip(label: Text('DEMO · কোনো বাস্তব লেনদেন নয়')),
+              child: Chip(label: Text(tr('স্যান্ডবক্স, আসল লেনদেন নয়', 'Sandbox, no real transactions'))),
             ),
           ),
           Card(
@@ -145,13 +146,13 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: _summary('নমুনা এন্ট্রি', '${visible.length}'),
+                    child: _summary(tr('এন্ট্রি', 'Entries'), '${visible.length}'),
                   ),
                   Expanded(
-                    child: _summary('ডেমো মোট', '৳$total'),
+                    child: _summary(tr('মোট', 'Total'), '৳$total'),
                   ),
                   Expanded(
-                    child: _summary('বাস্তব চার্জ', '৳0'),
+                    child: _summary(tr('আসল চার্জ', 'Real charges'), '৳0'),
                   ),
                 ],
               ),
@@ -161,26 +162,26 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: DropdownButtonFormField<String>(
               initialValue: _selectedMonth,
-              decoration: const InputDecoration(
-                labelText: 'মাস / Month',
-                prefixIcon: Icon(Icons.calendar_month_outlined),
+              decoration: InputDecoration(
+                labelText: tr('মাস', 'Month'),
+                prefixIcon: const Icon(Icons.calendar_month_outlined),
               ),
               items: [
                 for (final month in _months)
                   DropdownMenuItem(
                     value: month,
-                    child: Text(month == 'all' ? 'সব মাস / All months' : month),
+                    child: Text(month == 'all' ? tr('সব মাস', 'All months') : month),
                   ),
               ],
               onChanged: (value) =>
                   setState(() => _selectedMonth = value ?? 'all'),
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
-              'Retry ও refund কেবল ডেমো লেবেল; কোনো অর্থ ফেরত বা চার্জ হয় না।',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+              tr('এখানে কোনো আসল টাকা কাটা বা ফেরত দেওয়া হয় না।', 'No real money is charged or refunded here.'),
+              style: TextStyle(color: AppColors.mutedOn(context), fontSize: 12),
             ),
           ),
           Expanded(
@@ -189,7 +190,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
               error: _error,
               isEmpty: !_loading && _error == null && visible.isEmpty,
               onRetry: _load,
-              emptyMessage: 'কোনো নমুনা লেনদেন নেই',
+              emptyMessage: tr('কোনো লেনদেন নেই', 'No payments yet'),
               child: _groupedTransactions(visible),
             ),
           ),
@@ -202,19 +203,19 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
     final transactions = _filteredTransactions;
     if (transactions.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('রপ্তানির জন্য কোনো এন্ট্রি নেই')),
+        SnackBar(content: Text(tr('রপ্তানির জন্য কোনো এন্ট্রি নেই', 'There is nothing to export'))),
       );
       return;
     }
     final rows = <List<String>>[
-      ['DEMO - no real payments', '', '', '', ''],
-      ['Type', 'Description', 'Amount (BDT)', 'Status', 'Date'],
+      [tr('স্যান্ডবক্স, আসল পেমেন্ট নয়', 'Sandbox - no real payments'), '', '', '', ''],
+      [tr('ধরন', 'Type'), tr('বিবরণ', 'Description'), tr('পরিমাণ (টাকা)', 'Amount (BDT)'), tr('অবস্থা', 'Status'), tr('তারিখ', 'Date')],
       for (final transaction in transactions)
         [
           transaction.source,
           transaction.title,
           transaction.amount.toString(),
-          'DEMO · ${transaction.status}',
+          statusText(transaction.status),
           transaction.dateLabel,
         ],
     ];
@@ -226,7 +227,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
       contents,
     );
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('ডেমো CSV ডাউনলোড হয়েছে / CSV downloaded')),
+      SnackBar(content: Text(tr('CSV ডাউনলোড হয়েছে', 'CSV downloaded'))),
     );
   }
 
@@ -236,8 +237,8 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: const TextStyle(
-                  fontSize: 11, color: AppColors.textSecondary)),
+              style: TextStyle(
+                  fontSize: 11, color: AppColors.mutedOn(context))),
           const SizedBox(height: 4),
           Text(value,
               style: const TextStyle(
@@ -262,7 +263,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
               padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
               child: Text(
                 entry.key == 'undated'
-                    ? 'তারিখ নেই / Date unavailable'
+                    ? tr('তারিখ নেই', 'Date unavailable')
                     : entry.key,
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
@@ -276,20 +277,20 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
 
   Widget _transactionCard(_DemoTransaction transaction) => Card(
         child: ListTile(
-          leading: const CircleAvatar(
-            backgroundColor: AppColors.primaryLight,
-            child: Icon(Icons.receipt_long, color: AppColors.primary),
+          leading: CircleAvatar(
+            backgroundColor: AppColors.primaryTeal.withValues(alpha: 0.16),
+            child: Icon(Icons.receipt_long, color: AppColors.accentOn(context)),
           ),
-          title: Text(transaction.title),
+          title: Text(serverText(transaction.title)),
           subtitle: Text(
             '${transaction.source}\n${transaction.dateLabel}\n'
-            'DEMO · ${transaction.status}',
+            '${statusText(transaction.status)}',
           ),
           isThreeLine: true,
           trailing: Text(
             '৳${transaction.amount}',
-            style: const TextStyle(
-                color: AppColors.primary, fontWeight: FontWeight.bold),
+            style: TextStyle(
+                color: AppColors.accentOn(context), fontWeight: FontWeight.bold),
           ),
         ),
       );
@@ -315,7 +316,7 @@ class _DemoTransaction {
       : '${date!.year}-${date!.month.toString().padLeft(2, '0')}';
 
   String get dateLabel => date == null
-      ? 'তারিখ নেই / Date unavailable'
+      ? tr('তারিখ নেই', 'Date unavailable')
       : '${date!.year}-${date!.month.toString().padLeft(2, '0')}-'
           '${date!.day.toString().padLeft(2, '0')}';
 }

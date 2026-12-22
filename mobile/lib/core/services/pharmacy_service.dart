@@ -6,6 +6,7 @@ import '../constants/api_constants.dart';
 import '../utils/api_error_message.dart';
 import 'api_service.dart';
 import 'location_service.dart';
+import '../../shared/localization/tr.dart';
 
 class PharmacyModel {
   final String id;
@@ -177,11 +178,8 @@ class PharmacyService {
       final response = await _api.dio.get('/pharmacy-owner/profile');
       return Map<String, dynamic>.from(response.data as Map);
     } on DioException catch (error) {
-      final detail =
-          error.response?.data is Map ? error.response?.data['detail'] : null;
       throw Exception(
-        'Failed to load pharmacy profile: '
-        '${detail ?? error.message ?? 'Request failed'}',
+        ApiErrorMessage.fromDio(error, fallback: tr('ফার্মেসি প্রোফাইল লোড করা যায়নি', 'Could not load the pharmacy profile')),
       );
     }
   }
@@ -192,11 +190,8 @@ class PharmacyService {
       if (response.data == null) return null;
       return Map<String, dynamic>.from(response.data as Map);
     } on DioException catch (error) {
-      final detail =
-          error.response?.data is Map ? error.response?.data['detail'] : null;
       throw Exception(
-        'Failed to load pharmacy profile: '
-        '${detail ?? error.message ?? 'Request failed'}',
+        ApiErrorMessage.fromDio(error, fallback: tr('ফার্মেসি প্রোফাইল লোড করা যায়নি', 'Could not load the pharmacy profile')),
       );
     }
   }
@@ -280,11 +275,8 @@ class PharmacyService {
           : await _api.dio.put('/pharmacies/my-pharmacy', data: data);
       return Map<String, dynamic>.from(response.data as Map);
     } on DioException catch (error) {
-      final detail =
-          error.response?.data is Map ? error.response?.data['detail'] : null;
       throw Exception(
-        'Failed to save pharmacy profile: '
-        '${detail ?? error.message ?? 'Request failed'}',
+        ApiErrorMessage.fromDio(error, fallback: tr('ফার্মেসি প্রোফাইল সংরক্ষণ করা যায়নি', 'Could not save the pharmacy profile')),
       );
     }
   }
@@ -311,11 +303,8 @@ class PharmacyService {
       );
       return Map<String, dynamic>.from(response.data as Map);
     } on DioException catch (error) {
-      final detail =
-          error.response?.data is Map ? error.response?.data['detail'] : null;
       throw Exception(
-        'Failed to save pharmacy profile: '
-        '${detail ?? error.message ?? 'Request failed'}',
+        ApiErrorMessage.fromDio(error, fallback: tr('ফার্মেসি প্রোফাইল সংরক্ষণ করা যায়নি', 'Could not save the pharmacy profile')),
       );
     }
   }
@@ -362,7 +351,7 @@ class PharmacyService {
         ApiErrorMessage.fromDio(
           error,
           fallback:
-              'কাছের ফার্মেসি লোড করা যায়নি · Could not load nearby pharmacies',
+              tr('কাছের ফার্মেসি লোড করা যায়নি', 'Could not load nearby pharmacies'),
         ),
       );
     }

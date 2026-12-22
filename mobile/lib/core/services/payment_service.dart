@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import 'api_service.dart';
 import 'demo_service.dart';
+import '../../shared/localization/tr.dart';
 
 class PaymentService {
   final ApiService _api;
@@ -43,9 +44,10 @@ class PaymentService {
     if (error is DioException) {
       final data = error.response?.data;
       if (data is Map && data['detail'] != null) {
-        return data['detail'].toString();
+        return serverText(data['detail']);
       }
-      return error.message ?? 'Payment request failed';
+      return error.message ??
+          tr('পেমেন্টের অনুরোধ সফল হয়নি', 'Payment request failed');
     }
     return error.toString();
   }

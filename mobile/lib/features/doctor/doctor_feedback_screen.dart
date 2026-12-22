@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../core/services/demo_service.dart';
+import '../../shared/localization/tr.dart';
 
 class DoctorFeedbackScreen extends StatefulWidget {
   final String appointmentId;
@@ -33,15 +34,13 @@ class _DoctorFeedbackScreenState extends State<DoctorFeedbackScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('ডাক্তারের মতামত'),
+        title: Text(tr('ডাক্তারের মতামত', 'Rate the doctor')),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('নমুনা ডেটা · Sample data'),
-            const SizedBox(height: 12),
             Row(
               children: List.generate(
                 5,
@@ -57,7 +56,7 @@ class _DoctorFeedbackScreenState extends State<DoctorFeedbackScreen> {
             TextField(
               controller: _comment,
               maxLines: 4,
-              decoration: const InputDecoration(labelText: 'মতামত'),
+              decoration: InputDecoration(labelText: tr('মতামত', 'Feedback')),
             ),
             const SizedBox(height: 16),
             ElevatedButton(
@@ -75,13 +74,15 @@ class _DoctorFeedbackScreenState extends State<DoctorFeedbackScreen> {
                       } catch (_) {
                         if (!mounted) return;
                         messenger.showSnackBar(
-                          const SnackBar(content: Text('মতামত সংরক্ষণ হয়নি')),
+                          SnackBar(
+                              content: Text(tr('মতামত সংরক্ষণ হয়নি',
+                                  'Could not save the feedback'))),
                         );
                       } finally {
                         if (mounted) setState(() => _saving = false);
                       }
                     },
-              child: const Text('সংরক্ষণ করুন'),
+              child: Text(tr('সংরক্ষণ করুন', 'Save')),
             ),
           ],
         ),

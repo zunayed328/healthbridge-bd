@@ -3,23 +3,32 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'desktop_shell.dart';
+import '../../shared/localization/tr.dart';
 
 class HealthBridgeBackButton extends StatelessWidget {
   const HealthBridgeBackButton({super.key});
 
   @override
-  Widget build(BuildContext context) => IconButton(
-        tooltip: 'Back',
-        icon: const Icon(Icons.arrow_back),
-        onPressed: () {
-          final navigator = Navigator.of(context, rootNavigator: true);
-          if (navigator.canPop()) {
-            navigator.pop();
-          } else {
-            navigator.pushNamedAndRemoveUntil('/home', (_) => false);
-          }
-        },
-      );
+  Widget build(BuildContext context) {
+    final inShell = DesktopShellScope.contains(context);
+    // The sidebar replaces Back on the main pages of the desktop layout.
+    if (inShell && (ModalRoute.of(context)?.isFirst ?? false)) {
+      return const SizedBox.shrink();
+    }
+    return IconButton(
+      tooltip: tr('ফিরে যান', 'Back'),
+      icon: const Icon(Icons.arrow_back),
+      onPressed: () {
+        final navigator = Navigator.of(context, rootNavigator: !inShell);
+        if (navigator.canPop()) {
+          navigator.pop();
+        } else {
+          navigator.pushNamedAndRemoveUntil('/home', (_) => false);
+        }
+      },
+    );
+  }
 }
 
 class GlassCard extends StatefulWidget {
@@ -490,7 +499,7 @@ class GlassNotificationBanner extends StatelessWidget {
         );
       case GlassBannerTone.info:
         return (
-          accent: AppColors.primaryTeal,
+          accent: isDark ? const Color(0xFF2DD4BF) : AppColors.primaryTeal,
           tint: AppColors.primaryTeal.withValues(alpha: isDark ? 0.18 : 0.09),
           icon: Icons.notifications_active_outlined,
         );
@@ -582,7 +591,7 @@ class GlassNotificationBanner extends StatelessWidget {
               color: isDark ? Colors.white70 : AppColors.slateMuted,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              tooltip: 'Dismiss',
+              tooltip: tr('বন্ধ করুন', 'Dismiss'),
             ),
         ],
       ),
@@ -710,9 +719,10 @@ class StatusPillBadge extends StatelessWidget {
     String? label,
     bool compact = false,
   }) {
+    // Screens may pass the code or the word shown in either language.
     final normalized = status.trim().toLowerCase();
     final resolvedType = switch (normalized) {
-      'in_stock' || 'in stock' || 'available' || 'মজুদ আছে' =>
+      'in_stock' || 'in stock' || 'available' || 'মজুদ আছে' || 'মজুত আছে' =>
         StatusPillType.inStock,
       'low_stock' || 'low stock' || 'কম মজুত' => StatusPillType.lowStock,
       'verified' || 'approved' || 'যাচাইকৃত' => StatusPillType.verified,
@@ -720,7 +730,7 @@ class StatusPillBadge extends StatelessWidget {
         StatusPillType.delivered,
       'pending' || 'placed' || 'processing' || 'waiting' || 'অপেক্ষমাণ' =>
         StatusPillType.pending,
-      'out_of_stock' || 'out of stock' || 'স্টক শেষ' =>
+      'out_of_stock' || 'out of stock' || 'স্টক শেষ' || 'মজুত নেই' =>
         StatusPillType.outOfStock,
       'emergency' || 'critical' || 'cancelled' || 'জরুরি' =>
         StatusPillType.emergency,
@@ -810,7 +820,7 @@ class StatusPillBadge extends StatelessWidget {
           ],
           Flexible(
             child: Text(
-              label,
+              statusText(label),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: (compact

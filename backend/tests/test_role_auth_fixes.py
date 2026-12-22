@@ -173,7 +173,7 @@ async def test_pharmacy_endpoints_accept_both_pharmacy_and_pharmacy_owner():
 
 
 @pytest.mark.anyio
-async def test_ensure_default_pharmacy_provisions_verified_dhaka_pharmacy():
+async def test_ensure_default_pharmacy_is_unverified_and_located_in_mirpur_1():
     from app.api.v1.pharmacy_owner import ensure_default_pharmacy
 
     user = SimpleNamespace(
@@ -191,14 +191,14 @@ async def test_ensure_default_pharmacy_provisions_verified_dhaka_pharmacy():
 
     assert pharmacy.owner_id == user.id
     assert pharmacy.name == "Karim Uddin's Pharmacy"
-    assert pharmacy.is_verified is True
-    assert float(pharmacy.latitude) == pytest.approx(23.8041)
-    assert float(pharmacy.longitude) == pytest.approx(90.4152)
+    assert pharmacy.is_verified is False
+    assert float(pharmacy.latitude) == pytest.approx(23.7985)
+    assert float(pharmacy.longitude) == pytest.approx(90.3537)
     db.commit.assert_awaited_once()
 
 
 @pytest.mark.anyio
-async def test_doctor_my_profile_auto_provisions_when_missing():
+async def test_new_doctor_profile_awaits_review_without_invented_credentials():
     from app.api.v1.doctors import get_my_doctor_profile
 
     user = SimpleNamespace(
@@ -214,11 +214,12 @@ async def test_doctor_my_profile_auto_provisions_when_missing():
     payload = await get_my_doctor_profile(user, db)
 
     assert payload["user_id"] == str(user.id)
-    assert payload["verification_status"] == "admin_approved"
-    assert payload["is_verified"] is True
-    assert payload["bmdc_number"] == "A-78432"
-    assert payload["specialty"] == "Medicine & Internal Care Specialist"
-    assert payload["consultation_fee"] == 500
+    assert payload["verification_status"] == "pending_admin_review"
+    assert payload["is_verified"] is False
+    assert payload["bmdc_number"] == ""
+    assert payload["specialty"] == "Not provided"
+    assert payload["qualifications"] == "Not provided"
+    assert payload["experience_years"] == 0
     db.commit.assert_awaited_once()
 
 
@@ -229,6 +230,7 @@ async def test_doctor_appointments_and_clinical_prescriptions_workflow():
         update_doctor_appointment_status,
     )
     from app.api.v1.clinical import issue_clinical_prescription
+    from app.models.clinical import DoctorAppointment
     from app.schemas.clinical import (
         ClinicalPrescriptionCreate,
         ClinicalPrescriptionItemCreate,
@@ -240,29 +242,39 @@ async def test_doctor_appointments_and_clinical_prescriptions_workflow():
         full_name="Dr. Sultana",
         role=SimpleNamespace(name="doctor"),
     )
-    profile = SimpleNamespace(id=uuid.uuid4(), user_id=doctor_user.id)
+    profile = SimpleNamespace(
+        id=uuid.uuid4(),
+        user_id=doctor_user.id,
+        verification_status="admin_approved",
+        bmdc_registration_number="self-reported",
+    )
     patient_user = SimpleNamespace(
         id=uuid.uuid4(),
         full_name="Rahim Mia",
         email="rahim@example.com",
+        is_active=True,
+        role=SimpleNamespace(name="patient"),
     )
     med = SimpleNamespace(
         id=uuid.uuid4(),
         brand_name="Napa",
         generic_name="Paracetamol",
         dosage_form="Tablet",
+        is_active=True,
     )
 
     db = AsyncMock()
     db.add = Mock()
-    db.scalar.side_effect = [0, 0]  # 0 appointments, 0 prescriptions
-    db.execute.side_effect = [
-        _Result(values=[patient_user]),
-        _Result(values=[med]),
-    ]
+    db.scalar.return_value = 0
 
-    seeded = await ensure_doctor_seeded_appointments(db, profile, doctor_user)
+    seeded = await ensure_doctor_seeded_appointments(db, profile)
     assert seeded == 3
+    samples = [call.args[0] for call in db.add.call_args_list]
+    assert all(isinstance(row, DoctorAppointment) for row in samples)
+    assert all(row.patient_id is None for row in samples)
+    assert all(row.patient_email is None for row in samples)
+    assert all("Sample" in row.patient_name for row in samples)
+    db.execute.assert_not_awaited()  # real accounts are never looked up
 
     appt = SimpleNamespace(
         id=uuid.uuid4(),
@@ -324,7 +336,6 @@ async def test_ensure_pharmacy_seeded_inventory_seeds_500_medicines_orders_and_m
 
     pharmacy = SimpleNamespace(id=uuid.uuid4(), name="Jamil's Pharmacy")
     owner_id = uuid.uuid4()
-    customer_id = uuid.uuid4()
 
     priority_meds = [
         SimpleNamespace(id=uuid.uuid4(), brand_name="Napa", mrp=12.0),
@@ -342,7 +353,6 @@ async def test_ensure_pharmacy_seeded_inventory_seeds_500_medicines_orders_and_m
     db.execute.side_effect = [
         _Result(values=priority_meds),
         _Result(values=catalog_meds),
-        _Result(value=customer_id),
         _Result(value=None),  # no metric yet
     ]
 
@@ -362,6 +372,8 @@ async def test_ensure_pharmacy_seeded_inventory_seeds_500_medicines_orders_and_m
     orders = [obj for obj in added_objects if isinstance(obj, MedicineOrder)]
     metrics = [obj for obj in added_objects if isinstance(obj, PharmacyDailyMetric)]
     assert len(orders) == 4
+    assert {order.user_id for order in orders} == {owner_id}
+    assert all(order.contact_phone is None for order in orders)
     assert {order.status for order in orders} == {"placed", "ready", "delivered"}
     assert len(metrics) == 1
     assert metrics[0].views > 0

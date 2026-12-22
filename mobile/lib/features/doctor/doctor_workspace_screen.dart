@@ -11,8 +11,17 @@ import '../../shared/widgets/app_locale_toggle.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/list_state.dart';
 import '../../shared/widgets/responsive_layout.dart';
+import '../settings/settings_screen.dart';
 import 'doctor_onboarding_screen.dart';
+import 'doctor_verification_banner.dart';
 import 'issue_prescription_screen.dart';
+import '../../shared/localization/tr.dart';
+
+/// Workspace actions that the desktop sidebar can start.
+abstract interface class DoctorWorkspaceActions {
+  Future<void> writePrescription();
+  Future<void> openProfile();
+}
 
 class DoctorWorkspaceScreen extends StatefulWidget {
   final DemoService? service;
@@ -32,7 +41,14 @@ class DoctorWorkspaceScreen extends StatefulWidget {
   State<DoctorWorkspaceScreen> createState() => _DoctorWorkspaceScreenState();
 }
 
-class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
+class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen>
+    implements DoctorWorkspaceActions {
+  @override
+  Future<void> writePrescription() => _openWritePrescription();
+
+  @override
+  Future<void> openProfile() => _openDoctorOnboarding();
+
   late final DemoService _service = widget.service ?? DemoService();
   late final ClinicalService _clinical =
       widget.clinicalService ?? ClinicalService();
@@ -88,7 +104,8 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
         _doctors = doctors;
         _selectedDoctor = doctors.isEmpty ? null : doctors.first;
       });
-      if (_selectedDoctor != null) {
+      // The sample schedule is only shown when there is no own profile.
+      if (_selectedDoctor != null && _doctorProfile == null) {
         await _loadDetails(_selectedDoctor!);
       }
     } catch (error) {
@@ -164,8 +181,8 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
         SnackBar(
           content: Text(
             _text(
-              'অ্যাপয়েন্টমেন্ট আপডেট হয়েছে · $nextStatus',
-              'Appointment updated to $nextStatus',
+              'অ্যাপয়েন্টমেন্ট: ${statusText(nextStatus)}',
+              'Appointment: ${statusText(nextStatus)}',
             ),
           ),
         ),
@@ -177,7 +194,7 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
           content: Text(
             ApiErrorMessage.clean(
               error,
-              fallback: 'Could not update appointment status',
+              fallback: tr('অ্যাপয়েন্টমেন্টের অবস্থা বদলানো যায়নি', 'Could not update appointment status'),
             ),
           ),
         ),
@@ -220,7 +237,8 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
   Future<void> _logout() async {
     await _auth.logout();
     if (!mounted) return;
-    Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
+    Navigator.of(context, rootNavigator: true)
+        .pushNamedAndRemoveUntil('/login', (_) => false);
   }
 
   void _changeDay(int offset) {
@@ -235,21 +253,21 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           leading: const HealthBridgeBackButton(),
-          title: const Text('ডাক্তার ডেমো ওয়ার্কস্পেস / Doctor workspace'),
+          title: Text(tr('ডাক্তারের ওয়ার্কস্পেস', 'Doctor workspace')),
           actions: [
             const AppLocaleToggle(),
             IconButton(
-              tooltip: 'My doctor profile',
+              tooltip: tr('আমার ডাক্তার প্রোফাইল', 'My doctor profile'),
               onPressed: _openDoctorOnboarding,
               icon: const Icon(Icons.badge_outlined),
             ),
             IconButton(
-              tooltip: 'Issue e-prescription',
+              tooltip: tr('ই-প্রেসক্রিপশন দিন', 'Issue e-prescription'),
               onPressed: () => _openWritePrescription(),
               icon: const Icon(Icons.edit_note_outlined),
             ),
             IconButton(
-              tooltip: 'রিফ্রেশ / Refresh',
+              tooltip: tr('রিফ্রেশ', 'Refresh'),
               onPressed: _loadWorkspace,
               icon: const Icon(Icons.refresh_rounded),
             ),
@@ -263,7 +281,7 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
                 _appointments.isEmpty &&
                 _doctorProfile == null,
             onRetry: _loadWorkspace,
-            emptyMessage: 'কোনো নমুনা ডাক্তার নেই / No sample doctors',
+            emptyMessage: tr('কোনো ডাক্তার নেই', 'No doctors'),
             child: _buildWorkspace(),
           ),
         ),
@@ -276,18 +294,19 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
     final profileName = _doctorProfile?['doctor_name']?.toString() ??
         AuthService.profile.value?['full_name']?.toString() ??
         doctor?.name ??
-        'Doctor';
-    final profileSpecialty = _doctorProfile?['specialty']?.toString() ??
-        doctor?.specialty ??
-        'Medicine & Internal Care Specialist';
-    final profileHospital = _doctorProfile?['hospital_name']?.toString() ??
-        _doctorProfile?['chamber_address']?.toString() ??
-        doctor?.hospital ??
-        'HealthBridge Digital Clinic';
+        tr('ডাক্তার', 'Doctor');
+    final profileSpecialty = _shown(
+      _doctorProfile?['specialty'] ?? doctor?.specialty,
+    );
+    final profileHospital = _shown(
+      _doctorProfile?['hospital_name'] ??
+          _doctorProfile?['chamber_address'] ??
+          doctor?.hospital,
+    );
     final bmdcNumber =
-        _doctorProfile?['bmdc_number']?.toString() ?? 'A-78432';
-    final fee = _doctorProfile?['consultation_fee']?.toString() ?? '500';
-    final isVerified = _doctorProfile?['is_verified'] as bool? ?? true;
+        _doctorProfile?['bmdc_number']?.toString().trim() ?? '';
+    final fee = _doctorProfile?['consultation_fee']?.toString() ?? '0';
+    final isApproved = _doctorProfile?['is_verified'] as bool? ?? false;
 
     final todaysQueue =
         (_summary['todays_queue'] as num?)?.toInt() ?? _appointments.length;
@@ -335,7 +354,9 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
                             ),
                           ),
                           Text(
-                            '$profileSpecialty · $profileHospital',
+                            [profileSpecialty, profileHospital]
+                                .where((part) => part.isNotEmpty)
+                                .join(' · '),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: Colors.white.withValues(alpha: 0.90),
                             ),
@@ -349,7 +370,12 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
                               runSpacing: 4,
                               children: [
                                 StatusPillBadge.verified(
-                                  label: 'BMDC: $bmdcNumber',
+                                  label: bmdcNumber.isEmpty
+                                      ? _text(
+                                          'BMDC নম্বর দেওয়া হয়নি',
+                                          'BMDC number not provided',
+                                        )
+                                      : 'BMDC: $bmdcNumber',
                                   compact: true,
                                   foregroundColor: Colors.white,
                                   backgroundColor:
@@ -357,10 +383,17 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
                                   borderColor:
                                       Colors.white.withValues(alpha: 0.35),
                                 ),
-                                if (isVerified)
+                                if (_doctorProfile != null)
                                   StatusPillBadge.inStock(
-                                    label:
-                                        _text('যাচাইকৃত · Verified', 'Verified'),
+                                    label: isApproved
+                                        ? _text(
+                                            'অ্যাডমিন পর্যালোচিত',
+                                            'Admin reviewed',
+                                          )
+                                        : _text(
+                                            'পর্যালোচনা বাকি',
+                                            'Review pending',
+                                          ),
                                     compact: true,
                                     foregroundColor: Colors.white,
                                     backgroundColor:
@@ -377,7 +410,7 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
                     StatusPillBadge.inStock(
                       label: _appointments.isNotEmpty
                           ? '৳$fee'
-                          : '$availableCount slots',
+                          : tr('$availableCountটি সময়', '$availableCount slots'),
                       compact: true,
                       foregroundColor: Colors.white,
                       backgroundColor: Colors.white.withValues(alpha: 0.18),
@@ -413,13 +446,21 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
           ),
         ),
         const SizedBox(height: 14),
+        if (_doctorProfile != null) ...[
+          DoctorVerificationBanner(
+            key: isApproved ? null : const ValueKey('doctor-review-pending'),
+            profile: _doctorProfile!,
+            onEdit: _openDoctorOnboarding,
+          ),
+          const SizedBox(height: 14),
+        ],
         if (_appointments.isNotEmpty) ...[
           Row(
             children: [
               Expanded(
                 child: Text(
                   _text(
-                    'রোগীর অ্যাপয়েন্টমেন্ট কিউ · Appointment Queue',
+                    'রোগীর অ্যাপয়েন্টমেন্ট কিউ',
                     'Appointment Queue',
                   ),
                   style: theme.textTheme.titleMedium?.copyWith(
@@ -441,7 +482,7 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
         if (_issuedPrescriptions.isNotEmpty) ...[
           Text(
             _text(
-              'জারিকৃত প্রেসক্রিপশন · Issued Prescriptions',
+              'জারিকৃত প্রেসক্রিপশন',
               'Issued Prescriptions (${_issuedPrescriptions.length})',
             ),
             style: theme.textTheme.titleMedium?.copyWith(
@@ -465,12 +506,12 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryTealLight,
+                    color: AppColors.tealTintOn(context),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.event_note_outlined,
-                    color: AppColors.primaryTeal,
+                    color: AppColors.accentOn(context),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -480,7 +521,7 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
                     children: [
                       Text(
                         _text(
-                          'চেম্বার ফি ও সময়সূচি · Consultation Fee: ৳$fee',
+                          'চেম্বার ফি ও সময়সূচি (৳$fee)',
                           'Chamber Availability & Fee (৳$fee)',
                         ),
                         style: theme.textTheme.titleSmall?.copyWith(
@@ -490,7 +531,7 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
                       Text(
                         ((_doctorProfile?['available_time_slots']
                                     as List<dynamic>?) ??
-                                const ['Sat-Thu 10:00-13:00', '17:00-21:00'])
+                                const [])
                             .join(' · '),
                         style: theme.textTheme.bodySmall,
                       ),
@@ -506,11 +547,9 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
           ),
           const SizedBox(height: 12),
         ],
-        if (doctor != null) ...[
-          const GlassNotificationBanner.warning(
-            message: 'নমুনা ডেটা · Sample data. এই API-তে ডাক্তার অ্যাকাউন্টের '
-                'সাথে ব্যক্তিগত ডাক্তার প্রোফাইল বা রোগীর অ্যাপয়েন্টমেন্ট '
-                'যুক্ত নেই। নিচের সময়সূচি ও মতামত শুধু দেখার জন্য.',
+        if (doctor != null && _doctorProfile == null) ...[
+          GlassNotificationBanner.warning(
+            message: tr('নিচের নমুনা সময়সূচি ও মতামত শুধু দেখার জন্য।', 'The sample schedule and reviews below are view-only.'),
           ),
           const SizedBox(height: 12),
           GlassCard(
@@ -518,14 +557,14 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
             borderRadius: 18,
             child: DropdownButtonFormField<String>(
               initialValue: doctor.id,
-              decoration: const InputDecoration(
-                labelText: 'নমুনা ডাক্তার প্রোফাইল / Sample doctor profile',
+              decoration: InputDecoration(
+                labelText: tr('নমুনা ডাক্তার প্রোফাইল', 'Sample doctor profile'),
               ),
               items: _doctors
                   .map(
                     (item) => DropdownMenuItem(
                       value: item.id,
-                      child: Text(item.name, overflow: TextOverflow.ellipsis),
+                      child: Text(serverText(item.name), overflow: TextOverflow.ellipsis),
                     ),
                   )
                   .toList(),
@@ -549,13 +588,13 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
             child: Row(
               children: [
                 IconButton(
-                  tooltip: 'আগের দিন / Previous day',
+                  tooltip: tr('আগের দিন', 'Previous day'),
                   onPressed: () => _changeDay(-1),
                   icon: const Icon(Icons.chevron_left_rounded),
                 ),
                 Expanded(
                   child: Text(
-                    'সময়সূচি / Availability · $_dayKey',
+                    tr('সময়সূচি · $_dayKey', 'Availability · $_dayKey'),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
@@ -563,7 +602,7 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'পরের দিন / Next day',
+                  tooltip: tr('পরের দিন', 'Next day'),
                   onPressed: () => _changeDay(1),
                   icon: const Icon(Icons.chevron_right_rounded),
                 ),
@@ -576,7 +615,7 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
           else if (_detailsError != null)
             GlassCard(
               child: ListTile(
-                title: Text('তথ্য লোড হয়নি / Could not load: $_detailsError'),
+                title: Text(tr('তথ্য লোড হয়নি', 'Could not load the details')),
                 trailing: IconButton(
                   onPressed: () => _loadDetails(doctor),
                   icon: const Icon(Icons.refresh),
@@ -610,8 +649,8 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
                       ),
                       StatusPillBadge(
                         label: slot.available
-                            ? 'খালি / Available'
-                            : 'বুকড / Booked',
+                            ? tr('খালি', 'Available')
+                            : tr('বুকড', 'Booked'),
                         type: slot.available
                             ? StatusPillType.inStock
                             : StatusPillType.pending,
@@ -623,7 +662,7 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
               ),
             const SizedBox(height: 10),
             Text(
-              'মতামত / Feedback',
+              tr('মতামত', 'Feedback'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -637,28 +676,43 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryTealLight,
+                    color: AppColors.tealTintOn(context),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.rate_review_outlined,
-                    color: AppColors.primaryTeal,
+                    color: AppColors.accentOn(context),
                   ),
                 ),
                 title: Text(
-                  '${_feedback?['count'] ?? 0} মতামত / reviews · Sample data',
+                  tr('${_feedback?['count'] ?? 0}টি মতামত', '${_feedback?['count'] ?? 0} reviews'),
                 ),
                 subtitle: Text(
                   _feedback?['average_rating'] == null
-                      ? 'কোনো রেটিং নেই / No rating'
-                      : 'নমুনা গড় / Sample average: '
-                          '${_feedback?['average_rating']} / 5',
+                      ? tr('কোনো রেটিং নেই', 'No rating')
+                      : tr('গড়: ${_feedback?['average_rating']} / 5', 'Average: ${_feedback?['average_rating']} / 5'),
                 ),
               ),
             ),
           ],
         ],
         const SizedBox(height: 16),
+        OutlinedButton.icon(
+          key: const ValueKey('doctor.settings'),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const SettingsScreen(role: 'doctor'),
+            ),
+          ),
+          icon: const Icon(Icons.settings_outlined),
+          label: Text(
+            _text(
+              'সেটিংস, গোপনীয়তা ও অ্যাকাউন্ট মোছা',
+              'Settings, privacy & account deletion',
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
         ElevatedButton.icon(
           key: const ValueKey('doctor.logout'),
           style: ElevatedButton.styleFrom(
@@ -667,19 +721,16 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
           ),
           onPressed: _logout,
           icon: const Icon(Icons.logout_rounded),
-          label: const Text('লগআউট · Logout'),
-        ),
-        const SizedBox(height: 14),
-        Center(
-          child: Text(
-            'BUBT capstone prototype',
-            style: theme.textTheme.labelSmall,
-          ),
+          label: Text(tr('লগআউট', 'Logout')),
         ),
       ],
     ),
   );
 }
+
+  /// The server stores 'Not provided' until the doctor fills a field in.
+  static String _shown(Object? value) =>
+      value?.toString() == 'Not provided' ? '' : serverText(value);
 
   Widget _statTile(String label, String value) => Expanded(
         child: Container(
@@ -716,6 +767,11 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
     final theme = Theme.of(context);
     final id = appt['id']?.toString() ?? '';
     final status = appt['status']?.toString() ?? 'pending';
+    final when = [
+      serverText(appt['patient_age_gender']),
+      appt['appointment_date']?.toString() ?? '',
+      appt['time_slot']?.toString() ?? '',
+    ].where((part) => part.isNotEmpty).join(' · ');
     final pillType = status == 'completed'
         ? StatusPillType.delivered
         : (status == 'confirmed'
@@ -737,21 +793,23 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        appt['patient_name']?.toString() ?? 'Patient',
+                        serverText(
+      appt['patient_name'] ?? tr('রোগী', 'Patient'),
+    ),
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      if (appt['patient_age_gender'] != null)
+                      if (when.isNotEmpty)
                         Text(
-                          '${appt['patient_age_gender']} · ${appt['time_slot'] ?? ''}',
+                          when,
                           style: theme.textTheme.labelSmall,
                         ),
                     ],
                   ),
                 ),
                 StatusPillBadge(
-                  label: status.toUpperCase(),
+                  label: statusText(status),
                   type: pillType,
                   compact: true,
                 ),
@@ -759,7 +817,7 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              appt['chief_complaint']?.toString() ?? '',
+              writtenText(appt['chief_complaint']),
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 10),
@@ -771,19 +829,19 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
                   FilledButton.tonalIcon(
                     onPressed: () => _updateAppointmentStatus(id, 'confirmed'),
                     icon: const Icon(Icons.check_rounded, size: 16),
-                    label: Text(_text('গ্রহণ / Accept', 'Accept')),
+                    label: Text(_text('গ্রহণ', 'Accept')),
                   ),
                 if (status == 'confirmed')
                   FilledButton.tonalIcon(
                     onPressed: () => _updateAppointmentStatus(id, 'completed'),
                     icon: const Icon(Icons.task_alt_rounded, size: 16),
-                    label: Text(_text('সম্পন্ন / Complete', 'Complete')),
+                    label: Text(_text('সম্পন্ন', 'Complete')),
                   ),
                 FilledButton.icon(
                   onPressed: () => _openWritePrescription(appointment: appt),
                   icon: const Icon(Icons.edit_note_rounded, size: 18),
-                  label: const Text(
-                    'Write E-Prescription / প্রেসক্রিপশন লিখুন',
+                  label: Text(
+                    tr('প্রেসক্রিপশন লিখুন', 'Write e-prescription'),
                   ),
                 ),
               ],
@@ -811,14 +869,14 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    '${rx['patient_name'] ?? 'Patient'} · ${rx['prescription_number'] ?? ''}',
+                    '${rx['patient_name'] ?? tr('রোগী', 'Patient')} · ${rx['prescription_number'] ?? ''}',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-                const StatusPillBadge.verified(
-                  label: 'Issued',
+                StatusPillBadge.verified(
+                  label: tr('জারি হয়েছে', 'Issued'),
                   compact: true,
                 ),
               ],
@@ -827,7 +885,7 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
                 rx['diagnosis'].toString().isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
-                'Diagnosis: ${rx['diagnosis']}',
+                tr('রোগ নির্ণয়: ${rx['diagnosis']}', 'Diagnosis: ${rx['diagnosis']}'),
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -836,15 +894,15 @@ class _DoctorWorkspaceScreenState extends State<DoctorWorkspaceScreen> {
             const SizedBox(height: 6),
             for (final item in items)
               Text(
-                '• ${item['brand_name'] ?? 'Medicine'} — '
-                '${item['dosage_schedule'] ?? ''} (${item['duration_days'] ?? 5}d)'
-                '${item['instructions'] != null ? ' · ${item['instructions']}' : ''}',
+                '• ${item['brand_name'] ?? tr('ওষুধ', 'Medicine')} — '
+                '${item['dosage_schedule'] ?? ''} (${tr('${item['duration_days'] ?? 5} দিন', '${item['duration_days'] ?? 5} days')})'
+                '${item['instructions'] != null ? ' · ${writtenText(item['instructions'])}' : ''}',
                 style: theme.textTheme.bodySmall,
               ),
             if (rx['advice'] != null && rx['advice'].toString().isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
-                'Advice: ${rx['advice']}',
+                tr('পরামর্শ: ${rx['advice']}', 'Advice: ${rx['advice']}'),
                 style: theme.textTheme.labelSmall,
               ),
             ],

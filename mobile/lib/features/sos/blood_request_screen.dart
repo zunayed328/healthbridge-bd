@@ -5,6 +5,7 @@ import '../../shared/localization/app_locale_controller.dart';
 import '../../shared/localization/app_strings.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/localization/tr.dart';
 
 class BloodRequestScreen extends StatefulWidget {
   final DemoService? service;
@@ -51,7 +52,8 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
       if (!mounted) return;
       setState(() {
         _loadingContact = false;
-        _contactError = 'Profile contact unavailable; enter it below.';
+        _contactError = tr('প্রোফাইলে যোগাযোগের তথ্য নেই; নিচে লিখুন।',
+            'Profile contact unavailable; enter it below.');
       });
     }
   }
@@ -67,7 +69,8 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
       setState(() => _requests = requests);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'রক্তের অনুরোধ লোড করা যায়নি');
+      setState(() => _error =
+          tr('রক্তের অনুরোধ লোড করা যায়নি', 'Could not load blood requests'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -178,7 +181,6 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Chip(label: Text('নমুনা ডেটা · Sample data')),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -214,13 +216,13 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                   else if (_contactError != null)
                     Text(
                       _contactError!,
-                      style: const TextStyle(color: AppColors.textSecondary),
+                      style: TextStyle(color: AppColors.mutedOn(context)),
                     ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: _bloodGroup,
-                    decoration: const InputDecoration(
-                      labelText: 'রক্তের গ্রুপ / Blood group',
+                    decoration: InputDecoration(
+                      labelText: tr('রক্তের গ্রুপ', 'Blood group'),
                     ),
                     items: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
                         .map(
@@ -237,7 +239,7 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                   TextField(
                     controller: _location,
                     decoration:
-                        const InputDecoration(labelText: 'লোকেশন / Location'),
+                        InputDecoration(labelText: tr('লোকেশন', 'Location')),
                   ),
                   const SizedBox(height: 8),
                   TextField(
@@ -265,9 +267,11 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                   ),
                   const SizedBox(height: 8),
                   SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(value: 'Normal', label: Text('Normal')),
-                      ButtonSegment(value: 'Urgent', label: Text('Urgent')),
+                    segments: [
+                      ButtonSegment(
+                          value: 'Normal', label: Text(tr('সাধারণ', 'Normal'))),
+                      ButtonSegment(
+                          value: 'Urgent', label: Text(tr('জরুরি', 'Urgent'))),
                     ],
                     selected: {_urgency},
                     onSelectionChanged: (values) =>
@@ -290,19 +294,6 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Sample data donors · demo placeholders, no real contacts',
-            style: TextStyle(color: AppColors.textSecondary),
-          ),
-          for (final sample in ['Sample data donor 1', 'Sample data donor 2'])
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: Text(sample),
-                subtitle: const Text('Sample data · not a registered donor'),
-              ),
-            ),
-          const SizedBox(height: 8),
           SizedBox(
             height: 320,
             child: ListStateView(
@@ -316,11 +307,11 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                 itemBuilder: (_, index) {
                   final request = _requests[index];
                   final details = <String>[
-                    request['hospital']?.toString() ?? '',
-                    request['location']?.toString() ?? '',
+                    writtenText(request['hospital']?.toString() ?? ''),
+                    writtenText(request['location']?.toString() ?? ''),
                     '${AppStrings.text(context, 'blood.units')}: '
                         '${request['units_needed'] ?? 1}',
-                    request['status']?.toString() ?? '',
+                    statusText(request['status']?.toString() ?? ''),
                     if (request['requester_phone'] != null)
                       '${AppStrings.text(context, 'blood.requester_phone')}: '
                           '${request['requester_phone']}',
@@ -330,12 +321,13 @@ class _BloodRequestScreenState extends State<BloodRequestScreen> {
                   ].where((line) => line.isNotEmpty).toList();
                   return Card(
                     child: ListTile(
-                      leading: const CircleAvatar(
-                        backgroundColor: AppColors.dangerLight,
-                        child: Icon(Icons.bloodtype, color: AppColors.danger),
+                      leading: CircleAvatar(
+                        backgroundColor: AppColors.dangerOn(context),
+                        child: const Icon(Icons.bloodtype,
+                            color: AppColors.danger),
                       ),
                       title: Text(
-                        '${request['blood_group']} · ${request['urgency']}',
+                        '${request['blood_group']} · ${statusText(request['urgency'])}',
                       ),
                       subtitle: Text(details.join('\n')),
                       isThreeLine: true,

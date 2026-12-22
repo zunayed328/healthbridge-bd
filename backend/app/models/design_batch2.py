@@ -18,6 +18,20 @@ class DemoDoctor(Base, TimestampMixin):
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     available: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Set for a real doctor whose profile an admin approved; empty for samples.
+    doctor_profile_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(
+            "doctor_profiles.id",
+            name="fk_demo_doctors_doctor_profile_id",
+            ondelete="RESTRICT",
+        ),
+        unique=True,
+        nullable=True,
+    )
+    is_listed: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true", nullable=False
+    )
 
 
 class UserProfile(Base, TimestampMixin):

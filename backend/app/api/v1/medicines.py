@@ -9,6 +9,8 @@ from sqlalchemy import case, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.dependencies import require_admin
+from app.core.rate_limit import limit_by_ip, report_requests
 from app.models.medicine import MedicineCatalog, PharmacyInventory
 from app.models.pharmacy import Pharmacy
 from app.models.suspicious_report import SuspiciousReport
@@ -492,6 +494,7 @@ async def scan_medicine_barcode(
 @router.post(
     "/report-suspicious",
     response_model=SuspiciousReportResponse,
+    dependencies=[Depends(limit_by_ip(report_requests))],
 )
 async def report_suspicious_medicine(
     report: SuspiciousReportCreate,
@@ -549,7 +552,12 @@ async def report_suspicious_medicine(
     )
 
 
-@router.post("/", response_model=MedicineResponse, status_code=201)
+@router.post(
+    "/",
+    response_model=MedicineResponse,
+    status_code=201,
+    dependencies=[Depends(require_admin)],
+)
 async def create_medicine(
     medicine_data: MedicineCreate,
     db: AsyncSession = Depends(get_db),

@@ -22,6 +22,7 @@ from app.models.clinical import (
     PrescriptionItem,
 )
 from app.models.payment import PaymentTransaction
+from app.models.chat import ChatMessage, ChatSession
 from app.core.config import settings
 
 config = context.config

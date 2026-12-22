@@ -11,7 +11,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.api.v1 import auth, users
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
-from app.core.security import verify_password
+from app.core.security import (
+    decode_token,
+    password_fingerprint,
+    verify_password,
+)
 from app.main import app
 from app.models.user import User
 
@@ -146,7 +150,11 @@ def test_change_password_is_available_at_requested_route(client):
     )
 
     assert response.status_code == 200
-    assert response.json() == {"changed": True}
+    body = response.json()
+    assert body["changed"] is True
+    assert decode_token(body["access_token"])["pwd"] == password_fingerprint(
+        user.password_hash
+    )
     assert verify_password("new-password", user.password_hash)
     db.commit.assert_awaited_once()
 

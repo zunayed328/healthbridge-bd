@@ -201,11 +201,33 @@ async def test_order_placement_assigns_pharmacy_and_increments_daily_orders():
     db.add = MagicMock()
     db.get.return_value = SimpleNamespace(is_active=True)
 
+    tablet_id, syrup_id = uuid.uuid4(), uuid.uuid4()
+
+    def stock_row(medicine_id, name, price):
+        return (
+            SimpleNamespace(
+                stock_status="in_stock",
+                quantity=20,
+                price_per_unit=price,
+                price=price,
+            ),
+            SimpleNamespace(id=medicine_id, brand_name=name, mrp=None),
+        )
+
+    db.execute.side_effect = [
+        SimpleNamespace(
+            all=lambda: [
+                stock_row(tablet_id, "Sample medicine", 7),
+                stock_row(syrup_id, "Sample syrup", 15),
+            ]
+        ),
+        None,
+    ]
     response = await create_order(
         OrderCreate(
             items=[
-                {"name": "Sample medicine", "quantity": 1},
-                {"name": "Sample syrup", "quantity": 2},
+                {"medicine_id": tablet_id, "name": "Sample medicine", "quantity": 1},
+                {"medicine_id": syrup_id, "name": "Sample syrup", "quantity": 2},
             ],
             total=37,
             pharmacy_id=pharmacy_id,

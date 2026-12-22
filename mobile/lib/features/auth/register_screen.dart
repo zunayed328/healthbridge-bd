@@ -3,8 +3,9 @@ import '../../core/services/auth_service.dart';
 import '../../shared/localization/app_locale_controller.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
-import '../../shared/widgets/responsive_layout.dart';
+import '../../shared/widgets/desktop_shell.dart';
 import '../../shared/widgets/app_locale_toggle.dart';
+import 'auth_page_frame.dart';
 import 'otp_demo_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -112,12 +113,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        leading: const HealthBridgeBackButton(),
-        title: Text(_text('অ্যাকাউন্ট তৈরি', 'Create account')),
-        actions: const [AppLocaleToggle()],
-      ),
-      body: ResponsivePageContainer(
+      appBar: isDesktopWidth(context)
+          ? null
+          : AppBar(
+              leading: const HealthBridgeBackButton(),
+              title: Text(_text('অ্যাকাউন্ট তৈরি', 'Create account')),
+              actions: const [AppLocaleToggle()],
+            ),
+      body: AuthPageFrame(
         child: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
@@ -380,10 +383,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         if ((value ?? '').isEmpty) {
           return _text('পাসওয়ার্ড লিখুন', 'Enter a password');
         }
-        if ((value ?? '').length < 6) {
+        if ((value ?? '').length < 8) {
           return _text(
-            'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে',
-            'Password must be at least 6 characters',
+            'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে',
+            'Password must be at least 8 characters',
           );
         }
         return null;
@@ -409,8 +412,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Widget _buildLoginLink() {
     final theme = Theme.of(context);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
           _text('আগে থেকেই অ্যাকাউন্ট আছে?', 'Already have an account?'),
@@ -420,7 +424,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(
             _text('প্রবেশ', 'Login'),
-            style: const TextStyle(color: AppColors.primaryTeal),
+            style: TextStyle(color: AppColors.accentOn(context)),
           ),
         ),
       ],

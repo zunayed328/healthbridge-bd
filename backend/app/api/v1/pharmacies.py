@@ -478,6 +478,8 @@ async def find_nearby_pharmacies(
         )
         for row in result.mappings().all():
             data = dict(row)
+            # The database returns a UUID object, not text.
+            data["id"] = str(data["id"])
             owner_id = data.pop("owner_id", None)
             is_partner = owner_id is not None or bool(data["is_verified"])
             partner_count += int(is_partner)

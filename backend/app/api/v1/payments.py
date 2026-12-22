@@ -53,11 +53,6 @@ async def _owned_target(
         )
     if item.payment_status == "paid":
         raise HTTPException(status_code=409, detail="This target is already paid")
-    if item.payment_status == "initiated":
-        raise HTTPException(
-            status_code=409,
-            detail="A payment attempt is already pending for this target",
-        )
     amount = Decimal(item.fee if payload.target_type == "appointment" else item.total)
     if amount <= 0:
         raise HTTPException(
@@ -125,7 +120,27 @@ async def init_sslcommerz_payment(
             detail="Add a phone number to your account before checkout",
         )
     payment = None
-    if payload.target_type == "order":
+    if target.payment_status == "initiated":
+        # The user left an earlier checkout. Resume the simulator attempt, or
+        # close the gateway attempt, because its session cannot be reopened.
+        previous = await db.scalar(
+            select(PaymentTransaction)
+            .where(
+                PaymentTransaction.user_id == current_user.id,
+                PaymentTransaction.target_type == payload.target_type,
+                PaymentTransaction.target_id == payload.target_id,
+                PaymentTransaction.status == "pending",
+            )
+            .order_by(PaymentTransaction.created_at.desc())
+            .limit(1)
+            .with_for_update()
+        )
+        if previous is not None:
+            if mode == previous.mode == "sandbox_simulation":
+                payment = previous
+            else:
+                previous.status = "cancelled"
+    elif payload.target_type == "order":
         payment = await db.scalar(
             select(PaymentTransaction)
             .where(
@@ -343,6 +358,9 @@ async def sslcommerz_callback(
     if payment.status == "paid":
         return {"status": "paid", "transaction_id": payment.tran_id}
     if result in {"fail", "cancel"}:
+        if payment.status != "pending":
+            # A late callback for a replaced attempt must not touch the order.
+            return {"status": payment.status, "transaction_id": payment.tran_id}
         await _mark_target_payment(payment, "failed" if result == "fail" else "cancelled", db)
         await db.commit()
         return {"status": payment.status, "transaction_id": payment.tran_id}

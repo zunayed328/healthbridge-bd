@@ -178,6 +178,25 @@ async def test_nearby_skips_osm_when_five_partner_pharmacies_are_found(
     assert all(item.source == "partner" for item in response.pharmacies)
 
 
+@pytest.mark.anyio
+async def test_nearby_uses_the_radius_result_when_ids_are_uuid_objects(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        pharmacy_api, "_fetch_osm_pharmacies", AsyncMock(return_value=[])
+    )
+    fallback = AsyncMock(return_value=[])
+    monkeypatch.setattr(pharmacy_api, "_database_fallback_pharmacies", fallback)
+    row = {**_local_row(), "id": uuid.UUID(int=1)}
+    db = AsyncMock()
+    db.execute.return_value = _MappingResult([row])
+
+    response = await pharmacy_api.find_nearby_pharmacies(23.8, 90.3, 5, db)
+
+    fallback.assert_not_awaited()
+    assert [item.id for item in response.pharmacies] == [str(uuid.UUID(int=1))]
+
+
 def test_osm_element_reads_way_center_and_marks_listing_unverified():
     pharmacy = pharmacy_api._osm_pharmacy(
         {

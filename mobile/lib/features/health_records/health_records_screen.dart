@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../core/services/demo_service.dart';
-import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
 import '../../shared/localization/app_strings.dart';
+import '../../shared/localization/tr.dart';
 
 class HealthRecordsScreen extends StatefulWidget {
   final DemoService? service;
@@ -88,43 +88,47 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
                 if (!medicineReminderOnly)
                   DropdownButtonFormField<String>(
                     initialValue: type,
-                    items: const [
+                    items: [
                       DropdownMenuItem(
-                          value: 'prescription', child: Text('Prescription')),
+                          value: 'prescription',
+                          child: Text(tr('প্রেসক্রিপশন', 'Prescription'))),
                       DropdownMenuItem(
-                          value: 'medicine', child: Text('Medicine')),
+                          value: 'medicine',
+                          child: Text(tr('ওষুধ', 'Medicine'))),
                       DropdownMenuItem(
-                          value: 'vaccine', child: Text('Vaccine')),
+                          value: 'vaccine', child: Text(tr('টিকা', 'Vaccine'))),
                     ],
                     onChanged: (value) =>
                         setDialogState(() => type = value ?? 'prescription'),
                   ),
                 TextField(
                   onChanged: (value) => titleValue = value,
-                  decoration: const InputDecoration(labelText: 'শিরোনাম'),
+                  decoration:
+                      InputDecoration(labelText: tr('শিরোনাম', 'Title')),
                 ),
                 TextField(
                   onChanged: (value) => detailsValue = value,
-                  decoration: const InputDecoration(labelText: 'বিবরণ'),
+                  decoration:
+                      InputDecoration(labelText: tr('বিবরণ', 'Description')),
                 ),
                 if (medicineReminderOnly || type == 'medicine') ...[
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('সকাল / Morning'),
+                    title: Text(tr('সকাল', 'Morning')),
                     value: morning,
                     onChanged: (value) =>
                         setDialogState(() => morning = value ?? false),
                   ),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('দুপুর / Noon'),
+                    title: Text(tr('দুপুর', 'Noon')),
                     value: noon,
                     onChanged: (value) =>
                         setDialogState(() => noon = value ?? false),
                   ),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('রাত / Night'),
+                    title: Text(tr('রাত', 'Night')),
                     value: night,
                     onChanged: (value) =>
                         setDialogState(() => night = value ?? false),
@@ -136,15 +140,16 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('বাতিল'),
+              child: Text(tr('বাতিল', 'Cancel')),
             ),
             ElevatedButton(
               onPressed: () async {
                 final trimmedTitle = titleValue.trim();
                 if (trimmedTitle.isEmpty) {
                   ScaffoldMessenger.of(dialogContext).showSnackBar(
-                    const SnackBar(
-                      content: Text('শিরোনাম লিখুন · Please enter a title'),
+                    SnackBar(
+                      content:
+                          Text(tr('শিরোনাম লিখুন', 'Please enter a title')),
                     ),
                   );
                   return;
@@ -177,7 +182,7 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
                   );
                 }
               },
-              child: const Text('সংরক্ষণ'),
+              child: Text(tr('সংরক্ষণ', 'Save')),
             ),
           ],
         ),
@@ -191,18 +196,18 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('পরিবারের সদস্য যোগ / Add family member'),
+        title: Text(tr('পরিবারের সদস্য যোগ', 'Add family member')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               onChanged: (value) => nameValue = value,
-              decoration: const InputDecoration(labelText: 'নাম / Name'),
+              decoration: InputDecoration(labelText: tr('নাম', 'Name')),
             ),
             TextField(
               onChanged: (value) => relationshipValue = value,
-              decoration: const InputDecoration(
-                labelText: 'সম্পর্ক / Relationship',
+              decoration: InputDecoration(
+                labelText: tr('সম্পর্ক', 'Relationship'),
               ),
             ),
           ],
@@ -210,7 +215,7 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('বাতিল / Cancel'),
+            child: Text(tr('বাতিল', 'Cancel')),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -237,7 +242,7 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
                 );
               }
             },
-            child: const Text('সংরক্ষণ / Save'),
+            child: Text(tr('সংরক্ষণ', 'Save')),
           ),
         ],
       ),
@@ -268,12 +273,12 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
           title: Text(AppStrings.text(context, 'records.title')),
           actions: [
             IconButton(
-              tooltip: 'Refresh',
+              tooltip: tr('রিফ্রেশ', 'Refresh'),
               onPressed: _load,
               icon: const Icon(Icons.refresh_rounded),
             ),
             PopupMenuButton<String>(
-              tooltip: 'Add',
+              tooltip: tr('যোগ করুন', 'Add'),
               onSelected: (value) {
                 if (value == 'family') {
                   _addFamilyMember();
@@ -281,34 +286,33 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
                   _addRecord(medicineReminderOnly: value == 'reminder');
                 }
               },
-              itemBuilder: (_) => const [
+              itemBuilder: (_) => [
                 PopupMenuItem(
-                    value: 'record', child: Text('Add health record')),
+                    value: 'record',
+                    child: Text(
+                        tr('স্বাস্থ্য রেকর্ড যোগ করুন', 'Add health record'))),
                 PopupMenuItem(
-                    value: 'family', child: Text('Add family member')),
+                    value: 'family',
+                    child: Text(
+                        tr('পরিবারের সদস্য যোগ করুন', 'Add family member'))),
                 PopupMenuItem(
-                    value: 'reminder', child: Text('Add medicine reminder')),
+                    value: 'reminder',
+                    child: Text(tr('ওষুধের রিমাইন্ডার যোগ করুন',
+                        'Add medicine reminder'))),
               ],
               icon: const Icon(Icons.add),
             ),
           ],
-          bottom: const TabBar(
+          bottom: TabBar(
             tabs: [
-              Tab(text: 'Records'),
-              Tab(text: 'Family'),
-              Tab(text: 'Reminders'),
+              Tab(text: tr('রেকর্ড', 'Records')),
+              Tab(text: tr('পরিবার', 'Family')),
+              Tab(text: tr('রিমাইন্ডার', 'Reminders')),
             ],
           ),
         ),
         body: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(
-                AppStrings.text(context, 'records.sample'),
-                style: const TextStyle(color: AppColors.textSecondary),
-              ),
-            ),
             Expanded(
               child: TabBarView(
                 children: [
@@ -336,7 +340,7 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
       isEmpty: !_loading && _error == null && records.isEmpty,
       onRetry: _load,
       emptyMessage: remindersOnly
-          ? 'No medicine reminders saved.'
+          ? tr('কোনো ওষুধের রিমাইন্ডার নেই।', 'No medicine reminders saved.')
           : AppStrings.text(context, 'records.none'),
       child: ListView.builder(
         padding: const EdgeInsets.all(12),
@@ -390,9 +394,9 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
                         for (final period in ['morning', 'noon', 'night'])
                           FilterChip(
                             label: Text({
-                              'morning': 'সকাল · Morning',
-                              'noon': 'দুপুর · Noon',
-                              'night': 'রাত · Night',
+                              'morning': tr('সকাল', 'Morning'),
+                              'noon': tr('দুপুর', 'Noon'),
+                              'night': tr('রাত', 'Night'),
                             }[period]!),
                             selected: record[period] as bool? ?? false,
                             onSelected: (value) async {
@@ -432,7 +436,8 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
         error: _error,
         isEmpty: !_loading && _error == null && _familyMembers.isEmpty,
         onRetry: _load,
-        emptyMessage: 'No family members added.',
+        emptyMessage: tr(
+            'পরিবারের কোনো সদস্য যোগ করা হয়নি।', 'No family members added.'),
         child: ListView(
           padding: const EdgeInsets.all(12),
           children: [
@@ -442,7 +447,7 @@ class _HealthRecordsScreenState extends State<HealthRecordsScreen> {
                   title: Text(member['name']?.toString() ?? ''),
                   subtitle: Text(member['relationship']?.toString() ?? ''),
                   trailing: IconButton(
-                    tooltip: 'Remove family member',
+                    tooltip: tr('পরিবারের সদস্য সরান', 'Remove family member'),
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () =>
                         _deleteFamilyMember(member['id'].toString()),

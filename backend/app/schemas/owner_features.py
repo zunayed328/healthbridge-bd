@@ -175,6 +175,9 @@ class PharmacyOwnerSosRequest(BaseModel):
     message: str | None
     status: str
     created_at: str
+    distance_km: float | None = None
+    latitude: float | None = None
+    longitude: float | None = None
 
 
 class PharmacyOwnerIncomingBlood(BaseModel):
@@ -199,5 +202,6 @@ class PharmacyOwnerDashboard(BaseModel):
     today: PharmacyOwnerStats
     inventory: list[PharmacyOwnerStockItem]
     incoming_sos: list[PharmacyOwnerSosRequest]
+    accepted_sos: list[PharmacyOwnerSosRequest] = []
     incoming_blood: list[PharmacyOwnerIncomingBlood]
     last_mock_command: PharmacyOwnerMockCommand

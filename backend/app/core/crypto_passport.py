@@ -6,6 +6,7 @@ Author: Mohammad Zunayed — BUBT CSE Data Science
 """
 
 import base64
+import hashlib
 import json
 from datetime import datetime
 from typing import Any, Dict, Tuple
@@ -14,7 +15,14 @@ import nacl.encoding
 import nacl.exceptions
 import nacl.signing
 
-_DEMO_SIGNING_KEY = nacl.signing.SigningKey.generate()
+from app.core.config import settings
+
+# Derived from the server secret so every replica and restart shares one key.
+_DEMO_SIGNING_KEY = nacl.signing.SigningKey(
+    hashlib.sha256(
+        f"medicine-passport-demo:{settings.SECRET_KEY}".encode("utf-8")
+    ).digest()
+)
 _DEMO_VERIFY_KEY = _DEMO_SIGNING_KEY.verify_key
 
 DEMO_PUBLIC_KEY_B64 = _DEMO_VERIFY_KEY.encode(
@@ -61,7 +69,12 @@ def verify_medicine_passport_signature(
     signature_b64: str,
     public_key_b64: str,
 ) -> Tuple[bool, str]:
-    """Verify an Ed25519 signature on a package QR payload."""
+    """Verify a package QR payload against the one issuer key we trust.
+
+    The key inside a QR code proves nothing: anyone can sign with their own.
+    """
+    if public_key_b64 != DEMO_PUBLIC_KEY_B64:
+        return False, "Unknown issuer key; this QR code cannot be trusted."
     try:
         verify_key = nacl.signing.VerifyKey(
             public_key_b64.encode("utf-8"),

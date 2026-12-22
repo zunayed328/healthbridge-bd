@@ -56,12 +56,13 @@ void main() {
 
     await tester.tap(find.text('ফার্মেসি অর্ডার'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Order · ৳50'));
+    await tester.tap(find.text('অর্ডার · ৳50'));
     await tester.pumpAndSettle();
 
     expect(find.text('ডিজিটাল রসিদ'), findsOneWidget);
     expect(find.text('Medicine ×2'), findsOneWidget);
-    expect(find.textContaining('Cash on delivery'), findsOneWidget);
+    expect(
+        find.textContaining('ডেলিভারি বা সংগ্রহের সময় নগদ'), findsOneWidget);
   });
 
   test('medicine reminder stores schedules and daily taken checklist',

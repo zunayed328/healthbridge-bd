@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
-from app.core.security import decode_token
+from app.core.security import decode_token, password_fingerprint
 from app.models.user import User
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -45,6 +45,11 @@ async def get_current_user(
 
     user = result.scalar_one_or_none()
     if user is None or not user.is_active:
+        raise unauthorized
+    # Tokens issued before this claim existed stay valid until they expire.
+    if "pwd" in payload and payload["pwd"] != password_fingerprint(
+        user.password_hash
+    ):
         raise unauthorized
     return user
 

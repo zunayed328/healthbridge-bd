@@ -1,46 +1,58 @@
 <!DOCTYPE html>
-<html>
+<html lang="bn">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
+  <!-- Replaced by the --base-href argument of `flutter build`. -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="HealthBridge BD: a Bangla-first healthcare app for patients, doctors, pharmacies and admins. BUBT capstone prototype.">
+  <meta name="theme-color" content="#0F3460">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="healthbridge_bd">
+  <meta name="apple-mobile-web-app-title" content="HealthBridge BD">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>healthbridge_bd</title>
+  <title>HealthBridge BD</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    body { margin: 0; background: #0F3460; }
+    #loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px;
+      background: linear-gradient(135deg, #0F3460, #0F766E);
+      color: #fff; font: 600 20px/1.4 system-ui, sans-serif;
+    }
+    #loading img { width: 88px; height: 88px; border-radius: 23px; }
+    #loading .spinner {
+      width: 30px; height: 30px; border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, .25); border-top-color: #5EEAD4;
+      animation: turn .9s linear infinite;
+    }
+    @keyframes turn { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      #loading .spinner { animation-duration: 3s; }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <div id="loading" role="status">
+    <img src="icons/Icon-192.png" alt="">
+    <div>HealthBridge BD</div>
+    <div class="spinner" aria-label="লোড হচ্ছে / Loading"></div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var loading = document.getElementById('loading');
+      if (loading) loading.remove();
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

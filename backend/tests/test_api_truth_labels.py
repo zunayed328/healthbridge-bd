@@ -83,6 +83,7 @@ async def test_startup_runs_initial_seeders(monkeypatch):
 async def test_initial_seeder_runs_each_idempotent_seed_function(monkeypatch):
     from app.core import bulk_medicine_importer, design_seeder
     from app.core import inventory_seeder, pharmacy_seeder, seeder
+    from app.services import doctor_directory
 
     db = AsyncMock()
     seed_functions = {
@@ -91,6 +92,7 @@ async def test_initial_seeder_runs_each_idempotent_seed_function(monkeypatch):
         "pharmacies": AsyncMock(),
         "inventory": AsyncMock(),
         "doctors": AsyncMock(),
+        "approved_doctors": AsyncMock(),
     }
     monkeypatch.setattr(seeder, "seed_roles", seed_functions["roles"])
     monkeypatch.setattr(
@@ -112,6 +114,11 @@ async def test_initial_seeder_runs_each_idempotent_seed_function(monkeypatch):
         design_seeder,
         "seed_design_batch2",
         seed_functions["doctors"],
+    )
+    monkeypatch.setattr(
+        doctor_directory,
+        "sync_all_approved_doctors",
+        seed_functions["approved_doctors"],
     )
 
     await seeder.seed_initial_data(db)

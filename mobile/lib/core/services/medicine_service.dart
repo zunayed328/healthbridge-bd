@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import '../constants/api_constants.dart';
 import '../utils/api_error_message.dart';
 import 'api_service.dart';
+import '../../shared/localization/tr.dart';
 
 class MedicineModel {
   final String id;
@@ -83,7 +84,7 @@ class AlternativePharmacyModel {
       phone: json['phone']?.toString(),
       openingHours: json['opening_hours']?.toString(),
       stockStatus: json['stock_status']?.toString() ?? 'unknown',
-      stockStatusLabel: json['stock_status_label']?.toString() ?? 'Unknown',
+      stockStatusLabel: json['stock_status_label']?.toString() ?? tr('অজানা', 'Unknown'),
       quantity: (json['quantity'] as num?)?.toInt() ?? 0,
       pricePerUnit: price is num ? price.toDouble() : null,
       distanceKm: distance is num ? distance.toDouble() : null,
@@ -145,7 +146,7 @@ class MedicineService {
         ApiErrorMessage.fromDio(
           error,
           fallback:
-              'বিকল্প ওষুধ লোড করা যায়নি · Could not load alternatives',
+              tr('বিকল্প ওষুধ লোড করা যায়নি', 'Could not load alternatives'),
         ),
       );
     }
@@ -165,8 +166,8 @@ class MedicineService {
                 MedicineModel.fromJson(medicine as Map<String, dynamic>),
           )
           .toList();
-    } on DioException catch (e) {
-      throw Exception('Search failed: ${e.message}');
+    } on DioException {
+      throw Exception(tr('ওষুধ খোঁজা যায়নি। আবার চেষ্টা করুন।', 'Could not search medicines. Please try again.'));
     }
   }
 
@@ -185,11 +186,8 @@ class MedicineService {
           )
           .toList();
     } on DioException catch (error) {
-      final detail =
-          error.response?.data is Map ? error.response?.data['detail'] : null;
       throw Exception(
-        'Catalog search failed: '
-        '${detail ?? error.message ?? 'Request failed'}',
+        ApiErrorMessage.fromDio(error, fallback: tr('ওষুধ খোঁজা যায়নি। আবার চেষ্টা করুন।', 'Could not search medicines. Please try again.')),
       );
     }
   }
@@ -202,7 +200,7 @@ class MedicineService {
       return MedicineModel.fromJson(response.data as Map<String, dynamic>);
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) return null;
-      throw Exception('Lookup failed: ${e.message}');
+      throw Exception(tr('ওষুধের তথ্য আনা যায়নি। আবার চেষ্টা করুন।', 'Could not load the medicine. Please try again.'));
     }
   }
 }

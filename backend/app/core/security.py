@@ -1,3 +1,4 @@
+import hashlib
 from datetime import datetime, timedelta
 from typing import Optional
 from jose import JWTError, jwt
@@ -16,6 +17,13 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 def get_password_hash(password: str) -> str:
     return pwd_context.hash(password)
+
+
+def password_fingerprint(password_hash: Optional[str]) -> str:
+    """Short marker that changes with the password, used to end old sessions."""
+    return hashlib.sha256(
+        f"{settings.SECRET_KEY}:{password_hash or ''}".encode("utf-8")
+    ).hexdigest()[:16]
 
 
 def create_access_token(

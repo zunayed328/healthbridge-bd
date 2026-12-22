@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/services/api_service.dart';
+import '../../shared/localization/tr.dart';
 
 class ApiConnectivityBanner extends StatefulWidget {
   final Widget child;
@@ -44,10 +45,10 @@ class _ApiConnectivityBannerState extends State<ApiConnectivityBanner> {
                     children: [
                       const Icon(Icons.cloud_off_outlined),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'API unreachable · API সংযোগ নেই',
-                          key: ValueKey('api-connectivity-message'),
+                          tr('সার্ভারে সংযোগ নেই', 'Cannot reach the server'),
+                          key: const ValueKey('api-connectivity-message'),
                         ),
                       ),
                       TextButton(
@@ -60,7 +61,7 @@ class _ApiConnectivityBannerState extends State<ApiConnectivityBanner> {
                                 child:
                                     CircularProgressIndicator(strokeWidth: 2),
                               )
-                            : const Text('Retry · আবার চেষ্টা'),
+                            : Text(tr('আবার চেষ্টা', 'Retry')),
                       ),
                     ],
                   ),

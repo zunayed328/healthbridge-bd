@@ -6,6 +6,7 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
 import '../payments/payment_checkout_screen.dart';
+import '../../shared/localization/tr.dart';
 
 class DoctorBookingScreen extends StatefulWidget {
   final DemoDoctor doctor;
@@ -80,7 +81,7 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('ডাক্তার ও বুকিং / Doctor & booking'),
+        title: Text(tr('ডাক্তার ও বুকিং', 'Doctor & booking')),
       ),
       bottomNavigationBar: SafeArea(
         top: false,
@@ -113,7 +114,7 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                                 targetType: 'appointment',
                                 targetId: appointment.id,
                                 amount: appointment.fee.toDouble(),
-                                title: appointment.doctorName,
+                                title: serverText(appointment.doctorName),
                                 service: widget.paymentService,
                               ),
                             ),
@@ -122,8 +123,8 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                           if (!context.mounted) return;
                           final message = error is DioException &&
                                   error.response?.statusCode == 409
-                              ? 'এই সময়টি ইতিমধ্যে বুক হয়েছে / Slot just booked'
-                              : 'বুকিং সম্পন্ন হয়নি / Booking failed: $error';
+                              ? tr('এই সময়টি ইতিমধ্যে বুক হয়েছে', 'This time has just been booked')
+                              : tr('বুকিং সম্পন্ন হয়নি। আবার চেষ্টা করুন।', 'Booking failed. Please try again.');
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(content: Text(message)),
                           );
@@ -141,7 +142,7 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                           color: Colors.white,
                         ),
                       )
-                    : const Text('বুকিং করুন'),
+                    : Text(tr('বুকিং করুন', 'Book now')),
               ),
             ),
           ),
@@ -151,11 +152,6 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const GlassNotificationBanner.warning(
-              message: 'নমুনা ডেটা · Sample data',
-              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            ),
-            const SizedBox(height: 12),
             LiquidWaveHeader(
               borderRadius: 22,
               padding: const EdgeInsets.all(16),
@@ -182,20 +178,20 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            widget.doctor.name,
+                            serverText(widget.doctor.name),
                             style: theme.textTheme.titleMedium?.copyWith(
                               color: Colors.white,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           Text(
-                            widget.doctor.specialty,
+                            serverText(widget.doctor.specialty),
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: Colors.white.withValues(alpha: 0.90),
                             ),
                           ),
                           Text(
-                            widget.doctor.hospital,
+                            serverText(widget.doctor.hospital),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: Colors.white.withValues(alpha: 0.85),
                             ),
@@ -205,16 +201,20 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                             spacing: 6,
                             runSpacing: 4,
                             children: [
-                              const StatusPillBadge.verified(
-                                label: 'Verified',
+                              if (widget.doctor.isVerified)
+                                StatusPillBadge.verified(
+                                  label: tr('পর্যালোচিত', 'Reviewed'),
                                 compact: true,
                                 foregroundColor: Colors.white,
-                                backgroundColor: Color(0x2EFFFFFF),
-                                borderColor: Color(0x59FFFFFF),
-                              ),
+                                backgroundColor: const Color(0x2EFFFFFF),
+                                borderColor: const Color(0x59FFFFFF),
+                                ),
                               StatusPillBadge.inStock(
-                                label:
-                                    '${widget.doctor.experienceYears} বছর · ★ ${widget.doctor.rating}',
+                                label: [
+                                  tr('${widget.doctor.experienceYears} বছরের অভিজ্ঞতা', '${widget.doctor.experienceYears} yrs experience'),
+                                  if (widget.doctor.rating != null)
+                                    '★ ${widget.doctor.rating}',
+                                ].join(' · '),
                                 compact: true,
                                 foregroundColor: Colors.white,
                                 backgroundColor: const Color(0x2EFFFFFF),
@@ -245,7 +245,7 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'তারিখ নির্বাচন',
+                    tr('তারিখ নির্বাচন', 'Choose a date'),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -263,7 +263,7 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                         return ChoiceChip(
                           labelPadding:
                               const EdgeInsets.symmetric(horizontal: 8),
-                          selectedColor: AppColors.primaryTealLight,
+                          selectedColor: AppColors.tealTintOn(context),
                           label: Text('${date.day}\n${[
                             'রবি',
                             'সোম',
@@ -284,7 +284,7 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    'সময়',
+                    tr('সময়', 'Time'),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -301,7 +301,7 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                       title: Text(_slotError!),
                       trailing: TextButton(
                         onPressed: _loadSlots,
-                        child: const Text('Retry'),
+                        child: Text(tr('আবার চেষ্টা করুন', 'Retry')),
                       ),
                     )
                   else
@@ -311,7 +311,7 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                       children: _slots.map((slot) {
                         return ChoiceChip(
                           key: ValueKey('doctor-slot-${slot.time}'),
-                          selectedColor: AppColors.primaryTealLight,
+                          selectedColor: AppColors.tealTintOn(context),
                           label: Text(slot.time),
                           selected: _selectedTime == slot.time,
                           onSelected: slot.available
@@ -323,16 +323,16 @@ class _DoctorBookingScreenState extends State<DoctorBookingScreen> {
                     ),
                   const SizedBox(height: 14),
                   Text(
-                    'পরামর্শের ধরন',
+                    tr('পরামর্শের ধরন', 'Consultation type'),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 8),
                   SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(value: 'ভিডিও', label: Text('ভিডিও')),
-                      ButtonSegment(value: 'ক্লিনিক', label: Text('ক্লিনিক')),
+                    segments: [
+                      ButtonSegment(value: 'ভিডিও', label: Text(tr('ভিডিও', 'Video'))),
+                      ButtonSegment(value: 'ক্লিনিক', label: Text(tr('ক্লিনিক', 'Clinic'))),
                     ],
                     selected: {_consultationType},
                     onSelectionChanged: (value) =>

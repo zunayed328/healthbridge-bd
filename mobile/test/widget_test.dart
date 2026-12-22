@@ -295,7 +295,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(LiveLocationMap), findsOneWidget);
-    expect(find.textContaining('Sample location'), findsOneWidget);
+    expect(find.textContaining('নমুনা অবস্থান'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -317,14 +317,14 @@ void main() {
     expect(pharmacyService.requestedLatitude, UserLocation.mirpur1Latitude);
     expect(pharmacyService.requestedLongitude, UserLocation.mirpur1Longitude);
     expect(find.text('Sample in-stock pharmacy'), findsOneWidget);
-    expect(find.text('0.3 km দূরে / away'), findsOneWidget);
+    expect(find.text('0.3 কিমি দূরে'), findsOneWidget);
 
-    await tester.tap(find.text('কম মজুত / Low Stock'));
+    await tester.tap(find.text('কম মজুত'));
     await tester.pumpAndSettle();
 
     expect(find.text('Sample in-stock pharmacy'), findsNothing);
     expect(find.text('Sample low-stock pharmacy'), findsOneWidget);
-    expect(find.text('Sample medicine: Low Stock'), findsOneWidget);
+    expect(find.text('Sample medicine: কম মজুত'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -343,13 +343,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Community Map Pharmacy'), findsOneWidget);
-    expect(find.text('Community Map · স্টক তথ্য নেই'), findsNWidgets(2));
-    expect(find.text('রাস্তা দেখুন · Show Route'), findsOneWidget);
-    expect(find.text('Google Maps-এ যান · Navigate'), findsOneWidget);
-    expect(find.text('কল / Call'), findsOneWidget);
+    expect(find.text('স্টক তথ্য নেই'), findsNWidgets(2));
+    expect(find.text('রাস্তা দেখুন'), findsOneWidget);
+    expect(find.text('Google Maps-এ যান'), findsOneWidget);
+    expect(find.text('কল'), findsOneWidget);
     final callButton = tester.widget<TextButton>(
       find.ancestor(
-        of: find.text('কল / Call'),
+        of: find.text('কল'),
         matching: find.byType(TextButton),
       ),
     );
@@ -370,12 +370,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ফার্মেসি নিবন্ধন / Register pharmacy'), findsOneWidget);
+    expect(find.text('ফার্মেসি নিবন্ধন'), findsOneWidget);
     expect(
-      find.text('DGDA লাইসেন্স নম্বর / DGDA license number'),
+      find.text('DGDA লাইসেন্স নম্বর'),
       findsOneWidget,
     );
-    final gpsButton = find.textContaining('Use my current location');
+    final gpsButton = find.textContaining('বর্তমান অবস্থান ব্যবহার করুন');
     await tester.scrollUntilVisible(
       gpsButton,
       350,
@@ -414,11 +414,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('একই জেনেরিকের বিকল্প ওষুধ / Generic Alternatives'),
+      find.text('একই জেনেরিকের বিকল্প ওষুধ'),
       findsOneWidget,
     );
     expect(find.text('Sample alternative brand'), findsOneWidget);
-    expect(find.textContaining('৳২.০০ কম / cheaper'), findsOneWidget);
+    expect(find.textContaining('৳২.০০ কম'), findsOneWidget);
     expect(find.textContaining('Sample in-stock pharmacy'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
@@ -449,10 +449,9 @@ void main() {
     await tester.tap(find.text('অপেক্ষার কক্ষ'));
     await tester.pumpAndSettle();
 
-    expect(find.text('অপেক্ষার কক্ষ / Waiting room'), findsOneWidget);
+    expect(find.text('অপেক্ষার কক্ষ'), findsOneWidget);
     expect(find.text('সারির অবস্থান / Queue position'), findsOneWidget);
-    expect(find.text('ডেমোতে লাইভ সারি যুক্ত নেই / Not connected'),
-        findsOneWidget);
+    expect(find.text('ডেমোতে লাইভ সারি যুক্ত নেই'), findsOneWidget);
     expect(find.text('Sample doctor'), findsOneWidget);
   });
 
@@ -466,12 +465,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ক্যামেরা ও শব্দ পরীক্ষা / Camera and sound test'),
-        findsOneWidget);
+    expect(find.text('ক্যামেরা ও শব্দ পরীক্ষা'), findsOneWidget);
     expect(find.byType(SwitchListTile), findsNWidgets(2));
     await tester.tap(find.byType(SwitchListTile).first);
     await tester.pumpAndSettle();
-    expect(find.text('বন্ধ / Off'), findsOneWidget);
+    expect(find.text('বন্ধ'), findsOneWidget);
   });
 
   testWidgets('Demo call shows the no-video label, timer, and call controls',
@@ -484,7 +482,7 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('Demo call, no real video'), findsOneWidget);
+    expect(find.text('ডেমো কল, আসল ভিডিও নেই'), findsOneWidget);
     expect(find.text('00:01'), findsOneWidget);
     expect(find.byKey(const ValueKey('mute-control')), findsOneWidget);
     expect(find.byKey(const ValueKey('camera-control')), findsOneWidget);
@@ -503,10 +501,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ফার্মেসি হোম / Pharmacy home'), findsOneWidget);
-    expect(find.text('ভিউ / Views'), findsOneWidget);
-    expect(find.text('অর্ডার / Orders'), findsOneWidget);
-    expect(find.textContaining('Sample data'), findsOneWidget);
+    expect(find.text('ফার্মেসি হোম'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('ভিউ'), 200,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('ভিউ'), findsOneWidget);
+    expect(find.text('অর্ডার'), findsOneWidget);
+    expect(find.textContaining('নমুনা'), findsNothing);
+    expect(find.textContaining('WhatsApp'), findsNothing);
+    expect(find.byKey(const ValueKey('owner-kpi-low_stock')), findsOneWidget);
   });
 
   testWidgets('Pharmacy owner navigation exposes its five role tabs',
@@ -529,15 +531,15 @@ void main() {
 
     expect(find.text('Owner home tab'), findsOneWidget);
     for (final label in [
-      'হোম / Home',
-      'স্টক / Stock',
-      'অর্ডার / Orders',
+      'হোম',
+      'স্টক',
+      'অর্ডার',
       'SOS',
-      'সেটিংস / Settings',
+      'সেটিংস',
     ]) {
       expect(_ownerNavLabel(label), findsOneWidget);
     }
-    await tester.tap(_ownerNavLabel('স্টক / Stock'));
+    await tester.tap(_ownerNavLabel('স্টক'));
     await tester.pumpAndSettle();
     expect(find.text('Owner stock tab'), findsOneWidget);
   });
@@ -553,21 +555,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('অ্যাডমিন ওভারভিউ / Admin overview'), findsOneWidget);
-    expect(find.text('পর্যালোচনা বাকি / Pending review'), findsOneWidget);
-    await tester.tap(find.text('প্রতিবেদন / Reports'));
+    expect(find.text('অ্যাডমিন ওভারভিউ'), findsOneWidget);
+    expect(find.text('পর্যালোচনা বাকি'), findsOneWidget);
+    await tester.tap(find.text('প্রতিবেদন').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('প্রতিবেদন পর্যালোচনা / Report review'), findsOneWidget);
+    expect(find.text('প্রতিবেদন পর্যালোচনা'), findsOneWidget);
     expect(find.text('Sample medicine'), findsOneWidget);
-    await tester.tap(find.text('সন্দেহজনক চিহ্নিত / Mark suspicious'));
+    await tester.tap(find.text('সন্দেহজনক চিহ্নিত'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('নিশ্চিত / Confirm'));
+    await tester.tap(find.text('নিশ্চিত'));
     await tester.pumpAndSettle();
 
     expect(service.reviewedReportId, 'report-1');
     expect(service.lastReviewMarkedSuspicious, isTrue);
-    expect(find.text('সন্দেহজনক / Marked'), findsOneWidget);
+    expect(find.text('সন্দেহজনক'), findsOneWidget);
   });
 
   testWidgets('Doctor role workspace shows sample availability read-only',
@@ -580,11 +582,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ডাক্তার ডেমো ওয়ার্কস্পেস / Doctor workspace'),
-        findsOneWidget);
+    expect(find.text('ডাক্তারের ওয়ার্কস্পেস'), findsOneWidget);
     expect(find.text('Sample general doctor'), findsNWidgets(2));
-    expect(find.text('খালি / Available'), findsNWidgets(3));
-    expect(find.textContaining('ব্যক্তিগত ডাক্তার প্রোফাইল'), findsOneWidget);
+    expect(find.text('খালি'), findsNWidgets(4));
+    expect(find.textContaining('শুধু দেখার জন্য'), findsOneWidget);
   });
 
   testWidgets('Pharmacy owner can advance a demo order through delivery',
@@ -598,17 +599,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('গ্রহণ / Accept'));
+    await tester.tap(find.text('গ্রহণ'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('গৃহীত / Accepted'), findsOneWidget);
-    await tester.tap(find.text('প্রস্তুত / Mark ready'));
+    expect(find.textContaining('গৃহীত'), findsOneWidget);
+    await tester.tap(find.text('প্রস্তুত'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('প্রস্তুত / Ready'), findsOneWidget);
-    await tester.tap(find.text('ডেলিভার / Mark delivered'));
+    expect(find.textContaining('প্রস্তুত'), findsOneWidget);
+    await tester.tap(find.text('ডেলিভার'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('ডেলিভার্ড / Delivered'), findsOneWidget);
+    expect(find.textContaining('ডেলিভার্ড'), findsOneWidget);
     expect(
-      find.textContaining('Fulfil SSLCommerz after confirmation'),
+      find.textContaining('পেমেন্ট নিশ্চিতের পর পূরণ করুন'),
       findsOneWidget,
     );
   });
@@ -623,7 +624,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('জরুরি কল / Call 999'), findsOneWidget);
+    expect(find.text('৯৯৯-এ কল করুন'), findsOneWidget);
   });
 
   testWidgets('Pharmacy owner can edit stock status, quantity, and price',
@@ -644,12 +645,11 @@ void main() {
     expect(item, findsOneWidget);
     await tester.tap(item);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('কম / Low').last);
+    // The status follows from the number, so the owner does not pick one.
+    expect(find.byType(DropdownButtonFormField<String>), findsNothing);
     await tester.enterText(find.byType(TextFormField).at(0), '7');
     await tester.enterText(find.byType(TextFormField).at(1), '21.50');
-    await tester.tap(find.text('সংরক্ষণ / Save'));
+    await tester.tap(find.text('সংরক্ষণ'));
     await tester.pumpAndSettle();
 
     expect(inventory.ownerInventoryUpdates.single, {
@@ -671,29 +671,29 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Family'), findsOneWidget);
-    expect(find.text('Reminders'), findsOneWidget);
+    expect(find.text('পরিবার'), findsOneWidget);
+    expect(find.text('রিমাইন্ডার'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Add'));
+    await tester.tap(find.byTooltip('যোগ করুন'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add family member'));
+    await tester.tap(find.text('পরিবারের সদস্য যোগ করুন'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'Sample member');
     await tester.enterText(find.byType(TextField).at(1), 'Parent');
-    await tester.tap(find.text('সংরক্ষণ / Save'));
+    await tester.tap(find.text('সংরক্ষণ'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Family'));
+    await tester.tap(find.text('পরিবার'));
     await tester.pumpAndSettle();
     expect(find.text('Sample member'), findsOneWidget);
 
-    await tester.tap(find.text('Reminders'));
+    await tester.tap(find.text('রিমাইন্ডার'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Add'));
+    await tester.tap(find.byTooltip('যোগ করুন'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add medicine reminder'));
+    await tester.tap(find.text('ওষুধের রিমাইন্ডার যোগ করুন'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Sample medicine');
-    await tester.tap(find.text('সকাল / Morning'));
+    await tester.tap(find.text('সকাল'));
     await tester.tap(find.text('সংরক্ষণ'));
     await tester.pumpAndSettle();
 
@@ -758,12 +758,11 @@ void main() {
       find.byType(TextField).first,
       'Medicine: Sample medicine',
     );
-    await tester.tap(find.text('তালিকা তৈরি করুন / Parse demo text'));
+    await tester.tap(find.text('তালিকা তৈরি করুন'));
     await tester.pumpAndSettle();
 
     var findButton = tester.widget<ElevatedButton>(
-      find.widgetWithText(
-          ElevatedButton, 'ফার্মেসিতে খুঁজুন / Find at pharmacy'),
+      find.widgetWithText(ElevatedButton, 'ফার্মেসিতে খুঁজুন'),
     );
     expect(findButton.onPressed, isNull);
     final confirmCheckbox = find.descendant(
@@ -775,13 +774,12 @@ void main() {
     await tester.tap(confirmCheckbox);
     await tester.pumpAndSettle();
     findButton = tester.widget<ElevatedButton>(
-      find.widgetWithText(
-          ElevatedButton, 'ফার্মেসিতে খুঁজুন / Find at pharmacy'),
+      find.widgetWithText(ElevatedButton, 'ফার্মেসিতে খুঁজুন'),
     );
     expect(findButton.onPressed, isNotNull);
     final findAtPharmacy = find.widgetWithText(
       ElevatedButton,
-      'ফার্মেসিতে খুঁজুন / Find at pharmacy',
+      'ফার্মেসিতে খুঁজুন',
     );
     await tester.ensureVisible(findAtPharmacy);
     await tester.pumpAndSettle();
@@ -789,7 +787,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(inventory.availabilityLookups, 1);
-    expect(find.text('Nearby availability · Sample data'), findsOneWidget);
+    expect(find.text('কাছাকাছি কোথায় পাওয়া যায়'), findsOneWidget);
   });
 
   testWidgets('Completed appointment opens feedback with a mocked service',
@@ -916,11 +914,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('পেমেন্ট ইতিহাস / Payment history'), findsOneWidget);
-    expect(find.text('ওষুধ অর্ডার · Medicine order'), findsOneWidget);
+    expect(find.text('পেমেন্ট ইতিহাস'), findsOneWidget);
+    expect(find.text('ওষুধ অর্ডার'), findsOneWidget);
     expect(find.text('Sample doctor'), findsOneWidget);
     expect(find.text('2026-11'), findsOneWidget);
-    expect(find.textContaining('DEMO ·'), findsNWidgets(3));
+    expect(find.textContaining('আসল'), findsWidgets);
   });
 
   testWidgets('Medicine search opens details and pharmacy availability',
@@ -943,17 +941,17 @@ void main() {
 
     await tester.tap(find.text('Sample medicine'));
     await tester.pumpAndSettle();
-    expect(find.text('ওষুধের বিবরণ / Medicine details'), findsOneWidget);
+    expect(find.text('ওষুধের বিবরণ'), findsOneWidget);
     expect(find.text('৳15.00'), findsOneWidget);
 
-    await tester.tap(find.text('ফার্মেসি / Pharmacies'));
+    await tester.tap(find.text('ফার্মেসি'));
     for (var attempt = 0;
         attempt < 10 && find.byType(LiveLocationMap).evaluate().isEmpty;
         attempt++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.byType(LiveLocationMap), findsOneWidget);
-    expect(find.textContaining('Sample location'), findsOneWidget);
+    expect(find.textContaining('নমুনা অবস্থান'), findsOneWidget);
   });
 
   testWidgets('Medicine finder adds to a multi-item pharmacy cart',
@@ -976,15 +974,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('যোগ'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('কার্ট / Cart'));
+    await tester.tap(find.byTooltip('কার্ট'));
     await tester.pumpAndSettle();
     expect(find.text('Sample medicine'), findsOneWidget);
     await tester.enterText(
       find.byType(TextField).last,
       'Sample delivery address',
     );
-    await tester.ensureVisible(find.text('অর্ডার করুন · Place order'));
-    await tester.tap(find.text('অর্ডার করুন · Place order'));
+    await tester.ensureVisible(find.text('অর্ডার করুন'));
+    await tester.tap(find.text('অর্ডার করুন'));
     await tester.pumpAndSettle();
 
     expect(service.createdOrder?['pharmacy_id'], 'pharmacy-1');
@@ -1008,7 +1006,7 @@ void main() {
       ),
     );
 
-    expect(find.text('ডাক্তার ও বুকিং / Doctor & booking'), findsOneWidget);
+    expect(find.text('ডাক্তার ও বুকিং'), findsOneWidget);
     expect(find.text('বুকিং করুন'), findsOneWidget);
   });
 
@@ -1029,7 +1027,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('পেমেন্ট সফল'), findsOneWidget);
-    expect(find.text('DEMO · No real money was charged.'), findsOneWidget);
+    expect(find.textContaining('কোনো আসল টাকা নেওয়া হয়নি'), findsOneWidget);
   });
 
   testWidgets('Login role and email form builds with a mocked auth service',
@@ -1043,8 +1041,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ডেমো নির্বাচন'), findsOneWidget);
-    expect(find.text('ইমেইল দিয়ে প্রবেশ করুন'),
-        findsOneWidget);
+    expect(find.text('ইমেইল দিয়ে প্রবেশ করুন'), findsOneWidget);
     expect(find.textContaining('Google দিয়ে এগিয়ে যান'), findsNothing);
   });
 
@@ -1080,7 +1077,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('প্রোফাইল সম্পাদনা / Edit profile'), findsOneWidget);
+    expect(find.text('প্রোফাইল সম্পাদনা'), findsOneWidget);
   });
 
   testWidgets('Settings language toggle changes language immediately',
@@ -1111,7 +1108,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Call 999'), findsOneWidget);
+    expect(find.text('৯৯৯-এ কল করুন'), findsOneWidget);
     expect(find.text('কোন SOS অ্যালার্ট নেই'), findsOneWidget);
   });
 
@@ -1128,7 +1125,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('রক্তের অনুরোধ'), findsWidgets);
-    await tester.enterText(find.byType(TextField).at(2), 'Sample location');
+    await tester.enterText(find.byType(TextField).at(2), 'নমুনা অবস্থান');
     await tester.enterText(find.byType(TextField).at(3), 'Sample hospital');
     await tester.drag(find.byType(ListView).first, const Offset(0, -240));
     await tester.pumpAndSettle();
@@ -1154,8 +1151,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('স্টক ড্যাশবোর্ড / Pharmacy stock'), findsOneWidget);
-    expect(find.text('No inventory data found'), findsOneWidget);
+    expect(find.text('স্টক ড্যাশবোর্ড'), findsOneWidget);
+    expect(find.text('কোনো স্টক তথ্য পাওয়া যায়নি'), findsOneWidget);
   });
 
   testWidgets('Shared error state exposes a working retry action',
@@ -1175,7 +1172,7 @@ void main() {
     );
 
     expect(find.text('সংযোগ পরীক্ষা করে আবার চেষ্টা করুন'), findsOneWidget);
-    await tester.tap(find.text('আবার চেষ্টা করুন / Retry'));
+    await tester.tap(find.text('আবার চেষ্টা করুন'));
     expect(retried, isTrue);
   });
 
@@ -1210,7 +1207,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('register.role.pharmacy_owner')));
+    await tester
+        .tap(find.byKey(const ValueKey('register.role.pharmacy_owner')));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextFormField).at(0), 'Owner Name');
@@ -1218,9 +1216,10 @@ void main() {
         find.byType(TextFormField).at(1), 'owner@example.com');
     await tester.enterText(find.byType(TextFormField).at(2), '01712345678');
     await tester.enterText(find.byType(TextFormField).at(3), 'password123');
-    final registerBtn = find.widgetWithText(ElevatedButton, 'Register').evaluate().isNotEmpty
-        ? find.widgetWithText(ElevatedButton, 'Register')
-        : find.widgetWithText(ElevatedButton, 'নিবন্ধন করুন');
+    final registerBtn =
+        find.widgetWithText(ElevatedButton, 'Register').evaluate().isNotEmpty
+            ? find.widgetWithText(ElevatedButton, 'Register')
+            : find.widgetWithText(ElevatedButton, 'নিবন্ধন করুন');
     await tester.ensureVisible(registerBtn);
     await tester.tap(registerBtn);
     await tester.pumpAndSettle();
@@ -1251,9 +1250,10 @@ void main() {
     await tester.enterText(
         find.byType(TextFormField).at(0), 'owner@example.com');
     await tester.enterText(find.byType(TextFormField).at(1), 'secret123');
-    final loginBtn = find.widgetWithText(ElevatedButton, 'Login').evaluate().isNotEmpty
-        ? find.widgetWithText(ElevatedButton, 'Login')
-        : find.widgetWithText(ElevatedButton, 'লগইন করুন');
+    final loginBtn =
+        find.widgetWithText(ElevatedButton, 'Login').evaluate().isNotEmpty
+            ? find.widgetWithText(ElevatedButton, 'Login')
+            : find.widgetWithText(ElevatedButton, 'লগইন করুন');
     await tester.ensureVisible(loginBtn);
     await tester.tap(loginBtn);
     await tester.pump();
@@ -1289,7 +1289,8 @@ void main() {
     expect(passwordFieldAfter.obscureText, isFalse);
   });
 
-  testWidgets('NearbyPharmaciesScreen exposes Locate Me and Share Location actions',
+  testWidgets(
+      'NearbyPharmaciesScreen exposes Locate Me and Share Location actions',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -1304,9 +1305,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Locate Me / আমার অবস্থান'), findsOneWidget);
-    expect(find.text('Share Location / লোকেশন শেয়ার'), findsOneWidget);
-    expect(find.text('Search this area / রিফ্রেশ'), findsOneWidget);
+    expect(find.text('আমার অবস্থান'), findsOneWidget);
+    expect(find.text('লোকেশন শেয়ার'), findsOneWidget);
+    expect(find.text('এই এলাকায় খুঁজুন'), findsOneWidget);
   });
 
   testWidgets(
@@ -1339,12 +1340,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Could not load nearby pharmacies'),
-        findsNothing);
+    expect(find.textContaining('কাছের ফার্মেসি লোড করা যায়নি'), findsNothing);
     expect(find.byKey(const ValueKey('nearby-pharmacies-map')), findsOneWidget);
-    expect(find.textContaining('Mirpur Road, Section 1, Dhaka'), findsOneWidget);
+    expect(
+        find.textContaining('Mirpur Road, Section 1, Dhaka'), findsOneWidget);
 
-    final showRouteButton = find.text('রাস্তা দেখুন · Show Route').first;
+    final showRouteButton = find.text('রাস্তা দেখুন').first;
     await tester.scrollUntilVisible(
       showRouteButton,
       200,
@@ -1361,7 +1362,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('nearby-route-banner')), findsOneWidget);
-    expect(find.textContaining('1.4 km · ~6 mins'), findsOneWidget);
+    expect(find.textContaining('1.4 কিমি · ~6 মিনিট'), findsOneWidget);
     expect(find.byType(PolylineLayer), findsOneWidget);
   });
 
@@ -1388,11 +1389,13 @@ void main() {
     expect(find.text('Rahim Mia'), findsOneWidget);
     expect(find.text('High fever & body ache'), findsOneWidget);
 
-    await tester.tap(find.text('গ্রহণ / Accept'));
+    await tester.ensureVisible(find.text('গ্রহণ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('গ্রহণ'));
     await tester.pumpAndSettle();
     expect(clinicalService.updatedStatuses, ['appt-1:confirmed']);
 
-    await tester.tap(find.text('Write E-Prescription / প্রেসক্রিপশন লিখুন'));
+    await tester.tap(find.text('প্রেসক্রিপশন লিখুন'));
     await tester.pumpAndSettle();
 
     expect(find.byType(IssuePrescriptionScreen), findsOneWidget);
@@ -1419,21 +1422,23 @@ void main() {
         )
         .first;
     final dosageChip = find.text('1+0+0');
-    await tester.scrollUntilVisible(dosageChip, 200, scrollable: scrollableFinder);
+    await tester.scrollUntilVisible(dosageChip, 200,
+        scrollable: scrollableFinder);
     await tester.ensureVisible(dosageChip);
     await tester.pumpAndSettle();
     await tester.tap(dosageChip);
     await tester.pumpAndSettle();
 
-    final durationChip = find.text('7 days');
-    await tester.scrollUntilVisible(durationChip, 200, scrollable: scrollableFinder);
+    final durationChip = find.text('7 দিন');
+    await tester.scrollUntilVisible(durationChip, 200,
+        scrollable: scrollableFinder);
     await tester.ensureVisible(durationChip);
     await tester.pumpAndSettle();
     await tester.tap(durationChip);
     await tester.pumpAndSettle();
 
     final submitFinder = find.text(
-      'ডিজিটাল প্রেসক্রিপশন জারি করুন · Issue Prescription',
+      'ডিজিটাল প্রেসক্রিপশন জারি করুন',
     );
     await tester.scrollUntilVisible(
       submitFinder,
@@ -1446,8 +1451,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(clinicalService.lastIssuedPayload?['appointment_id'], 'appt-1');
-    final items =
-        clinicalService.lastIssuedPayload?['items'] as List<Map<String, dynamic>>?;
+    final items = clinicalService.lastIssuedPayload?['items']
+        as List<Map<String, dynamic>>?;
     expect(items, isNotNull);
     expect(items!.first['dosage_schedule'], '1+0+0');
     expect(items.first['duration_days'], 7);

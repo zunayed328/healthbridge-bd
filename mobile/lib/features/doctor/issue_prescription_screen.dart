@@ -11,6 +11,7 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/app_locale_toggle.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
+import '../../shared/localization/tr.dart';
 
 class IssuePrescriptionScreen extends StatefulWidget {
   final ClinicalService? clinicalService;
@@ -114,7 +115,7 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
         () => _error = ApiErrorMessage.clean(
           error,
           fallback: _text(
-            'ওষুধ খোঁজা যায়নি · Could not search medicine catalog',
+            'ওষুধ খোঁজা যায়নি',
             'Could not search medicine catalog',
           ),
         ),
@@ -176,16 +177,31 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
 
     final rawIdentifier = _patientController.text.trim();
     final isEmail = rawIdentifier.contains('@');
+    if (rawIdentifier.isEmpty) {
+      setState(
+        () => _error = _text(
+          'রোগীর নিবন্ধিত ইমেইল দিন।',
+          'Enter the registered email of the patient.',
+        ),
+      );
+      return;
+    }
+    // If the doctor typed someone else, the appointment's patient ID must not
+    // be sent along with it.
+    final unchanged = rawIdentifier == widget.patientEmail?.trim() ||
+        rawIdentifier == widget.patientId?.trim();
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
       final prescription = await _clinical.issueClinicalPrescription(
-        patientId: !isEmail && rawIdentifier.isNotEmpty
+        patientId: unchanged && widget.patientId != null
+            ? widget.patientId
+            : (isEmail ? null : rawIdentifier),
+        patientEmail: isEmail
             ? rawIdentifier
-            : widget.patientId,
-        patientEmail: isEmail ? rawIdentifier : widget.patientEmail,
+            : (unchanged ? widget.patientEmail : null),
         patientName: _patientNameController.text.trim().isEmpty
             ? widget.patientName
             : _patientNameController.text.trim(),
@@ -202,7 +218,7 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'ই-প্রেসক্রিপশন তৈরি হয়েছে · ${prescription['prescription_number']}',
+            tr('ই-প্রেসক্রিপশন তৈরি হয়েছে · ${prescription['prescription_number']}', 'E-prescription created · ${prescription['prescription_number']}'),
           ),
         ),
       );
@@ -300,7 +316,7 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _text('রোগীর তথ্য · Patient Details', 'Patient Details'),
+                    _text('রোগীর তথ্য', 'Patient Details'),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -309,7 +325,7 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
                   TextField(
                     controller: _patientNameController,
                     decoration: InputDecoration(
-                      labelText: _text('রোগীর নাম · Patient name', 'Patient name'),
+                      labelText: _text('রোগীর নাম', 'Patient name'),
                       prefixIcon: const Icon(Icons.person_outline),
                     ),
                   ),
@@ -318,7 +334,7 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
                     controller: _patientController,
                     decoration: InputDecoration(
                       labelText: _text(
-                        'রোগীর ইমেইল বা আইডি · Patient email or ID',
+                        'রোগীর ইমেইল বা আইডি',
                         'Patient email or account ID',
                       ),
                       prefixIcon: const Icon(Icons.alternate_email_rounded),
@@ -329,7 +345,7 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
                     controller: _diagnosisController,
                     decoration: InputDecoration(
                       labelText: _text(
-                        'রোগ নির্ণয় / উপসর্গ · Clinical diagnosis',
+                        'রোগ নির্ণয় / উপসর্গ',
                         'Clinical diagnosis / symptoms',
                       ),
                       prefixIcon: const Icon(Icons.monitor_heart_outlined),
@@ -347,7 +363,7 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
                 children: [
                   Text(
                     _text(
-                      'ওষুধ খুঁজুন ও যোগ করুন · Medicine Catalog Search',
+                      'ওষুধ খুঁজুন ও যোগ করুন',
                       'Medicine Catalog Autocomplete',
                     ),
                     style: theme.textTheme.titleSmall?.copyWith(
@@ -478,7 +494,7 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
                           children: [
                             for (final meal in mealOptions)
                               ChoiceChip(
-                                label: Text(meal),
+                                label: Text(serverText(meal)),
                                 selected: selection.mealTiming == meal,
                                 onSelected: (_) => setState(
                                   () => selection.mealTiming = meal,
@@ -493,7 +509,7 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
                           children: [
                             for (final days in durationOptions)
                               ChoiceChip(
-                                label: Text('$days days'),
+                                label: Text(tr('$days দিন', '$days days')),
                                 selected:
                                     selection.duration.text.trim() == '$days',
                                 onSelected: (_) => setState(
@@ -523,7 +539,7 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
                                 controller: selection.duration,
                                 keyboardType: TextInputType.number,
                                 decoration: InputDecoration(
-                                  labelText: _text('দিন · Days', 'Days'),
+                                  labelText: _text('দিন', 'Days'),
                                 ),
                               ),
                             ),
@@ -543,7 +559,7 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
                 maxLines: 3,
                 decoration: InputDecoration(
                   labelText: _text(
-                    'পরামর্শ ও ফলো-আপ · Follow-up advice',
+                    'পরামর্শ ও ফলো-আপ',
                     'Follow-up advice (optional)',
                   ),
                   hintText: _text(
@@ -572,7 +588,7 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
                   : const Icon(Icons.check_circle_outline),
               label: Text(
                 _text(
-                  'ডিজিটাল প্রেসক্রিপশন জারি করুন · Issue Prescription',
+                  'ডিজিটাল প্রেসক্রিপশন জারি করুন',
                   'Issue digital prescription',
                 ),
               ),

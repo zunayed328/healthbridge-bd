@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'api_service.dart';
 import '../constants/api_constants.dart';
+import '../../shared/localization/tr.dart';
 
 class TriageResult {
   final String triageCategory;
@@ -50,8 +51,9 @@ class TriageService {
         data: {'symptom_text': symptomText},
       );
       return TriageResult.fromJson(response.data);
-    } on DioException catch (error) {
-      throw Exception('Could not analyze symptoms: ${error.message}');
+    } on DioException {
+      throw Exception(tr('উপসর্গ যাচাই করা যায়নি। জরুরি হলে ৯৯৯-এ কল করুন।',
+          'Could not check the symptoms. In an emergency call 999.'));
     }
   }
 }

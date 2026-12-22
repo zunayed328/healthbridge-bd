@@ -7,6 +7,7 @@ from sqlalchemy import cast, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
+from app.api.v1.doctors import doctor_is_approved
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.clinical import (
@@ -32,6 +33,7 @@ def _prescription_payload(prescription: Prescription) -> dict:
         "created_at": prescription.created_at.isoformat()
         if prescription.created_at
         else None,
+        "diagnosis": getattr(prescription, "diagnosis", None),
         "advice": prescription.advice,
         "items": [
             {
@@ -62,7 +64,7 @@ async def create_prescription(
     )
     if profile is None:
         raise HTTPException(status_code=409, detail="Complete your doctor profile first")
-    if profile.verification_status != "admin_approved":
+    if not doctor_is_approved(profile):
         raise HTTPException(
             status_code=403,
             detail="Prescription issuing is disabled until admin review is approved",

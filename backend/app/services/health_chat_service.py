@@ -1,3 +1,4 @@
+import logging
 import re
 from typing import Any
 
@@ -9,7 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.design_batch2 import DemoDoctor
 from app.models.medicine import MedicineCatalog
-from app.services.triage_service import _rule_assessment, home_first_aid_guidance
+from app.services.triage_service import (
+    _rule_assessment,
+    contains_term,
+    home_first_aid_guidance,
+    normalize_text,
+)
+
+logger = logging.getLogger(__name__)
 
 DISCLAIMER = "এটি ডাক্তারের বিকল্প নয়। This is not a substitute for a doctor."
 
@@ -34,27 +42,11 @@ _STOP_WORDS = {
 
 
 def _triage(message: str) -> tuple[str, bool, str | None]:
-    normalized = message.casefold()
-    immediate_breathing_emergency_terms = (
-        "শ্বাস বন্ধ",
-        "শ্বাস নিচ্ছে না",
-        "শ্বাস নিতে পারছে না",
-        "শ্বাস নিতে কষ্ট",
-        "difficulty breathing",
-        "not breathing",
-        "cannot breathe",
-        "can't breathe",
-    )
-    if any(term in normalized for term in immediate_breathing_emergency_terms):
-        return (
-            "emergency",
-            True,
-            "Call 999 or go to the nearest emergency department immediately.",
-        )
+    normalized = normalize_text(message)
     emergency = _rule_assessment(message)
     if emergency:
         return "emergency", True, emergency["action"]
-    if any(term in normalized for term in _URGENT_TERMS):
+    if contains_term(normalized, _URGENT_TERMS):
         return "urgent", False, (
             "Arrange prompt clinical assessment today; if breathing worsens or "
             "the person becomes confused or unresponsive, call 999."
@@ -66,7 +58,7 @@ def _triage(message: str) -> tuple[str, bool, str | None]:
         "fever", "pain", "cough", "cold", "sore throat", "acidity", "gas",
         "heartburn", "headache", "dehydration", "vomit", "diarrhea", "symptom",
     )
-    if any(term in normalized for term in symptom_terms):
+    if contains_term(normalized, symptom_terms):
         return "routine_review", False, (
             "A clinician can assess persistent or worsening symptoms. "
             "Share when they started and how severe they are."
@@ -126,7 +118,7 @@ async def _find_doctors(
     specialty: str | None,
     db: AsyncSession,
 ) -> list[dict[str, Any]]:
-    query = select(DemoDoctor)
+    query = select(DemoDoctor).where(DemoDoctor.is_listed.is_(True))
     if specialty:
         choices = [
             item.strip()
@@ -136,7 +128,7 @@ async def _find_doctors(
         query = query.where(
             or_(*(DemoDoctor.specialty.ilike(f"%{item}%") for item in choices))
         )
-    doctors = (await db.execute(query.order_by(DemoDoctor.fee.asc()).limit(3))).scalars().all()
+    doctors = (await db.execute(query.order_by(DemoDoctor.doctor_profile_id.is_(None), DemoDoctor.fee.asc()).limit(3))).scalars().all()
     return [
         {
             "id": str(doctor.id),
@@ -144,7 +136,11 @@ async def _find_doctors(
             "specialty": doctor.specialty,
             "hospital": doctor.hospital,
             "consultation_fee": doctor.fee,
-            "data_label": "Sample data",
+            "data_label": (
+                "Sample data"
+                if getattr(doctor, "doctor_profile_id", None) is None
+                else "Reviewed by a HealthBridge admin"
+            ),
         }
         for doctor in doctors
     ]
@@ -244,7 +240,7 @@ async def _gemini_answer(
         f"User message: {message}"
     )
     try:
-        async with httpx.AsyncClient(timeout=10) as client:
+        async with httpx.AsyncClient(timeout=8) as client:
             response = await client.post(
                 "https://generativelanguage.googleapis.com/v1beta/"
                 f"models/{settings.GEMINI_MODEL}:generateContent",
@@ -293,7 +289,16 @@ async def answer_health_chat(message: str, db: AsyncSession) -> dict:
             message, triage_category, emergency, matched_medicines
         )
     elif settings.GEMINI_API_KEY:
-        answer = await _gemini_answer(message, matched_medicines, triage_category)
+        try:
+            answer = await _gemini_answer(
+                message, matched_medicines, triage_category
+            )
+        except HTTPException as error:
+            # The rule-based answer is still useful when the AI service is down.
+            logger.warning("Health chat used its fallback: %s", error.detail)
+            answer = _fallback_answer(
+                message, triage_category, emergency, matched_medicines
+            )
     else:
         answer = _fallback_answer(
             message, triage_category, emergency, matched_medicines

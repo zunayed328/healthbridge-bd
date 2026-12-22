@@ -4,8 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../features/reminders/medicine_reminder_service.dart';
 import '../constants/api_constants.dart';
+import '../utils/api_error_message.dart';
 import 'api_service.dart';
+import 'health_chat_service.dart';
+import 'medicine_cart_service.dart';
+import '../../shared/localization/tr.dart';
 
 class AuthService {
   static const String _tokenKey = 'auth_token';
@@ -49,7 +54,7 @@ class AuthService {
       final token = data['access_token'] as String?;
 
       if (token == null || token.isEmpty) {
-        throw Exception('Login response did not include an access token.');
+        throw Exception(tr('প্রবেশ করা যায়নি। আবার চেষ্টা করুন।', 'Login response did not include an access token.'));
       }
 
       await saveToken(token);
@@ -60,10 +65,12 @@ class AuthService {
       }
       return token;
     } on DioException catch (error) {
-      final detail = error.response?.data is Map<String, dynamic>
-          ? (error.response?.data['detail'] as String?)
-          : null;
-      throw Exception(detail ?? 'Login failed: ${error.message}');
+      throw Exception(
+        ApiErrorMessage.fromDio(
+          error,
+          fallback: tr('প্রবেশ করা যায়নি। আবার চেষ্টা করুন।', 'Could not sign in. Please try again.'),
+        ),
+      );
     }
   }
 
@@ -74,8 +81,7 @@ class AuthService {
     final phone = value.trim();
     if (!_bangladeshPhonePattern.hasMatch(phone)) {
       throw Exception(
-        'বাংলাদেশের বৈধ মোবাইল নম্বর দিন / '
-        'Enter a valid Bangladesh mobile number',
+        tr('বাংলাদেশের বৈধ মোবাইল নম্বর দিন', 'Enter a valid Bangladesh mobile number'),
       );
     }
     if (phone.startsWith('+8801')) return phone;
@@ -103,10 +109,12 @@ class AuthService {
       );
       return Map<String, dynamic>.from(response.data as Map);
     } on DioException catch (error) {
-      final detail = error.response?.data is Map<String, dynamic>
-          ? (error.response?.data['detail'] as String?)
-          : null;
-      throw Exception(detail ?? 'Registration failed: ${error.message}');
+      throw Exception(
+        ApiErrorMessage.fromDio(
+          error,
+          fallback: tr('নিবন্ধন করা যায়নি। আবার চেষ্টা করুন।', 'Could not register. Please try again.'),
+        ),
+      );
     }
   }
 
@@ -132,6 +140,16 @@ class AuthService {
     await preferences.remove(_roleKey);
     _api.clearAuthToken();
     profile.value = null;
+    // The next person to sign in on this phone must not see this cart.
+    await medicineCartService.clear();
+    // Nor inherit the choice to send chats to the AI service.
+    await preferences.remove(HealthChatService.consentKey);
+    // Nor be reminded of someone else's medicines.
+    try {
+      await MedicineReminderService.instance.clearAll();
+    } catch (error) {
+      debugPrint('Reminders could not be cleared: $error');
+    }
   }
 
   Future<void> _cacheUser(Map<String, dynamic> user) async {
@@ -243,9 +261,13 @@ class AuthService {
 
   Future<void> changePassword(
       String currentPassword, String newPassword) async {
-    await _api.dio.post('/auth/change-password', data: {
+    final response = await _api.dio.post('/auth/change-password', data: {
       'current_password': currentPassword,
       'new_password': newPassword,
     });
+    // Changing the password ends every session, so continue with the new token.
+    final data = response.data;
+    final token = data is Map ? data['access_token']?.toString() : null;
+    if (token != null && token.isNotEmpty) await saveToken(token);
   }
 }

@@ -11,6 +11,7 @@ import '../../shared/widgets/responsive_layout.dart';
 import '../../core/services/demo_service.dart';
 import '../cart/medicine_cart_screen.dart';
 import 'medicine_details_screen.dart';
+import '../../shared/localization/tr.dart';
 
 class MedicineFinderScreen extends StatefulWidget {
   final MedicineService? medicineService;
@@ -42,12 +43,6 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
   String? _error;
   bool _hasSearched = false;
 
-  String get _catalogDataLabel {
-    if (_medicines.isEmpty) return 'নমুনা ডেটা · Sample data';
-    final labels = _medicines.map((medicine) => medicine.dataLabel).toSet();
-    return labels.length == 1 ? labels.single : 'Catalog data; source varies';
-  }
-
   Future<void> _search(String query) async {
     if (query.trim().isEmpty) return;
     setState(() {
@@ -65,7 +60,7 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = 'Could not connect to server. Make sure backend is running.';
+        _error = tr('সার্ভারে সংযোগ করা যায়নি। আবার চেষ্টা করুন।', 'Could not connect to the server. Please try again.');
         _isLoading = false;
       });
     }
@@ -76,8 +71,8 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
       final price = medicine.mrp;
       if (price == null || price <= 0) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('দাম পাওয়া যায়নি · Price unavailable'),
+          SnackBar(
+            content: Text(tr('দাম পাওয়া যায়নি', 'Price unavailable')),
           ),
         );
         return;
@@ -89,14 +84,14 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('কার্টে যোগ হয়েছে · Added to cart')),
+        SnackBar(content: Text(tr('কার্টে যোগ হয়েছে', 'Added to cart'))),
       );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'অর্ডার তৈরি করা যায়নি · Could not create order: $error',
+            tr('অর্ডার তৈরি করা যায়নি', 'Could not create the order'),
           ),
         ),
       );
@@ -116,14 +111,14 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
         title: Text(
-          'ওষুধ খুঁজুন / Medicine finder',
+          tr('ওষুধ খুঁজুন', 'Medicine finder'),
           style: theme.textTheme.titleLarge,
         ),
         actions: [
           AnimatedBuilder(
             animation: medicineCartService,
             builder: (context, _) => IconButton(
-              tooltip: 'কার্ট / Cart',
+              tooltip: tr('কার্ট', 'Cart'),
               icon: Badge(
                 label: Text('${medicineCartService.itemCount}'),
                 isLabelVisible: medicineCartService.itemCount > 0,
@@ -162,8 +157,6 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
   Widget _buildSearchHeader() {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final isSampleLabel = _catalogDataLabel == 'Sample data' ||
-        _catalogDataLabel == 'নমুনা ডেটা · Sample data';
 
     return GlassCard(
       padding: const EdgeInsets.all(12),
@@ -186,18 +179,18 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
               onSubmitted: _search,
               decoration: InputDecoration(
                 filled: false,
-                hintText: 'Search medicine (e.g. Napa, Paracetamol)...',
+                hintText: tr('ওষুধ খুঁজুন (যেমন Napa, Paracetamol)...', 'Search medicine (e.g. Napa, Paracetamol)...'),
                 hintStyle: theme.textTheme.bodyMedium?.copyWith(
                   color: AppColors.textHint,
                 ),
-                prefixIcon: const Icon(
+                prefixIcon: Icon(
                   Icons.search_rounded,
-                  color: AppColors.primaryTeal,
+                  color: AppColors.accentOn(context),
                 ),
                 suffixIcon: IconButton(
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.arrow_forward_rounded,
-                    color: AppColors.primaryTeal,
+                    color: AppColors.accentOn(context),
                   ),
                   onPressed: () => _search(_searchController.text),
                 ),
@@ -214,20 +207,9 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
           const SizedBox(height: 10),
           Row(
             children: [
-              Tooltip(
-                message: _catalogDataLabel,
-                child: StatusPillBadge(
-                  label: isSampleLabel
-                      ? 'নমুনা ডেটা · Sample data'
-                      : 'ডেটার উৎস যাচাই হয়নি / Source not verified',
-                  type: StatusPillType.pending,
-                  compact: true,
-                ),
-              ),
-              const Spacer(),
               if (_hasSearched && !_isLoading && _error == null)
                 StatusPillBadge.inStock(
-                  label: '${_medicines.length} টি ফলাফল',
+                  label: tr('${_medicines.length}টি ফলাফল', '${_medicines.length} results'),
                   compact: true,
                 ),
             ],
@@ -238,12 +220,12 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
   }
 
   Widget _buildSavingsBanner() {
-    return const GlassNotificationBanner.info(
+    return GlassNotificationBanner.info(
       icon: Icons.savings_outlined,
-      title: 'সাশ্রয়ী জেনেরিক তুলনা · Generic Savings',
+      title: tr('সাশ্রয়ী জেনেরিক তুলনা', 'Generic Savings'),
       message:
-          'যেকোনো ওষুধে ট্যাপ করে কাছাকাছি ফার্মেসির স্টক (In Stock / Low Stock) ও একই জেনেরিকের সাশ্রয়ী বিকল্প দেখুন।',
-      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          tr('যেকোনো ওষুধে ট্যাপ করে কাছের ফার্মেসির স্টক ও একই জেনেরিকের সাশ্রয়ী বিকল্প দেখুন।', 'Tap a medicine to see stock at nearby pharmacies and cheaper medicines with the same generic.'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     );
   }
 
@@ -261,25 +243,25 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryTealLight,
+                  color: AppColors.tealTintOn(context),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.medication_outlined,
                   size: 34,
-                  color: AppColors.primaryTeal,
+                  color: AppColors.accentOn(context),
                 ),
               ),
               const SizedBox(height: 14),
               Text(
-                'Search for medicines',
+                tr('ওষুধ খুঁজুন', 'Search for medicines'),
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                'Try searching "Napa" or "Paracetamol"',
+                tr('"Napa" বা "Paracetamol" লিখে খুঁজে দেখুন', 'Try searching "Napa" or "Paracetamol"'),
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -293,7 +275,7 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
       error: _error,
       isEmpty: !_isLoading && _error == null && _medicines.isEmpty,
       onRetry: () => _search(_searchController.text),
-      emptyMessage: 'No medicines found',
+      emptyMessage: tr('কোনো ওষুধ পাওয়া যায়নি', 'No medicines found'),
       child: ListView.separated(
         itemCount: _medicines.length,
         separatorBuilder: (_, __) => const SizedBox(height: 10),
@@ -338,8 +320,8 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
                 height: 48,
                 decoration: BoxDecoration(
                   color: medicine.requiresPrescription
-                      ? AppColors.warningLight
-                      : AppColors.primaryTealLight,
+                      ? AppColors.warningOn(context)
+                      : AppColors.tealTintOn(context),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
@@ -380,24 +362,24 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
                       runSpacing: 4,
                       children: [
                         if (hasPrice)
-                          const StatusPillBadge.inStock(
-                            label: 'In Stock',
+                          StatusPillBadge.inStock(
+                            label: tr('মজুত আছে', 'In Stock'),
                             compact: true,
                           )
                         else
-                          const StatusPillBadge.outOfStock(
-                            label: 'Out of Stock',
+                          StatusPillBadge.outOfStock(
+                            label: tr('মজুত নেই', 'Out of Stock'),
                             compact: true,
                           ),
                         if (medicine.genericName.trim().isNotEmpty)
-                          const StatusPillBadge.verified(
-                            label: 'Generic Savings',
+                          StatusPillBadge.verified(
+                            label: tr('সাশ্রয়ী জেনেরিক', 'Generic Savings'),
                             icon: Icons.auto_awesome_rounded,
                             compact: true,
                           ),
                         if (medicine.requiresPrescription)
-                          const StatusPillBadge.lowStock(
-                            label: 'Rx · Low Stock Check',
+                          StatusPillBadge.lowStock(
+                            label: tr('প্রেসক্রিপশন লাগবে', 'Prescription needed'),
                             compact: true,
                           ),
                       ],
@@ -429,7 +411,7 @@ class _MedicineFinderScreenState extends State<MedicineFinderScreen> {
                         minimumSize: const Size(84, 40),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                       ),
-                      child: const Text('যোগ'),
+                      child: Text(tr('যোগ', 'Add')),
                     ),
                   ),
                 ],

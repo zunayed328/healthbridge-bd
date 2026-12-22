@@ -7,6 +7,7 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
 import '../reminders/medicine_reminder_screen.dart';
+import '../../shared/localization/tr.dart';
 
 class PrescriptionsScreen extends StatefulWidget {
   final ClinicalService? service;
@@ -45,7 +46,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
       setState(() => _prescriptions = rows);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = 'Could not load prescriptions: $error');
+      setState(() => _error = tr('প্রেসক্রিপশন লোড করা যায়নি', 'Could not load prescriptions'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -72,10 +73,10 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           leading: const HealthBridgeBackButton(),
-          title: const Text('ই-প্রেসক্রিপশন / E-Prescriptions'),
+          title: Text(tr('ই-প্রেসক্রিপশন', 'E-Prescriptions')),
           actions: [
             IconButton(
-              tooltip: 'ওষুধের রিমাইন্ডার / Medicine reminders',
+              tooltip: tr('ওষুধের রিমাইন্ডার', 'Medicine reminders'),
               icon: const Icon(Icons.alarm_outlined),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -105,7 +106,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                               const SizedBox(height: 8),
                               TextButton(
                                 onPressed: _load,
-                                child: const Text('Retry'),
+                                child: Text(tr('আবার চেষ্টা করুন', 'Retry')),
                               ),
                             ],
                           ),
@@ -113,13 +114,13 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                       ),
                     )
                   : _prescriptions.isEmpty
-                      ? const Center(
+                      ? Center(
                           child: GlassCard(
-                            padding: EdgeInsets.symmetric(
+                            padding: const EdgeInsets.symmetric(
                               horizontal: 24,
                               vertical: 20,
                             ),
-                            child: Text('No prescriptions yet'),
+                            child: Text(tr('এখনও কোনো প্রেসক্রিপশন নেই', 'No prescriptions yet')),
                           ),
                         )
                       : ListView.builder(
@@ -134,89 +135,57 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                               child: GlassCard(
                                 padding: EdgeInsets.zero,
                                 borderRadius: 20,
-                                child: ExpansionTile(
-                                  leading: Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      color: AppColors.primaryTealLight,
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: const Icon(
+                                child: ListTile(
+                                  key: ValueKey(
+                                    'prescription-${prescription['id']}',
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 8,
+                                  ),
+                                  leading: CircleAvatar(
+                                    backgroundColor: AppColors.primaryTeal
+                                        .withValues(alpha: 0.16),
+                                    child: Icon(
                                       Icons.medical_information_outlined,
-                                      color: AppColors.primaryTeal,
+                                      color: AppColors.accentOn(context),
                                     ),
                                   ),
-                                  title: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          prescription['prescription_number']
-                                                  ?.toString() ??
-                                              'E-Prescription',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleSmall
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                        ),
-                                      ),
-                                      const StatusPillBadge.verified(
-                                        compact: true,
-                                      ),
-                                    ],
+                                  title: Text(
+                                    prescription['prescription_number']
+                                            ?.toString() ??
+                                        tr('ই-প্রেসক্রিপশন', 'E-Prescription'),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.inkOn(context),
+                                    ),
                                   ),
                                   subtitle: Text(
-                                    'Doctor: ${prescription['doctor_name'] ?? 'Not listed'}',
+                                    [
+                                      _doctorLine(prescription),
+                                      tr(
+                                        '${items.length}টি ওষুধ',
+                                        items.length == 1
+                                            ? '1 medicine'
+                                            : '${items.length} medicines',
+                                      ),
+                                      if (_day(prescription).isNotEmpty)
+                                        _day(prescription),
+                                    ].join(' · '),
+                                    style: TextStyle(
+                                      color: AppColors.mutedOn(context),
+                                    ),
                                   ),
-                                  children: [
-                                    for (final rawItem in items)
-                                      ListTile(
-                                        leading: const Icon(
-                                          Icons.medication_rounded,
-                                          color: AppColors.primaryTeal,
-                                        ),
-                                        title: Text(
-                                          rawItem['brand_name']?.toString() ??
-                                              '',
-                                        ),
-                                        subtitle: Text(
-                                          '${rawItem['generic_name'] ?? ''}\n'
-                                          '${rawItem['dosage_schedule'] ?? ''} · '
-                                          '${rawItem['duration_days'] ?? ''} days',
-                                        ),
-                                      ),
-                                    if (prescription['advice'] != null)
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 6,
-                                        ),
-                                        child: GlassNotificationBanner.info(
-                                          message:
-                                              'Advice: ${prescription['advice']}',
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 8,
-                                          ),
-                                        ),
-                                      ),
-                                    Padding(
-                                      padding: const EdgeInsets.all(14),
-                                      child: SizedBox(
-                                        width: double.infinity,
-                                        child: FilledButton.icon(
-                                          onPressed: () =>
-                                              _findStock(prescription),
-                                          icon: const Icon(Icons.local_pharmacy),
-                                          label: const Text(
-                                            'Order All Prescribed Medicines · Find nearby stock',
-                                          ),
-                                        ),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => PrescriptionDetailScreen(
+                                        prescription: prescription,
+                                        onFindStock: () =>
+                                            _findStock(prescription),
                                       ),
                                     ),
-                                  ],
+                                  ),
                                 ),
                               ),
                             );
@@ -224,6 +193,192 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                         ),
         ),
       );
+}
+
+String _doctorLine(Map<String, dynamic> prescription) {
+  final name = serverText(prescription['doctor_name']);
+  return tr(
+    'ডাক্তার: ${name.isEmpty ? 'উল্লেখ নেই' : name}',
+    'Doctor: ${name.isEmpty ? 'Not listed' : name}',
+  );
+}
+
+String _day(Map<String, dynamic> prescription) {
+  final issued = prescription['created_at']?.toString() ?? '';
+  return issued.length < 10 ? '' : issued.substring(0, 10);
+}
+
+/// Everything the doctor wrote on one prescription.
+class PrescriptionDetailScreen extends StatelessWidget {
+  final Map<String, dynamic> prescription;
+  final VoidCallback onFindStock;
+
+  const PrescriptionDetailScreen({
+    super.key,
+    required this.prescription,
+    required this.onFindStock,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final items = (prescription['items'] as List? ?? []).whereType<Map>();
+    final diagnosis = writtenText(prescription['diagnosis']);
+    final advice = writtenText(prescription['advice']);
+    final day = _day(prescription);
+    return Scaffold(
+      appBar: AppBar(
+        leading: const HealthBridgeBackButton(),
+        title: Text(tr('প্রেসক্রিপশনের বিবরণ', 'Prescription details')),
+      ),
+      body: ResponsivePageContainer(
+        maxWidth: 760,
+        child: ListView(
+          key: const ValueKey('prescription-detail'),
+          padding: const EdgeInsets.all(16),
+          children: [
+            GlassCard(
+              padding: const EdgeInsets.all(16),
+              borderRadius: 18,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    prescription['prescription_number']?.toString() ??
+                        tr('ই-প্রেসক্রিপশন', 'E-Prescription'),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.inkOn(context),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  _line(
+                    context,
+                    Icons.person_outline_rounded,
+                    _doctorLine(prescription),
+                  ),
+                  if (day.isNotEmpty)
+                    _line(
+                      context,
+                      Icons.event_outlined,
+                      tr('তারিখ: $day', 'Date: $day'),
+                    ),
+                  if (diagnosis.isNotEmpty)
+                    _line(
+                      context,
+                      Icons.assignment_outlined,
+                      tr(
+                        'ডাক্তারের মন্তব্য: $diagnosis',
+                        "Doctor's note: $diagnosis",
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              tr('ওষুধ', 'Medicines'),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final item in items)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _medicine(context, item),
+              ),
+            if (advice.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              GlassNotificationBanner.info(
+                title: tr('পরামর্শ', 'Advice'),
+                message: advice,
+              ),
+            ],
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: onFindStock,
+              icon: const Icon(Icons.local_pharmacy),
+              label: Text(
+                tr('কাছের ফার্মেসিতে খুঁজুন', 'Find in nearby pharmacies'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _line(BuildContext context, IconData icon, String text) => Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 18, color: AppColors.mutedOn(context)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(color: AppColors.inkOn(context)),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _medicine(BuildContext context, Map item) {
+    final days = item['duration_days'];
+    final generic = item['generic_name']?.toString() ?? '';
+    final schedule = writtenText(item['dosage_schedule']);
+    final instructions = writtenText(item['instructions']);
+    return GlassCard(
+      padding: const EdgeInsets.all(14),
+      borderRadius: 16,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.medication_rounded, color: AppColors.accentOn(context)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item['brand_name']?.toString() ?? tr('ওষুধ', 'Medicine'),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.inkOn(context),
+                  ),
+                ),
+                if (generic.isNotEmpty)
+                  Text(
+                    generic,
+                    style: TextStyle(color: AppColors.mutedOn(context)),
+                  ),
+                const SizedBox(height: 6),
+                Text(
+                  [
+                    if (schedule.isNotEmpty) schedule,
+                    if (days != null) tr('$days দিন', '$days days'),
+                  ].join(' · '),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.accentOn(context),
+                  ),
+                ),
+                if (instructions.isNotEmpty)
+                  Text(
+                    instructions,
+                    style: TextStyle(color: AppColors.inkOn(context)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class PrescriptionStockScreen extends StatefulWidget {
@@ -273,7 +428,7 @@ class _PrescriptionStockScreenState extends State<PrescriptionStockScreen> {
       setState(() => _data = data);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = 'Could not load nearby stock: $error');
+      setState(() => _error = tr('কাছের স্টক লোড করা যায়নি', 'Could not load nearby stock'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -290,7 +445,7 @@ class _PrescriptionStockScreenState extends State<PrescriptionStockScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('নিকটস্থ স্টক / Nearby stock'),
+        title: Text(tr('নিকটস্থ স্টক', 'Nearby stock')),
         actions: [
           IconButton(
             onPressed: _load,
@@ -309,7 +464,10 @@ class _PrescriptionStockScreenState extends State<PrescriptionStockScreen> {
                       GlassNotificationBanner.warning(
                         icon: Icons.location_on_outlined,
                         title: widget.locationLabel,
-                        message: _data?['data_label']?.toString() ?? '',
+                        message: tr(
+                          'মজুত বদলাতে পারে; যাওয়ার আগে ফোন করে নিন।',
+                          'Stock can change; call before you go.',
+                        ),
                       ),
                       const SizedBox(height: 12),
                       for (final rawMedicine in medicines)
@@ -339,9 +497,9 @@ class _PrescriptionStockScreenState extends State<PrescriptionStockScreen> {
                                       children: [
                                         Expanded(
                                           child: Text(
-                                            rawPharmacy['pharmacy_name']
-                                                    ?.toString() ??
-                                                '',
+                                            serverText(
+                                              rawPharmacy['pharmacy_name'],
+                                            ),
                                           ),
                                         ),
                                         const StatusPillBadge.inStock(
@@ -350,12 +508,10 @@ class _PrescriptionStockScreenState extends State<PrescriptionStockScreen> {
                                       ],
                                     ),
                                     subtitle: Text(
-                                      '${rawPharmacy['distance_km']} km · '
-                                      '${rawPharmacy['quantity']} available · '
-                                      '৳${rawPharmacy['price'] ?? 'Ask pharmacy'}',
+                                      tr('${rawPharmacy['distance_km']} কিমি · ${rawPharmacy['quantity']}টি আছে · ৳${rawPharmacy['price'] ?? 'ফার্মেসিতে জানুন'}', '${rawPharmacy['distance_km']} km · ${rawPharmacy['quantity']} available · ৳${rawPharmacy['price'] ?? 'Ask pharmacy'}'),
                                     ),
                                     trailing: IconButton(
-                                      tooltip: 'Call pharmacy',
+                                      tooltip: tr('ফার্মেসিতে কল করুন', 'Call pharmacy'),
                                       onPressed: () => _call(
                                         rawPharmacy['phone']?.toString(),
                                       ),
@@ -365,10 +521,10 @@ class _PrescriptionStockScreenState extends State<PrescriptionStockScreen> {
                                 if ((rawMedicine['nearby_pharmacies'] as List?)
                                         ?.isEmpty ??
                                     true)
-                                  const ListTile(
-                                    title: Text('No nearby in-stock listing'),
+                                  ListTile(
+                                    title: Text(tr('কাছাকাছি কোথাও স্টকে নেই', 'No nearby in-stock listing')),
                                     subtitle: Text(
-                                      'Availability can change; ask a pharmacist.',
+                                      tr('স্টক বদলাতে পারে; ফার্মাসিস্টকে জিজ্ঞাসা করুন।', 'Availability can change; ask a pharmacist.'),
                                     ),
                                   ),
                               ],

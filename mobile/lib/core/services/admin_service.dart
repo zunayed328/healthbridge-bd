@@ -94,6 +94,32 @@ class AdminService {
         .toList();
   }
 
+  Future<List<Map<String, dynamic>>> getDoctorsAwaitingReview() =>
+      getDoctorsByStatus('pending_admin_review');
+
+  Future<List<Map<String, dynamic>>> getDoctorsByStatus(String status) async {
+    final response = await _dio.get(
+      '/admin/doctors',
+      queryParameters: {'verification_status': status, 'limit': 100},
+    );
+    final rows = response.data['profiles'] as List<dynamic>? ?? [];
+    return rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+  }
+
+  Future<void> reviewDoctor(
+    String profileId, {
+    required bool approve,
+    String? reason,
+  }) async {
+    await _dio.patch(
+      '/admin/doctors/$profileId/review',
+      data: {
+        'verification_status': approve ? 'admin_approved' : 'rejected',
+        if (reason != null) 'reason': reason,
+      },
+    );
+  }
+
   Future<void> reviewReport(
     String reportId, {
     required bool markSuspicious,

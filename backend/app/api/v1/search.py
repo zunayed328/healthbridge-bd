@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -41,10 +41,13 @@ async def global_search(
         )
     pattern = f"%{query}%"
 
-    doctor_filter = or_(
-        DemoDoctor.name.ilike(pattern),
-        DemoDoctor.specialty.ilike(pattern),
-        DemoDoctor.hospital.ilike(pattern),
+    doctor_filter = and_(
+        DemoDoctor.is_listed.is_(True),
+        or_(
+            DemoDoctor.name.ilike(pattern),
+            DemoDoctor.specialty.ilike(pattern),
+            DemoDoctor.hospital.ilike(pattern),
+        ),
     )
     medicine_filter = or_(
         MedicineCatalog.brand_name.ilike(pattern),
@@ -75,7 +78,9 @@ async def global_search(
         await db.execute(
             select(DemoDoctor)
             .where(doctor_filter)
-            .order_by(DemoDoctor.distance_km)
+            .order_by(
+                DemoDoctor.doctor_profile_id.is_(None), DemoDoctor.distance_km
+            )
             .limit(limit)
         )
     ).scalars().all()
@@ -83,7 +88,11 @@ async def global_search(
         await db.execute(
             select(MedicineCatalog)
             .where(MedicineCatalog.is_active.is_(True), medicine_filter)
-            .order_by(MedicineCatalog.brand_name)
+            # A name that starts with the typed text comes first.
+            .order_by(
+                case((MedicineCatalog.brand_name.ilike(f"{query}%"), 0), else_=1),
+                MedicineCatalog.brand_name,
+            )
             .limit(limit)
         )
     ).scalars().all()
@@ -117,7 +126,8 @@ async def global_search(
                 specialty=doctor.specialty,
                 hospital=doctor.hospital,
                 experience_years=doctor.experience_years,
-                rating=doctor.rating / 10,
+                rating=doctor.rating / 10 if doctor.rating else None,
+                is_verified=getattr(doctor, "doctor_profile_id", None) is not None,
                 fee=doctor.fee,
                 available=doctor.available,
                 latitude=doctor.latitude,
@@ -149,8 +159,14 @@ async def global_search(
         )
 
     if lat is not None and lng is not None:
+        registered = {
+            row.id
+            for row in doctor_rows
+            if getattr(row, "doctor_profile_id", None) is not None
+        }
         doctors.sort(
             key=lambda item: (
+                item.id not in registered,
                 item.distance_km
                 if item.distance_km is not None
                 else float("inf")
@@ -173,6 +189,7 @@ async def global_search(
             strength=medicine.strength,
             dosage_form=medicine.dosage_form,
             mrp=float(medicine.mrp) if medicine.mrp is not None else None,
+            indications=getattr(medicine, "indications", None),
             requires_prescription=medicine.requires_prescription,
         )
         for medicine in medicine_rows

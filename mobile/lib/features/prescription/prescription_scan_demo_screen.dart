@@ -8,6 +8,7 @@ import '../../core/services/inventory_service.dart';
 import '../../core/services/location_service.dart';
 import '../../core/services/medicine_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/localization/tr.dart';
 
 class PrescriptionScanDemoScreen extends StatefulWidget {
   final MedicineService? medicineService;
@@ -103,7 +104,8 @@ class _PrescriptionScanDemoScreenState
     } catch (error) {
       if (!mounted) return;
       setState(
-        () => _searchError = 'Image selection failed: ${error.toString()}',
+        () => _searchError =
+            tr('ছবি বাছাই করা যায়নি', 'Could not choose the image'),
       );
     }
   }
@@ -152,7 +154,8 @@ class _PrescriptionScanDemoScreenState
         _availabilityResults = results;
         _searchError = misses.isEmpty
             ? null
-            : 'No catalog match for: ${misses.join(', ')}';
+            : tr('তালিকায় পাওয়া যায়নি: ${misses.join(', ')}',
+                'No catalog match for: ${misses.join(', ')}');
       });
     } catch (error) {
       if (!mounted) return;
@@ -167,12 +170,11 @@ class _PrescriptionScanDemoScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text(
-          'প্রেসক্রিপশন স্ক্যান (ডেমো) / Prescription scan (demo)',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        title: Text(
+          tr('প্রেসক্রিপশন স্ক্যান', 'Prescription scan'),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
       ),
       body: SingleChildScrollView(
@@ -182,9 +184,10 @@ class _PrescriptionScanDemoScreenState
           children: [
             _buildBanner(),
             const SizedBox(height: 16),
-            const Text(
-              'ডেমো তালিকার লেখা দিন / Enter demo list text',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              tr('প্রেসক্রিপশনের ওষুধগুলো লিখুন',
+                  'Enter the medicines on the prescription'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -195,11 +198,12 @@ class _PrescriptionScanDemoScreenState
                 border: OutlineInputBorder(),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'Demo only. Image is not OCR processed; verify and edit the list.',
-                style: TextStyle(color: AppColors.textSecondary),
+                tr('ছবি থেকে লেখা নিজে পড়া হয় না; তালিকাটি যাচাই করে ঠিক করুন।',
+                    'Text is not read from the image automatically; check and edit the list.'),
+                style: TextStyle(color: AppColors.mutedOn(context)),
               ),
             ),
             const SizedBox(height: 8),
@@ -210,13 +214,13 @@ class _PrescriptionScanDemoScreenState
                   key: const ValueKey('prescription-gallery'),
                   onPressed: () => _pickImage(ImageSource.gallery),
                   icon: const Icon(Icons.photo_library_outlined),
-                  label: const Text('Gallery'),
+                  label: Text(tr('গ্যালারি', 'Gallery')),
                 ),
                 OutlinedButton.icon(
                   key: const ValueKey('prescription-camera'),
                   onPressed: () => _pickImage(ImageSource.camera),
                   icon: const Icon(Icons.camera_alt_outlined),
-                  label: const Text('Camera'),
+                  label: Text(tr('ক্যামেরা', 'Camera')),
                 ),
               ],
             ),
@@ -227,7 +231,7 @@ class _PrescriptionScanDemoScreenState
             const SizedBox(height: 12),
             ElevatedButton(
               onPressed: _parseDemoText,
-              child: const Text('তালিকা তৈরি করুন / Parse demo text'),
+              child: Text(tr('তালিকা তৈরি করুন', 'Make the list')),
             ),
             if (_hasParsed) ...[
               const SizedBox(height: 20),
@@ -251,14 +255,14 @@ class _PrescriptionScanDemoScreenState
   }
 
   Widget _buildBanner() {
-    return const Card(
-      color: AppColors.warningLight,
+    return Card(
+      color: AppColors.warningOn(context),
       child: Padding(
-        padding: EdgeInsets.all(14),
+        padding: const EdgeInsets.all(14),
         child: Text(
-          'শুধু ডেমো। সবসময় ডাক্তার বা ফার্মাসিস্টের পরামর্শ নিন।\n'
-          'Demo only. Always check with a doctor or pharmacist.',
-          style: TextStyle(color: AppColors.warning),
+          tr('সবসময় ডাক্তার বা ফার্মাসিস্টের পরামর্শ নিন।',
+              'Always check with a doctor or pharmacist.'),
+          style: const TextStyle(color: AppColors.warning),
         ),
       ),
     );
@@ -266,17 +270,17 @@ class _PrescriptionScanDemoScreenState
 
   Widget _buildDetectedList() {
     if (_medicineControllers.isEmpty) {
-      return const Text(
-        'কোনো ওষুধের লেখা পাওয়া যায়নি / No medicine-like text found.',
+      return Text(
+        tr('কোনো ওষুধের লেখা পাওয়া যায়নি', 'No medicine-like text found.'),
         textAlign: TextAlign.center,
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'ডেমোতে পার্স করা তালিকা / Demo-parsed list',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        Text(
+          tr('ওষুধের তালিকা', 'Medicine list'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
         ...List.generate(
@@ -290,8 +294,8 @@ class _PrescriptionScanDemoScreenState
               }),
               title: TextField(
                 controller: _medicineControllers[index],
-                decoration: const InputDecoration(
-                  labelText: 'ওষুধ / Medicine',
+                decoration: InputDecoration(
+                  labelText: tr('ওষুধ', 'Medicine'),
                   border: InputBorder.none,
                 ),
                 onChanged: (_) => setState(() {
@@ -300,7 +304,7 @@ class _PrescriptionScanDemoScreenState
                 }),
               ),
               subtitle:
-                  const Text('আগে যাচাই করে টিক দিন / Check before confirming'),
+                  Text(tr('আগে যাচাই করে টিক দিন', 'Check before confirming')),
               controlAffinity: ListTileControlAffinity.leading,
             ),
           ),
@@ -310,8 +314,8 @@ class _PrescriptionScanDemoScreenState
           onPressed: _allConfirmed && !_searching ? _findAtPharmacy : null,
           child: Text(
             _searching
-                ? 'Searching...'
-                : 'ফার্মেসিতে খুঁজুন / Find at pharmacy',
+                ? tr('খোঁজা হচ্ছে...', 'Searching...')
+                : tr('ফার্মেসিতে খুঁজুন', 'Find at pharmacy'),
           ),
         ),
       ],
@@ -324,15 +328,16 @@ class _PrescriptionScanDemoScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Prescription image · Demo reference'),
+              Text(tr('প্রেসক্রিপশনের ছবি', 'Prescription image')),
               const SizedBox(height: 8),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxHeight: 220),
                 child: Image.memory(
                   _imageBytes!,
                   fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) =>
-                      const Text('Could not preview selected image.'),
+                  errorBuilder: (_, __, ___) => Text(tr(
+                      'বাছাই করা ছবিটি দেখানো যায়নি।',
+                      'Could not preview selected image.')),
                 ),
               ),
             ],
@@ -343,26 +348,30 @@ class _PrescriptionScanDemoScreenState
   Widget _buildAvailabilityResults() => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Nearby availability · Sample data',
-            style: TextStyle(fontWeight: FontWeight.bold),
+          Text(
+            tr('কাছাকাছি কোথায় পাওয়া যায়', 'Nearby availability'),
+            style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           for (final result in _availabilityResults)
             Card(
               child: ExpansionTile(
                 title: Text(result.medicineName),
-                subtitle: Text('${result.pharmacies.length} pharmacies found'),
+                subtitle: Text(tr(
+                    '${result.pharmacies.length}টি ফার্মেসি পাওয়া গেছে',
+                    '${result.pharmacies.length} pharmacies found')),
                 children: result.pharmacies.isEmpty
-                    ? const [
-                        ListTile(title: Text('No nearby availability found.')),
+                    ? [
+                        ListTile(
+                            title: Text(tr('কাছাকাছি কোথাও পাওয়া যায়নি।',
+                                'No nearby availability found.'))),
                       ]
                     : [
                         for (final pharmacy in result.pharmacies)
                           ListTile(
-                            title: Text(pharmacy.pharmacyName),
+                            title: Text(serverText(pharmacy.pharmacyName)),
                             subtitle: Text(
-                              '${pharmacy.stockStatusLabel}'
-                              '${pharmacy.distanceKm == null ? '' : ' · ${pharmacy.distanceKm!.toStringAsFixed(1)} km'}',
+                              '${StockStatus.getLabel(pharmacy.stockStatus)}'
+                              '${pharmacy.distanceKm == null ? '' : ' · ${pharmacy.distanceKm!.toStringAsFixed(1)} ${tr('কিমি', 'km')}'}',
                             ),
                           ),
                       ],

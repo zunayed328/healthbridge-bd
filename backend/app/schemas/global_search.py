@@ -15,7 +15,8 @@ class GlobalSearchDoctor(BaseModel):
     specialty: str
     hospital: str
     experience_years: int
-    rating: float
+    rating: float | None = None
+    is_verified: bool = False
     fee: int
     available: bool
     latitude: float | None
@@ -32,6 +33,7 @@ class GlobalSearchMedicine(BaseModel):
     strength: str | None
     dosage_form: str | None
     mrp: float | None
+    indications: str | None = None
     requires_prescription: bool
     data_label: str = "Sample data"
 

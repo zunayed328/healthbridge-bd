@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/services/payment_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/localization/tr.dart';
 
 class PaymentCheckoutScreen extends StatefulWidget {
   final String targetType;
@@ -57,7 +58,8 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
           mode: LaunchMode.externalApplication,
         );
         if (!launched && mounted) {
-          setState(() => _error = 'Could not open SSLCommerz checkout.');
+          setState(() => _error = tr('SSLCommerz চেকআউট খোলা যায়নি।',
+              'Could not open SSLCommerz checkout.'));
         }
       }
     } catch (error) {
@@ -119,33 +121,39 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('চেকআউট / Checkout'),
+        title: Text(tr('চেকআউট', 'Checkout')),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Card(
-            color: AppColors.warningLight,
+            color: AppColors.warningOn(context),
             child: ListTile(
               leading: const Icon(Icons.info_outline, color: AppColors.warning),
-              title: Text(
-                  sandbox ? 'Sandbox - demo, no real money' : 'SSLCommerz'),
+              title: Text(sandbox
+                  ? tr('স্যান্ডবক্স ডেমো, আসল টাকা নয়',
+                      'Sandbox - demo, no real money')
+                  : 'SSLCommerz'),
               subtitle: Text(
                 sandbox
-                    ? 'Sandbox - demo, no real money. bKash/Nagad/Card options may be simulated.'
-                    : 'Live payment: real money may be charged. bKash, Nagad, '
-                        'and card payments are handled by SSLCommerz.',
+                    ? tr(
+                        'স্যান্ডবক্স ডেমো, আসল টাকা নয়। বিকাশ, নগদ ও কার্ডের পেমেন্ট শুধু দেখানোর জন্য।',
+                        'Sandbox - demo, no real money. bKash/Nagad/Card options may be simulated.')
+                    : tr(
+                        'আসল পেমেন্ট: টাকা কাটা হতে পারে। বিকাশ, নগদ ও কার্ডের পেমেন্ট SSLCommerz পরিচালনা করে।',
+                        'Live payment: real money may be charged. bKash, Nagad, and card payments are handled by SSLCommerz.'),
               ),
             ),
           ),
           Card(
             child: ListTile(
-              title: Text(widget.title),
-              subtitle: Text('Status: $status'),
+              title: Text(serverText(widget.title)),
+              subtitle: Text(tr('অবস্থা: ${statusText(status)}',
+                  'Status: ${statusText(status)}')),
               trailing: Text(
                 '৳${_payment?['amount'] ?? widget.amount.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  color: AppColors.primary,
+                style: TextStyle(
+                  color: AppColors.accentOn(context),
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -154,7 +162,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
           if (_loading) const LinearProgressIndicator(),
           if (_error != null)
             Card(
-              color: AppColors.dangerLight,
+              color: AppColors.dangerOn(context),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(_error!),
@@ -164,31 +172,37 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
             const SizedBox(height: 12),
             FilledButton(
               onPressed: _completing ? null : () => _simulate('success'),
-              child: const Text('Simulate successful sandbox payment'),
+              child: Text(tr('সফল স্যান্ডবক্স পেমেন্ট দেখান',
+                  'Simulate successful sandbox payment')),
             ),
             OutlinedButton(
               onPressed: _completing ? null : () => _simulate('fail'),
-              child: const Text('Simulate failed sandbox payment'),
+              child: Text(tr('ব্যর্থ স্যান্ডবক্স পেমেন্ট দেখান',
+                  'Simulate failed sandbox payment')),
             ),
           ],
           if (!simulation && _payment != null)
             OutlinedButton.icon(
               onPressed: _loading ? null : _refreshStatus,
               icon: const Icon(Icons.refresh),
-              label: const Text('I returned from checkout · Check status'),
+              label: Text(tr('চেকআউট থেকে ফিরেছি · অবস্থা দেখুন',
+                  'I returned from checkout · Check status')),
             ),
           if (status == 'paid')
-            const Card(
-              color: AppColors.successLight,
+            Card(
+              color: AppColors.successOn(context),
               child: ListTile(
-                leading: Icon(Icons.check_circle, color: AppColors.success),
-                title: Text('Payment confirmed'),
+                leading:
+                    const Icon(Icons.check_circle, color: AppColors.success),
+                title: Text(tr('পেমেন্ট নিশ্চিত হয়েছে', 'Payment confirmed')),
               ),
             ),
           const SizedBox(height: 12),
           Text(
-            _payment?['notice']?.toString() ??
-                'Payment is not complete until server status is confirmed.',
+            _payment?['notice'] != null
+                ? serverText(_payment?['notice'])
+                : tr('সার্ভার নিশ্চিত না করা পর্যন্ত পেমেন্ট সম্পন্ন নয়।',
+                    'Payment is not complete until server status is confirmed.'),
             textAlign: TextAlign.center,
           ),
         ],

@@ -5,7 +5,9 @@ from app.models.design_batch2 import DemoDoctor
 
 
 async def seed_design_batch2(db: AsyncSession) -> None:
-    result = await db.execute(select(DemoDoctor))
+    result = await db.execute(
+        select(DemoDoctor).where(DemoDoctor.doctor_profile_id.is_(None))
+    )
     first_doctor = result.scalars().first()
     if first_doctor is None:
         db.add_all([
@@ -15,7 +17,9 @@ async def seed_design_batch2(db: AsyncSession) -> None:
         ])
     else:
         result = await db.execute(
-            select(DemoDoctor).order_by(DemoDoctor.distance_km)
+            select(DemoDoctor)
+            .where(DemoDoctor.doctor_profile_id.is_(None))
+            .order_by(DemoDoctor.distance_km)
         )
         doctors = result.scalars().all()
         sample_locations = (

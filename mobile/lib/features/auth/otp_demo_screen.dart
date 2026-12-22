@@ -8,7 +8,8 @@ import '../../core/utils/api_error_message.dart';
 import '../../shared/localization/app_locale_controller.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
-import '../../shared/widgets/responsive_layout.dart';
+import '../../shared/widgets/desktop_shell.dart';
+import 'auth_page_frame.dart';
 import '../../shared/widgets/app_locale_toggle.dart';
 import 'login_screen.dart';
 
@@ -123,6 +124,46 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
     super.dispose();
   }
 
+  /// Handles one typed digit as well as a pasted or autofilled code.
+  void _onDigits(int index, String value) {
+    if (value.length <= 1) {
+      if (value.isNotEmpty && index < _controllers.length - 1) {
+        _focusNodes[index + 1].requestFocus();
+      }
+      return;
+    }
+    final wholeCode = value.length >= _controllers.length;
+    // Typing over a filled box gives two digits; the new one is at the cursor.
+    final typedOver = value.length == 2;
+    if (typedOver) {
+      final cursor = _controllers[index].selection.baseOffset;
+      final digit = cursor == 1 ? value[0] : value[1];
+      _setDigit(index, digit);
+      if (index < _controllers.length - 1) {
+        _focusNodes[index + 1].requestFocus();
+      }
+      return;
+    }
+    var box = wholeCode ? 0 : index;
+    for (final digit in value.split('')) {
+      if (box >= _controllers.length) break;
+      _setDigit(box, digit);
+      box++;
+    }
+    if (box >= _controllers.length) {
+      _focusNodes[_controllers.length - 1].requestFocus();
+    } else {
+      _focusNodes[box].requestFocus();
+    }
+  }
+
+  void _setDigit(int index, String digit) {
+    _controllers[index].value = TextEditingValue(
+      text: digit,
+      selection: const TextSelection.collapsed(offset: 1),
+    );
+  }
+
   Future<void> _verify() async {
     final code = _controllers.map((controller) => controller.text).join();
     try {
@@ -191,12 +232,14 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        leading: const HealthBridgeBackButton(),
-        title: Text(_isBengali ? 'OTP যাচাই' : 'Verify OTP'),
-        actions: const [AppLocaleToggle()],
-      ),
-      body: ResponsivePageContainer(
+      appBar: isDesktopWidth(context)
+          ? null
+          : AppBar(
+              leading: const HealthBridgeBackButton(),
+              title: Text(_isBengali ? 'OTP যাচাই' : 'Verify OTP'),
+              actions: const [AppLocaleToggle()],
+            ),
+      body: AuthPageFrame(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
@@ -298,9 +341,12 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
                                   focusNode: _focusNodes[index],
                                   obscureText: false,
                                   textAlign: TextAlign.center,
-                                  maxLength: 1,
+                                  autofillHints: const [
+                                    AutofillHints.oneTimeCode,
+                                  ],
                                   keyboardType: TextInputType.number,
                                   inputFormatters: [
+                                    const _AsciiDigits(),
                                     FilteringTextInputFormatter.digitsOnly,
                                   ],
                                   style: theme.textTheme.titleLarge?.copyWith(
@@ -309,13 +355,14 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
                                         ? Colors.white
                                         : AppColors.primaryTealDark,
                                   ),
-                                  decoration:
-                                      const InputDecoration(counterText: ''),
-                                  onChanged: (value) {
-                                    if (value.isNotEmpty && index < 5) {
-                                      _focusNodes[index + 1].requestFocus();
-                                    }
-                                  },
+                                  // The theme's side padding would cut the digit.
+                                  decoration: const InputDecoration(
+                                    counterText: '',
+                                    contentPadding:
+                                        EdgeInsets.symmetric(vertical: 14),
+                                  ),
+                                  onChanged: (value) =>
+                                      _onDigits(index, value),
                                 ),
                               ),
                               if (index < 5) const SizedBox(width: 8),
@@ -340,5 +387,23 @@ class _OtpDemoScreenState extends State<OtpDemoScreen> {
         ),
       ),
     );
+  }
+}
+
+/// Accepts Bengali digits too, so a code copied from a Bengali message works.
+class _AsciiDigits extends TextInputFormatter {
+  const _AsciiDigits();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    const bengali = '০১২৩৪৫৬৭৮৯';
+    final text = newValue.text.split('').map((character) {
+      final digit = bengali.indexOf(character);
+      return digit < 0 ? character : '$digit';
+    }).join();
+    return newValue.copyWith(text: text);
   }
 }

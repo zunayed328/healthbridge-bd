@@ -23,7 +23,11 @@ from app.models.design_batch2 import (
     UserProfile,
     UserSetting,
 )
+from app.models.chat import ChatSession
+from app.services.doctor_directory import hide_doctor_listing
+from app.models.clinical import DoctorAppointment, DoctorProfile, Prescription
 from app.models.owner_features import FamilyMember
+from app.models.pharmacy import Pharmacy
 from app.models.user import User
 from app.schemas.user import UserProfileUpdate, UserResponse
 
@@ -195,6 +199,44 @@ async def delete_me(
     )
     await db.execute(
         delete(UserSetting).where(UserSetting.user_id == current_user.id)
+    )
+    # The database removes the messages with their session.
+    await db.execute(
+        delete(ChatSession).where(ChatSession.user_id == current_user.id)
+    )
+    # Medical records written about this person go with the account.
+    await db.execute(
+        delete(Prescription).where(Prescription.patient_id == current_user.id)
+    )
+    await db.execute(
+        update(DoctorAppointment)
+        .where(DoctorAppointment.patient_id == current_user.id)
+        .values(
+            patient_id=None,
+            patient_name="Deleted user",
+            patient_email=None,
+            patient_age_gender=None,
+            chief_complaint="Removed with the account",
+        )
+    )
+    await hide_doctor_listing(db, current_user.id)
+    # A doctor's prescriptions belong to their patients, so the profile row
+    # stays as an anonymous, unapproved record.
+    await db.execute(
+        update(DoctorProfile)
+        .where(DoctorProfile.user_id == current_user.id)
+        .values(
+            bmdc_registration_number=f"NOT-PROVIDED-{current_user.id}",
+            qualifications="Not provided",
+            chamber_address="Not provided",
+            available_time_slots=[],
+            verification_status="rejected",
+        )
+    )
+    await db.execute(
+        update(Pharmacy)
+        .where(Pharmacy.owner_id == current_user.id)
+        .values(owner_id=None, phone=None, is_active=False, is_verified=False)
     )
     current_user.email = f"deleted-{current_user.id}@deleted.invalid"
     current_user.full_name = None

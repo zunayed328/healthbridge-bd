@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/utils/api_error_message.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
 import '../../core/services/triage_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/localization/tr.dart';
 
 class SymptomCheckerScreen extends StatefulWidget {
   const SymptomCheckerScreen({super.key});
@@ -18,16 +22,16 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
   bool _isAnalyzing = false;
   String? _error;
 
-  static const _quickSymptoms = [
-    'জ্বর',
-    'সর্দি-কাশি',
-    'অ্যাসিডিটি',
-    'মাথা ব্যথা',
-    'পানিশূন্যতা',
-    'বমি',
-    'বুকে ব্যথা',
-    'শ্বাসকষ্ট',
-  ];
+  static List<String> get _quickSymptoms => [
+        tr('জ্বর', 'Fever'),
+        tr('সর্দি-কাশি', 'Cold and cough'),
+        tr('অ্যাসিডিটি', 'Acidity'),
+        tr('মাথা ব্যথা', 'Headache'),
+        tr('পানিশূন্যতা', 'Dehydration'),
+        tr('বমি', 'Vomiting'),
+        tr('বুকে ব্যথা', 'Chest pain'),
+        tr('শ্বাসকষ্ট', 'Breathing difficulty'),
+      ];
 
   @override
   void dispose() {
@@ -39,7 +43,9 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
     final text = _symptomsController.text.trim();
     if (text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please describe your symptoms first.')),
+        SnackBar(
+            content: Text(tr('আগে আপনার উপসর্গ লিখুন।',
+                'Please describe your symptoms first.'))),
       );
       return;
     }
@@ -52,7 +58,15 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
       final result = await _triageService.assess(text);
       if (mounted) setState(() => _result = result);
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) {
+        setState(
+          () => _error = ApiErrorMessage.clean(
+            error,
+            fallback: tr('এখন যাচাই করা যাচ্ছে না; জরুরি হলে ৯৯৯-এ কল করুন',
+                'Check unavailable; call 999 in an emergency'),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isAnalyzing = false);
     }
@@ -63,9 +77,9 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text(
-          'উপসর্গ যাচাই / Symptom Checker',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          tr('উপসর্গ যাচাই', 'Symptom Checker'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: ResponsivePageContainer(
@@ -74,10 +88,11 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const GlassNotificationBanner.warning(
+              GlassNotificationBanner.warning(
                 icon: Icons.info_outline_rounded,
-                message:
-                    'General triage guidance only — NOT a diagnosis. জরুরি লক্ষণ থাকলে এখনই চিকিৎসা নিন।',
+                message: tr(
+                    'এটি শুধু প্রাথমিক নির্দেশনা, রোগ নির্ণয় নয়। জরুরি লক্ষণ থাকলে এখনই চিকিৎসা নিন।',
+                    'General guidance only, not a diagnosis. If there are emergency signs, get care now.'),
               ),
               const SizedBox(height: 16),
               _buildSymptomInput(),
@@ -98,10 +113,12 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
                 _buildResultCard(_result!),
               ],
               const SizedBox(height: 16),
-              const GlassNotificationBanner.emergency(
-                title: 'Emergency Signs — Call 999',
-                message:
-                    'Chest pain, breathing difficulty, unconsciousness, seizures, or severe bleeding require immediate care.',
+              GlassNotificationBanner.emergency(
+                title: tr('জরুরি লক্ষণ — ৯৯৯-এ কল করুন',
+                    'Emergency Signs — Call 999'),
+                message: tr(
+                    'বুকে ব্যথা, শ্বাসকষ্ট, অজ্ঞান হওয়া, খিঁচুনি বা বেশি রক্তপাত হলে এখনই চিকিৎসা নিন।',
+                    'Chest pain, breathing difficulty, unconsciousness, seizures, or severe bleeding require immediate care.'),
               ),
             ],
           ),
@@ -119,22 +136,24 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'উপসর্গ লিখুন · Describe Your Symptoms',
+            tr('উপসর্গ লিখুন', 'Describe Your Symptoms'),
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            'আপনার সমস্যা বাংলায় বা ইংরেজিতে লিখুন',
+            tr('আপনার সমস্যা বাংলায় বা ইংরেজিতে লিখুন',
+                'Describe your problem in Bangla or English'),
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _symptomsController,
             maxLines: 4,
-            decoration: const InputDecoration(
-              hintText: 'Example: জ্বর ও গায়ে ব্যথা / Acidity and heartburn...',
+            decoration: InputDecoration(
+              hintText: tr(
+                  'যেমন: জ্বর ও গায়ে ব্যথা', 'Example: acidity and heartburn'),
             ),
           ),
         ],
@@ -172,7 +191,9 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
                   ),
                 )
               : const Icon(Icons.search_rounded),
-          label: Text(_isAnalyzing ? 'Analyzing...' : 'Check Symptoms'),
+          label: Text(_isAnalyzing
+              ? tr('যাচাই হচ্ছে...', 'Analyzing...')
+              : tr('উপসর্গ যাচাই করুন', 'Check Symptoms')),
         ),
       );
 
@@ -186,7 +207,7 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
       padding: const EdgeInsets.all(16),
       borderRadius: 20,
       tintColor: emergency
-          ? AppColors.emergencyCoralLight.withValues(alpha: 0.72)
+          ? AppColors.dangerOn(context).withValues(alpha: 0.72)
           : null,
       borderColor: emergency
           ? AppColors.emergencyCoral.withValues(alpha: 0.45)
@@ -198,7 +219,7 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
             children: [
               Expanded(
                 child: Text(
-                  result.statusLabel,
+                  serverText(result.statusLabel),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: color,
@@ -216,19 +237,34 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
           ),
           const SizedBox(height: 12),
           _resultRow(
-            'প্রস্তাবিত বিশেষজ্ঞ / Recommended specialty',
-            result.recommendedSpecialty,
+            tr('প্রস্তাবিত বিশেষজ্ঞ', 'Recommended specialty'),
+            serverText(result.recommendedSpecialty),
           ),
           if (result.redFlags.isNotEmpty)
-            _resultRow('জরুরি সতর্কতা / Red flags', result.redFlags.join(', ')),
-          _resultRow('পরবর্তী পদক্ষেপ / Action', result.action),
+            _resultRow(tr('জরুরি সতর্কতা', 'Red flags'),
+                result.redFlags.map(serverText).join(', ')),
+          _resultRow(
+              tr('পরবর্তী পদক্ষেপ', 'Action'), serverText(result.action)),
+          if (emergency) ...[
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              key: const ValueKey('symptom-call-999'),
+              onPressed: () => launchUrl(Uri(scheme: 'tel', path: '999')),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.emergencyCoral,
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.call_rounded),
+              label: Text(tr('৯৯৯-এ কল করুন', 'Call 999')),
+            ),
+          ],
           if (result.homeCare.isNotEmpty) ...[
             const Divider(height: 20),
             Text(
-              'প্রাথমিক চিকিৎসা ও করণীয় · Pre-doctor Home Care',
+              tr('প্রাথমিক চিকিৎসা ও করণীয়', 'Pre-doctor Home Care'),
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
-                color: AppColors.primaryTealDark,
+                color: AppColors.accentOn(context),
               ),
             ),
             const SizedBox(height: 8),
@@ -245,7 +281,8 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(step, style: theme.textTheme.bodySmall),
+                      child: Text(serverText(step),
+                          style: theme.textTheme.bodySmall),
                     ),
                   ],
                 ),
@@ -253,7 +290,7 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
           ],
           const SizedBox(height: 8),
           Text(
-            result.disclaimer,
+            serverText(result.disclaimer),
             style: theme.textTheme.labelSmall,
           ),
         ],
@@ -264,14 +301,14 @@ class _SymptomCheckerScreenState extends State<SymptomCheckerScreen> {
   String _triageLevel(String category) {
     switch (category) {
       case 'emergency':
-        return 'জরুরি / Emergency';
+        return tr('জরুরি', 'Emergency');
       case 'urgent':
       case 'routine':
-        return 'ডাক্তার দেখান / See a doctor';
+        return tr('ডাক্তার দেখান', 'See a doctor');
       case 'self_care':
-        return 'নিজের যত্ন / Self-care';
+        return tr('নিজের যত্ন', 'Self-care');
       default:
-        return 'ডাক্তার দেখান / See a doctor';
+        return tr('ডাক্তার দেখান', 'See a doctor');
     }
   }
 

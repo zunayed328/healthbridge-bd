@@ -8,10 +8,13 @@ class DemoDoctor {
   final String specialty;
   final String hospital;
   final int experienceYears;
-  final double rating;
+  final double? rating;
   final int fee;
-  final double distanceKm;
+  final double? distanceKm;
   final bool available;
+
+  /// A registered doctor whose details a HealthBridge admin approved.
+  final bool isVerified;
   final double? latitude;
   final double? longitude;
 
@@ -25,6 +28,7 @@ class DemoDoctor {
     required this.fee,
     required this.distanceKm,
     required this.available,
+    this.isVerified = false,
     this.latitude,
     this.longitude,
   });
@@ -35,13 +39,21 @@ class DemoDoctor {
         specialty: json['specialty']?.toString() ?? '',
         hospital: json['hospital']?.toString() ?? '',
         experienceYears: (json['experience_years'] as num?)?.toInt() ?? 0,
-        rating: (json['rating'] as num?)?.toDouble() ?? 0,
+        rating: (json['rating'] as num?)?.toDouble(),
         fee: (json['fee'] as num?)?.toInt() ?? 0,
-        distanceKm: (json['distance_km'] as num?)?.toDouble() ?? 0,
+        distanceKm: (json['distance_km'] as num?)?.toDouble(),
         available: json['available'] as bool? ?? false,
+        isVerified: json['is_verified'] as bool? ?? false,
         latitude: (json['latitude'] as num?)?.toDouble(),
         longitude: (json['longitude'] as num?)?.toDouble(),
       );
+}
+
+/// Approved doctors come first, then the nearest. An unknown distance is last.
+int compareDoctorsByDistance(DemoDoctor a, DemoDoctor b) {
+  if (a.isVerified != b.isVerified) return a.isVerified ? -1 : 1;
+  return (a.distanceKm ?? double.infinity)
+      .compareTo(b.distanceKm ?? double.infinity);
 }
 
 class DemoAppointment {
@@ -147,7 +159,7 @@ class DemoService {
 
   Future<List<DemoDoctor>> getDoctors({double? lat, double? lng}) async {
     final response = await _dio.get(
-      '/demo/doctors',
+      '/doctors',
       queryParameters:
           lat == null || lng == null ? null : {'lat': lat, 'lng': lng},
     );
@@ -155,7 +167,7 @@ class DemoService {
     final doctors = items
         .map((item) => DemoDoctor.fromJson(item as Map<String, dynamic>))
         .toList();
-    doctors.sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+    doctors.sort(compareDoctorsByDistance);
     return doctors;
   }
 

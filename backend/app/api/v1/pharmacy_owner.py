@@ -1,9 +1,9 @@
 import uuid
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -20,6 +20,7 @@ from app.models.design_batch2 import (
 from app.models.inventory_event import InventoryEvent
 from app.models.medicine import MedicineCatalog, PharmacyInventory
 from app.models.owner_features import MockWhatsAppCommand, PharmacyDailyMetric
+from app.models.payment import PaymentTransaction
 from app.models.pharmacy import Pharmacy
 from app.models.user import User
 from app.schemas.inventory import (
@@ -27,6 +28,7 @@ from app.schemas.inventory import (
     InventoryUpdateResponse,
     StockStatus,
 )
+from app.services.sos_routing import parse_coordinates, pharmacy_distance_km
 from app.schemas.owner_features import (
     PharmacyOwnerBloodAccept,
     PharmacyOwnerCatalogResponse,
@@ -41,8 +43,28 @@ from app.schemas.owner_features import (
     PharmacyOwnerProfileUpdate,
 )
 
+def _owner_sos_payload(
+    alert: SosAlert, response: SosResponse, pharmacy: Pharmacy
+) -> dict:
+    position = parse_coordinates(alert.latitude, alert.longitude)
+    accepted = response.status == "accepted"
+    return {
+        "id": str(alert.id),
+        "message": alert.message,
+        "status": alert.status,
+        "created_at": alert.created_at.isoformat(),
+        "distance_km": pharmacy_distance_km(position, pharmacy),
+        # The exact place is only for the pharmacy that agreed to help.
+        "latitude": position[0] if position and accepted else None,
+        "longitude": position[1] if position and accepted else None,
+    }
+
+
 router = APIRouter(prefix="/pharmacy-owner", tags=["Pharmacy owner"])
 
+
+_MIRPUR_1_LATITUDE = 23.7985
+_MIRPUR_1_LONGITUDE = 90.3537
 
 _PRIORITY_BRANDS = (
     "Napa",
@@ -161,11 +183,8 @@ async def ensure_pharmacy_seeded_inventory(
         )
     )
     if not order_count:
-        customer_id = (
-            await db.execute(
-                select(User.id).where(User.id != fallback_user_id).limit(1)
-            )
-        ).scalar_one_or_none() or fallback_user_id
+        # Sample orders belong to the owner, never to another person's account.
+        customer_id = fallback_user_id
 
         def _order_item(idx: int, fallback_name: str, qty: int, fallback_price: float) -> dict:
             if idx < len(selected_medicines):
@@ -191,7 +210,7 @@ async def ensure_pharmacy_seeded_inventory(
                 "cod",
                 "unpaid",
                 "delivery",
-                "House 14, Road 11, Mirpur-10, Dhaka",
+                "Sample data: Mirpur-10, Dhaka",
                 [_order_item(0, "Napa 500 mg", 2, 12.0), _order_item(2, "Seclo 20 mg", 1, 60.0)],
             ),
             (
@@ -207,7 +226,7 @@ async def ensure_pharmacy_seeded_inventory(
                 "sslcommerz",
                 "paid",
                 "delivery",
-                "Road 7, Mirpur-1, Dhaka",
+                "Sample data: Mirpur-1, Dhaka",
                 [_order_item(4, "Monas 10 mg", 1, 175.0)],
             ),
             (
@@ -215,7 +234,7 @@ async def ensure_pharmacy_seeded_inventory(
                 "cod",
                 "paid",
                 "delivery",
-                "Sector 7, Uttara, Dhaka",
+                "Sample data: Uttara, Dhaka",
                 [_order_item(1, "Ace 500 mg", 3, 12.0), _order_item(8, "Orsaline-N", 5, 6.0)],
             ),
         ]
@@ -233,7 +252,8 @@ async def ensure_pharmacy_seeded_inventory(
                     payment_method=pay_method,
                     delivery_method=deliv_method,
                     delivery_address=address,
-                    contact_phone="+8801712345678",
+                    contact_phone=None,
+                    demo_payment_notice="Sample data - demo, no real money.",
                 )
             )
         changed = True
@@ -292,10 +312,12 @@ async def ensure_default_pharmacy(db: AsyncSession, user: User) -> Pharmacy:
         phone=getattr(user, "phone_number", None),
         opening_hours="09:00-22:00",
         is_active=True,
-        is_verified=True,
-        latitude=23.8041,
-        longitude=90.4152,
-        location=func.ST_SetSRID(func.ST_MakePoint(90.4152, 23.8041), 4326),
+        is_verified=False,
+        latitude=_MIRPUR_1_LATITUDE,
+        longitude=_MIRPUR_1_LONGITUDE,
+        location=func.ST_SetSRID(
+            func.ST_MakePoint(_MIRPUR_1_LONGITUDE, _MIRPUR_1_LATITUDE), 4326
+        ),
     )
     db.add(pharmacy)
     await db.commit()
@@ -608,6 +630,20 @@ async def _transition_owner_order(
         )
 
     order.status = next_status
+    if (
+        next_status == "delivered"
+        and getattr(order, "payment_method", "sslcommerz") == "cod"
+    ):
+        order.payment_status = "paid"
+        await db.execute(
+            update(PaymentTransaction)
+            .where(
+                PaymentTransaction.target_type == "order",
+                PaymentTransaction.target_id == order.id,
+                PaymentTransaction.status == "pending",
+            )
+            .values(status="paid")
+        )
     db.add(
         DemoNotification(
             user_id=order.user_id,
@@ -655,10 +691,15 @@ async def update_owner_order_status(
         ),
     }
     allowed_statuses, title, message = transitions[payload.status]
-    if payload.status == "rejected" and payload.reason:
-        message += f" কারণ: {payload.reason.strip()}."
     if payload.status == "rejected":
-        message += " / The pharmacy could not fulfill this order."
+        # The reason is in both halves, so each language shows it.
+        reason = (payload.reason or "").strip().rstrip(".।")
+        bn_reason = f" কারণ: {reason}।" if reason else ""
+        en_reason = f" Reason: {reason}." if reason else ""
+        message = (
+            f"ফার্মেসি এই অর্ডারটি পূরণ করতে পারেনি।{bn_reason} / "
+            f"The pharmacy could not fulfill this order.{en_reason}"
+        )
     return await _transition_owner_order(
         order_id, current_user, db, allowed_statuses, payload.status, title, message,
     )
@@ -718,7 +759,14 @@ async def get_dashboard(
             .join(SosResponse, SosResponse.alert_id == SosAlert.id)
             .where(
                 SosResponse.pharmacy_id == pharmacy.id,
-                SosResponse.status == "notified",
+                or_(
+                    SosResponse.status == "notified",
+                    and_(
+                        SosResponse.status == "accepted",
+                        SosResponse.updated_at
+                        >= datetime.now(timezone.utc) - timedelta(hours=24),
+                    ),
+                ),
             )
             .order_by(SosAlert.created_at.desc())
         )
@@ -767,13 +815,14 @@ async def get_dashboard(
             for inventory, medicine in inventory_rows
         ],
         "incoming_sos": [
-            {
-                "id": str(alert.id),
-                "message": alert.message,
-                "status": alert.status,
-                "created_at": alert.created_at.isoformat(),
-            }
-            for alert, _response in sos_rows
+            _owner_sos_payload(alert, response, pharmacy)
+            for alert, response in sos_rows
+            if response.status == "notified"
+        ],
+        "accepted_sos": [
+            _owner_sos_payload(alert, response, pharmacy)
+            for alert, response in sos_rows
+            if response.status == "accepted"
         ],
         "incoming_blood": [
             {
@@ -829,13 +878,23 @@ async def accept_owner_sos(
         DemoNotification(
             user_id=alert.user_id,
             title="SOS সাড়া পেয়েছে / SOS responder accepted",
-            message="Sample data · DEMO: A sample pharmacy accepted the SOS request.",
+            message=(
+                "একটি ফার্মেসি আপনার SOS অনুরোধে সাড়া দিয়েছে। / "
+                "A pharmacy accepted your SOS request."
+            ),
             category="sos",
             time_label="just now",
         )
     )
     await db.commit()
-    return {"accepted": True, "status": alert.status, "data_label": "Sample data · DEMO"}
+    position = parse_coordinates(alert.latitude, alert.longitude)
+    return {
+        "accepted": True,
+        "status": alert.status,
+        "latitude": position[0] if position else None,
+        "longitude": position[1] if position else None,
+        "data_label": "Sample data · DEMO",
+    }
 
 
 @router.post("/blood/{request_id}/accept")

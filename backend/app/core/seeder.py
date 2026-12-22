@@ -52,6 +52,7 @@ async def seed_initial_data(db: AsyncSession) -> None:
     from app.core.bulk_medicine_importer import DATA_DIR, import_medicines
     from app.core.medicine_seeder import seed_medicines
     from app.core.pharmacy_seeder import seed_pharmacies
+    from app.services.doctor_directory import sync_all_approved_doctors
 
     await seed_roles(db)
     if (DATA_DIR / "medicine.csv").is_file():
@@ -61,6 +62,7 @@ async def seed_initial_data(db: AsyncSession) -> None:
     await seed_pharmacies(db)
     await seed_inventory(db)
     await seed_design_batch2(db)
+    await sync_all_approved_doctors(db)
 
 
 async def run_seeder():

@@ -1,12 +1,12 @@
 {
-    "name": "healthbridge_bd",
-    "short_name": "healthbridge_bd",
+    "name": "HealthBridge BD",
+    "short_name": "HealthBridge",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#0F3460",
+    "theme_color": "#0F3460",
+    "description": "A Bangla-first healthcare app. BUBT capstone prototype.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

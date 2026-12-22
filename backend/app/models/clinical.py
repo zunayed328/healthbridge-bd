@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -38,6 +38,8 @@ class DoctorProfile(Base, TimestampMixin):
     verification_status: Mapped[str] = mapped_column(
         String(40), nullable=False, default="pending_admin_review"
     )
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     prescriptions: Mapped[list["Prescription"]] = relationship(
         back_populates="doctor",
@@ -67,6 +69,13 @@ class DoctorAppointment(Base, TimestampMixin):
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
+    )
+    # The patient's own appointment, when it was booked in the app.
+    booking_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("design_appointments.id", ondelete="SET NULL"),
+        unique=True,
+        nullable=True,
     )
     patient_name: Mapped[str] = mapped_column(String(255), nullable=False)
     patient_email: Mapped[str | None] = mapped_column(String(255), nullable=True)

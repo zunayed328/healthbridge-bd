@@ -1,10 +1,10 @@
 import json
 import uuid
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.core.pharmacy_metrics import increment_pharmacy_metric
 from app.models.design_batch2 import MedicineOrder
+from app.models.medicine import MedicineCatalog, PharmacyInventory
 from app.models.payment import PaymentTransaction
 from app.models.pharmacy import Pharmacy
 from app.models.user import User
@@ -19,9 +20,19 @@ from app.models.user import User
 router = APIRouter(prefix="/orders", tags=["Orders"])
 
 
+class OrderItemCreate(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    medicine_id: uuid.UUID | None = None
+    name: str = Field(min_length=1, max_length=255)
+    quantity: int = Field(ge=1, le=1000)
+    unit_price: float | None = Field(default=None, ge=0)
+    line_total: float | None = Field(default=None, ge=0)
+
+
 class OrderCreate(BaseModel):
-    items: list[dict] = Field(min_length=1)
-    total: int = Field(ge=0)
+    items: list[OrderItemCreate] = Field(min_length=1, max_length=100)
+    total: int = Field(ge=0, le=10_000_000)
     pharmacy_id: uuid.UUID | None = None
     delivery_method: Literal["delivery", "pickup"] = "pickup"
     payment_method: Literal["cod", "sslcommerz"] = "sslcommerz"
@@ -45,6 +56,105 @@ class OrderCreate(BaseModel):
         return self
 
 
+async def _price_order(
+    payload: OrderCreate,
+    db: AsyncSession,
+) -> tuple[list[dict], int]:
+    """Price an order from the pharmacy's own stock list, not from the client."""
+    quantities: dict[uuid.UUID, int] = {}
+    for item in payload.items:
+        if item.medicine_id is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Every ordered item needs a catalog medicine",
+            )
+        quantities[item.medicine_id] = (
+            quantities.get(item.medicine_id, 0) + item.quantity
+        )
+    rows = (
+        await db.execute(
+            select(PharmacyInventory, MedicineCatalog)
+            .join(
+                MedicineCatalog,
+                MedicineCatalog.id == PharmacyInventory.medicine_id,
+            )
+            .where(
+                PharmacyInventory.pharmacy_id == payload.pharmacy_id,
+                PharmacyInventory.medicine_id.in_(list(quantities)),
+                MedicineCatalog.is_active.is_(True),
+            )
+        )
+    ).all()
+    stock = {medicine.id: (inventory, medicine) for inventory, medicine in rows}
+
+    priced: list[dict] = []
+    exact_total = Decimal("0")
+    for medicine_id, quantity in quantities.items():
+        inventory, medicine = stock.get(medicine_id, (None, None))
+        if inventory is None or inventory.stock_status == "out_of_stock":
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "একটি ওষুধ এই ফার্মেসিতে নেই / "
+                    "A medicine is not in stock at this pharmacy"
+                ),
+            )
+        # Owners may mark an item in stock without counting it (quantity 0).
+        if inventory.quantity and quantity > inventory.quantity:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"{medicine.brand_name}: মাত্র {inventory.quantity}টি আছে / "
+                    f"only {inventory.quantity} left"
+                ),
+            )
+        price = next(
+            (
+                Decimal(str(value))
+                for value in (
+                    inventory.price_per_unit,
+                    inventory.price,
+                    medicine.mrp,
+                )
+                if value is not None and value > 0
+            ),
+            None,
+        )
+        if price is None:
+            raise HTTPException(
+                status_code=409,
+                detail=f"{medicine.brand_name}: price is not available",
+            )
+        line_total = price * quantity
+        exact_total += line_total
+        priced.append(
+            {
+                "medicine_id": str(medicine.id),
+                "name": medicine.brand_name,
+                "quantity": quantity,
+                "unit_price": float(price),
+                "line_total": float(line_total),
+            }
+        )
+    total = max(
+        1, int(exact_total.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    )
+    # One taka covers rounding differences; anything more needs a new consent.
+    if abs(total - payload.total) > 1:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "price_changed",
+                "message": (
+                    f"এই ফার্মেসির বর্তমান মোট মূল্য ৳{total} / "
+                    f"This pharmacy's current total is ৳{total}"
+                ),
+                "total": total,
+            },
+        )
+    return priced, total
+
+
 async def create_order_for_user(
     payload: OrderCreate,
     current_user: User,
@@ -54,14 +164,21 @@ async def create_order_for_user(
         pharmacy = await db.get(Pharmacy, payload.pharmacy_id)
         if pharmacy is None or not pharmacy.is_active:
             raise HTTPException(status_code=404, detail="Pharmacy not found")
+        order_items, order_total = await _price_order(payload, db)
+    else:
+        order_items = [
+            item.model_dump(mode="json", exclude_none=True)
+            for item in payload.items
+        ]
+        order_total = payload.total
 
     order_id = uuid.uuid4()
     item = MedicineOrder(
         id=order_id,
         user_id=current_user.id,
         pharmacy_id=payload.pharmacy_id,
-        items=json.dumps(payload.items),
-        total=payload.total,
+        items=json.dumps(order_items),
+        total=order_total,
         status="placed",
         payment_status="unpaid",
         delivery_method=payload.delivery_method,
@@ -86,7 +203,7 @@ async def create_order_for_user(
         user_id=current_user.id,
         target_type="order",
         target_id=order_id,
-        amount=Decimal(payload.total),
+        amount=Decimal(order_total),
         tran_id=f"HB{uuid.uuid4().hex[:30].upper()}",
         status="pending",
         mode=(

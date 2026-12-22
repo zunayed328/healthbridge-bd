@@ -13,12 +13,12 @@ void main() {
       MaterialApp(home: HealthAssistantScreen(service: service)),
     );
 
-    await tester.tap(find.text('জ্বর ও গায়ে ব্যথা হলে কী করব?'));
+    await tester.tap(find.text('জ্বর ও গায়ে ব্যথা হলে কী করব?'));
     await tester.pumpAndSettle();
 
-    expect(service.lastMessage, 'জ্বর ও গায়ে ব্যথা হলে কী করব?');
-    expect(find.text('Call 999'), findsOneWidget);
-    expect(find.textContaining('এটি ডাক্তারের বিকল্প নয়'), findsWidgets);
+    expect(service.lastMessage, 'জ্বর ও গায়ে ব্যথা হলে কী করব?');
+    expect(find.text('৯৯৯-এ কল করুন'), findsOneWidget);
+    expect(find.textContaining('এটি ডাক্তারের বিকল্প নয়'), findsWidgets);
   });
 
   testWidgets('built-in sandbox checkout is labeled and updates its status',
@@ -37,16 +37,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Sandbox - demo, no real money'), findsOneWidget);
+    expect(find.text('স্যান্ডবক্স ডেমো, আসল টাকা নয়'), findsOneWidget);
     expect(
-      find.text('Simulate successful sandbox payment'),
+      find.text('সফল স্যান্ডবক্স পেমেন্ট দেখান'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Simulate successful sandbox payment'));
+    await tester.tap(find.text('সফল স্যান্ডবক্স পেমেন্ট দেখান'));
     await tester.pumpAndSettle();
 
     expect(service.simulatedResult, 'success');
-    expect(find.text('Payment confirmed'), findsOneWidget);
+    expect(find.text('পেমেন্ট নিশ্চিত হয়েছে'), findsOneWidget);
   });
 }
 
@@ -57,12 +57,12 @@ class _FakeHealthChatService extends HealthChatService {
   Future<Map<String, dynamic>> sendMessage(String message) async {
     lastMessage = message;
     return {
-      'answer': 'আপনার বার্তায় জরুরি লক্ষণ থাকতে পারে। Call 999 now.',
+      'answer': 'আপনার বার্তায় জরুরি লক্ষণ থাকতে পারে। Call 999 now.',
       'triage_category': 'emergency',
       'emergency': true,
       'matched_medicines': <Map<String, dynamic>>[],
       'matched_doctors': <Map<String, dynamic>>[],
-      'disclaimer': 'এটি ডাক্তারের বিকল্প নয়।',
+      'disclaimer': 'এটি ডাক্তারের বিকল্প নয়।',
       'data_label': 'Sample data',
     };
   }

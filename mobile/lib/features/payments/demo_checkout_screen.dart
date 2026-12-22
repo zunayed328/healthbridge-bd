@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/localization/tr.dart';
 
 class DemoCheckoutScreen extends StatefulWidget {
   final String appointmentId;
@@ -30,19 +31,22 @@ class _DemoCheckoutScreenState extends State<DemoCheckoutScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('ডেমো চেকআউট'),
+        title: Text(tr('ডেমো চেকআউট', 'Demo checkout')),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Card(
-              color: AppColors.warningLight,
+            Card(
+              color: AppColors.warningOn(context),
               child: ListTile(
-                leading: Icon(Icons.science_outlined, color: AppColors.warning),
-                title: Text('DEMO · কোনো বাস্তব অর্থ নেওয়া হবে না'),
-                subtitle: Text('Demo only · No real payment is processed.'),
+                leading: const Icon(Icons.science_outlined,
+                    color: AppColors.warning),
+                title: Text(tr('কোনো আসল টাকা নেওয়া হবে না',
+                    'No real money will be charged')),
+                subtitle:
+                    Text(tr('এটি ডেমো পেমেন্ট।', 'This is a demo payment.')),
               ),
             ),
             const SizedBox(height: 16),
@@ -52,24 +56,24 @@ class _DemoCheckoutScreenState extends State<DemoCheckoutScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(widget.doctorName,
+                    Text(serverText(widget.doctorName),
                         style: const TextStyle(
                             fontWeight: FontWeight.bold, fontSize: 16)),
                     const SizedBox(height: 8),
-                    const Text('নমুনা ডেটা · Sample data'),
-                    const SizedBox(height: 8),
-                    Text('Appointment: ${widget.appointmentId}',
-                        style: const TextStyle(
-                            fontSize: 11, color: AppColors.textSecondary)),
+                    Text(
+                        tr('অ্যাপয়েন্টমেন্ট: ${widget.appointmentId}',
+                            'Appointment: ${widget.appointmentId}'),
+                        style: TextStyle(
+                            fontSize: 11, color: AppColors.mutedOn(context))),
                     const Divider(),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('পরামর্শ ফি'),
+                        Text(tr('পরামর্শ ফি', 'Consultation fee')),
                         Text('৳${widget.fee}',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.primary)),
+                                color: AppColors.accentOn(context))),
                       ],
                     ),
                   ],
@@ -85,7 +89,8 @@ class _DemoCheckoutScreenState extends State<DemoCheckoutScreen> {
                       width: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : Text('ডেমো পেমেন্ট · ৳${widget.fee}'),
+                  : Text(tr('ডেমো পেমেন্ট · ৳${widget.fee}',
+                      'Demo payment · ৳${widget.fee}')),
             ),
           ],
         ),
@@ -110,7 +115,9 @@ class _DemoCheckoutScreenState extends State<DemoCheckoutScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ডেমো পেমেন্ট সম্পন্ন হয়নি')),
+        SnackBar(
+            content: Text(tr('ডেমো পেমেন্ট সম্পন্ন হয়নি',
+                'The demo payment did not complete'))),
       );
     } finally {
       if (mounted) setState(() => _paying = false);
@@ -128,7 +135,7 @@ class DemoPaymentSuccessScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('পেমেন্ট সফল'),
+        title: Text(tr('পেমেন্ট সফল', 'Payment successful')),
       ),
       body: Center(
         child: Padding(
@@ -136,31 +143,32 @@ class DemoPaymentSuccessScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 44,
-                backgroundColor: AppColors.successLight,
-                child: Icon(Icons.check, size: 52, color: AppColors.success),
+                backgroundColor: AppColors.successOn(context),
+                child:
+                    const Icon(Icons.check, size: 52, color: AppColors.success),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'নমুনা অ্যাপয়েন্টমেন্ট নিশ্চিত',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              Text(
+                tr('অ্যাপয়েন্টমেন্ট নিশ্চিত', 'Appointment confirmed'),
+                style:
+                    const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'DEMO · No real money was charged.',
+              Text(
+                tr('ডেমো পেমেন্ট · কোনো আসল টাকা নেওয়া হয়নি।',
+                    'Demo payment · No real money was charged.'),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
-              const Chip(label: Text('DEMO appointment · নমুনা')),
-              const SizedBox(height: 8),
-              Text('Payment ID: $paymentId',
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.textSecondary)),
+              Text(tr('পেমেন্ট আইডি: $paymentId', 'Payment ID: $paymentId'),
+                  style: TextStyle(
+                      fontSize: 12, color: AppColors.mutedOn(context))),
               const SizedBox(height: 24),
               ElevatedButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('ফিরে যান'),
+                child: Text(tr('ফিরে যান', 'Go back')),
               ),
             ],
           ),

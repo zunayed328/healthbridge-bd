@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/demo_service.dart';
+import '../../core/utils/api_error_message.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_theme_controller.dart';
 import '../../shared/localization/app_locale_controller.dart';
@@ -19,7 +20,9 @@ import 'edit_profile_screen.dart';
 import 'legal_documents_screen.dart';
 import 'password_reset_screen.dart';
 import '../reminders/medicine_reminder_screen.dart';
+import '../reminders/medicine_reminder_service.dart';
 import '../activity/my_activity_screen.dart';
+import '../../shared/localization/tr.dart';
 
 class SettingsScreen extends StatefulWidget {
   final DemoService? demoService;
@@ -86,7 +89,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'সেটিংস লোড করা যায়নি');
+      setState(() => _error = tr('সেটিংস লোড করা যায়নি', 'Could not load settings'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -100,12 +103,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('সেটিংস সংরক্ষিত · Settings saved')),
+        SnackBar(content: Text(tr('সেটিংস সংরক্ষিত', 'Settings saved'))),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('সেটিংস সংরক্ষণ করা যায়নি')),
+        SnackBar(content: Text(tr('সেটিংস সংরক্ষণ করা যায়নি', 'Could not save settings'))),
       );
     }
   }
@@ -116,7 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('থিম সেটিং সংরক্ষণ করা যায়নি')),
+        SnackBar(content: Text(tr('থিম সেটিং সংরক্ষণ করা যায়নি', 'Could not save the theme'))),
       );
     }
   }
@@ -140,12 +143,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _changePassword() async {
+    // Not disposed here: the dialog still uses them during its exit animation.
     final current = TextEditingController();
     final next = TextEditingController();
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('পাসওয়ার্ড পরিবর্তন'),
+        title: Text(tr('পাসওয়ার্ড পরিবর্তন', 'Change password')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -153,20 +157,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
               controller: current,
               obscureText: true,
               decoration:
-                  const InputDecoration(labelText: 'বর্তমান পাসওয়ার্ড'),
+                  InputDecoration(labelText: tr('বর্তমান পাসওয়ার্ড', 'Current password')),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: next,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'নতুন পাসওয়ার্ড'),
+              decoration: InputDecoration(labelText: tr('নতুন পাসওয়ার্ড', 'New password')),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('বাতিল'),
+            child: Text(tr('বাতিল', 'Cancel')),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -175,24 +179,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (!dialogContext.mounted) return;
                 Navigator.pop(dialogContext);
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
-                  const SnackBar(content: Text('পাসওয়ার্ড পরিবর্তিত হয়েছে')),
+                  SnackBar(content: Text(tr('পাসওয়ার্ড পরিবর্তিত হয়েছে', 'Password changed'))),
                 );
-              } catch (_) {
+              } catch (error) {
                 if (!dialogContext.mounted) return;
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
-                  const SnackBar(
-                    content: Text('পাসওয়ার্ড পরিবর্তন করা যায়নি'),
+                  SnackBar(
+                    content: Text(
+                      ApiErrorMessage.clean(
+                        error,
+                        fallback: tr('পাসওয়ার্ড পরিবর্তন করা যায়নি', 'Could not change the password'),
+                      ),
+                    ),
                   ),
                 );
               }
             },
-            child: const Text('সংরক্ষণ'),
+            child: Text(tr('সংরক্ষণ', 'Save')),
           ),
         ],
       ),
     );
-    current.dispose();
-    next.dispose();
   }
 
   Future<void> _forgotPassword() async {
@@ -218,14 +225,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('অ্যাকাউন্ট মুছুন / Delete account'),
+          title: Text(tr('অ্যাকাউন্ট মুছুন', 'Delete account')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'এতে এই অ্যাকাউন্টের প্রবেশ বন্ধ হবে এবং প্রোফাইলের তথ্য মুছে যাবে। '
-                'চালিয়ে যেতে DELETE লিখুন।',
+              Text(
+                tr('এতে এই অ্যাকাউন্টের প্রবেশ বন্ধ হবে এবং প্রোফাইল, অর্ডার, স্বাস্থ্য রেকর্ড, AI চ্যাট, এই ফোনের রিমাইন্ডার ও আপনার প্রেসক্রিপশন মুছে যাবে। এটি আর ফেরানো যাবে না। চালিয়ে যেতে DELETE লিখুন।', 'This closes the account and deletes the profile, orders, health records, AI chats, reminders on this phone and your prescriptions. This cannot be undone. Type DELETE to continue.'),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -238,34 +244,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('বাতিল / Cancel'),
+              child: Text(tr('বাতিল', 'Cancel')),
             ),
             TextButton(
               onPressed: confirmation.text.trim() == 'DELETE'
                   ? () => Navigator.pop(dialogContext, true)
                   : null,
-              child: const Text('অ্যাকাউন্ট মুছুন / Delete'),
+              child: Text(tr('অ্যাকাউন্ট মুছুন', 'Delete')),
             ),
           ],
         ),
       ),
     );
-    confirmation.dispose();
     if (confirmed != true || !mounted) return;
     try {
       await _auth.deleteAccount();
+      try {
+        await MedicineReminderService.instance.clearAll();
+      } catch (error) {
+        debugPrint('Reminders could not be cleared: $error');
+      }
       if (!mounted) return;
-      Navigator.of(context).pushAndRemoveUntil(
+      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
         MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
         (_) => false,
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('অ্যাকাউন্ট মুছতে ব্যর্থ হয়েছে')),
+        SnackBar(content: Text(tr('অ্যাকাউন্ট মুছতে ব্যর্থ হয়েছে', 'Could not delete the account'))),
       );
     }
   }
+
+  String get _roleName => switch (widget.role) {
+        'doctor' => tr('ডাক্তার', 'Doctor'),
+        'pharmacy' || 'pharmacy_owner' => tr('ফার্মেসি', 'Pharmacy'),
+        'admin' => tr('অ্যাডমিন', 'Admin'),
+        _ => tr('রোগী', 'Patient'),
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -289,7 +306,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: _load,
-                  child: const Text('আবার চেষ্টা করুন'),
+                  child: Text(tr('আবার চেষ্টা করুন', 'Retry')),
                 ),
               ],
             ),
@@ -342,20 +359,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                           Text(
-                            widget.role.toUpperCase(),
+                            _roleName,
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: Colors.white.withValues(alpha: 0.85),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    const StatusPillBadge.pending(
-                      label: 'নমুনা ডেটা · Sample data',
-                      compact: true,
-                      foregroundColor: Colors.white,
-                      backgroundColor: Color(0x2EFFFFFF),
-                      borderColor: Color(0x59FFFFFF),
                     ),
                   ],
                 ),
@@ -368,12 +378,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (widget.role == 'pharmacy' ||
                     widget.role == 'pharmacy_owner')
                   ListTile(
-                    leading: const Icon(
+                    leading: Icon(
                       Icons.local_pharmacy_outlined,
-                      color: AppColors.primaryTeal,
+                      color: AppColors.accentOn(context),
                     ),
-                    title: const Text('ফার্মেসি প্রোফাইল / Pharmacy profile'),
-                    subtitle: const Text('ঠিকানা, সময় ও অবস্থান সম্পাদনা করুন'),
+                    title: Text(tr('ফার্মেসি প্রোফাইল', 'Pharmacy profile')),
+                    subtitle: Text(tr('ঠিকানা, সময় ও অবস্থান সম্পাদনা করুন', 'Edit address, hours and location')),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
@@ -384,13 +394,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (widget.role != 'pharmacy' &&
                     widget.role != 'pharmacy_owner') ...[
                   ListTile(
-                    leading: const Icon(
+                    leading: Icon(
                       Icons.person_outline_rounded,
-                      color: AppColors.primaryTeal,
+                      color: AppColors.accentOn(context),
                     ),
                     title: Text(AppStrings.text(context, 'settings.edit_profile')),
-                    subtitle: const Text(
-                      'আপনার প্রোফাইল তথ্য দেখুন ও সম্পাদনা করুন',
+                    subtitle: Text(
+                      tr('আপনার প্রোফাইল তথ্য দেখুন ও সম্পাদনা করুন', 'See and edit your profile'),
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.of(context).push(
@@ -401,14 +411,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(
+                    leading: Icon(
                       Icons.receipt_long_rounded,
-                      color: AppColors.primaryTeal,
+                      color: AppColors.accentOn(context),
                     ),
                     title: Text(
                       AppStrings.text(context, 'settings.payment_history'),
                     ),
-                    subtitle: const Text('DEMO · কোনো বাস্তব লেনদেন নয়'),
+                    subtitle: Text(tr('স্যান্ডবক্স, আসল লেনদেন নয়', 'Sandbox, no real transactions')),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
@@ -424,9 +434,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               context,
               children: [
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.language_outlined,
-                    color: AppColors.primaryTeal,
+                    color: AppColors.accentOn(context),
                   ),
                   title: Text(AppStrings.text(context, 'settings.language')),
                   subtitle:
@@ -445,9 +455,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 SwitchListTile(
                   key: const ValueKey('settings.dark_mode'),
                   activeThumbColor: AppColors.primaryTeal,
-                  title: const Text('গাঢ় থিম / Dark mode'),
-                  subtitle: const Text(
-                    'এই ডিভাইসে সংরক্ষিত / Saved on this device',
+                  title: Text(tr('গাঢ় থিম', 'Dark mode')),
+                  subtitle: Text(
+                    tr('এই ডিভাইসে সংরক্ষিত', 'Saved on this device'),
                   ),
                   value: appThemeController.isDarkMode,
                   onChanged: _setDarkMode,
@@ -491,21 +501,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 _legalEntry(
                   context,
-                  'গোপনীয়তা নীতি / Privacy Policy',
+                  tr('গোপনীয়তা নীতি', 'Privacy Policy'),
                   LegalDocumentType.privacy,
                   Icons.privacy_tip_outlined,
                 ),
                 const Divider(height: 1),
                 _legalEntry(
                   context,
-                  'ব্যবহারের শর্তাবলি / Terms',
+                  tr('ব্যবহারের শর্তাবলি', 'Terms'),
                   LegalDocumentType.terms,
                   Icons.description_outlined,
                 ),
                 const Divider(height: 1),
                 _legalEntry(
                   context,
-                  'চিকিৎসা সংক্রান্ত সতর্কতা / Medical Disclaimer',
+                  tr('চিকিৎসা সংক্রান্ত সতর্কতা', 'Medical Disclaimer'),
                   LegalDocumentType.medicalDisclaimer,
                   Icons.medical_information_outlined,
                 ),
@@ -526,8 +536,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     : 'Delete account',
               ),
             ),
-            if (widget.role != 'pharmacy' &&
-                widget.role != 'pharmacy_owner') ...[
+            if (widget.role == 'patient') ...[
               const SizedBox(height: 20),
               Text(
                 AppStrings.text(context, 'more.title'),
@@ -600,7 +609,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               onPressed: _logout,
               icon: const Icon(Icons.logout_rounded),
-              label: const Text('লগআউট · Logout'),
+              label: Text(tr('লগআউট', 'Logout')),
             ),
             const SizedBox(height: 12),
           ],
@@ -627,7 +636,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Widget screen,
   ) {
     return ListTile(
-      leading: Icon(icon, color: AppColors.primaryTeal),
+      leading: Icon(icon, color: AppColors.accentOn(context)),
       title: Text(title),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: () => Navigator.of(context).push(
@@ -643,7 +652,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     IconData icon,
   ) {
     return ListTile(
-      leading: Icon(icon, color: AppColors.primaryTeal),
+      leading: Icon(icon, color: AppColors.accentOn(context)),
       title: Text(title),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: () => Navigator.of(context).push(

@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/services/auth_service.dart';
@@ -13,6 +14,7 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
 import '../payments/payment_checkout_screen.dart';
+import '../../shared/localization/tr.dart';
 
 class MedicineCartScreen extends StatefulWidget {
   final DemoService? service;
@@ -75,8 +77,8 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
     try {
       final location = await _locationService.resolveLocationInteractive(context);
       var address = location.isSample
-          ? 'Mirpur, Dhaka (${_coordinates(location)})'
-          : 'Location (${_coordinates(location)})';
+          ? tr('মিরপুর, ঢাকা (${_coordinates(location)})', 'Mirpur, Dhaka (${_coordinates(location)})')
+          : tr('অবস্থান (${_coordinates(location)})', 'Location (${_coordinates(location)})');
       if (!location.isSample) {
         try {
           final placemarks = await Geocoding().placemarkFromCoordinates(
@@ -102,9 +104,9 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
             }
           }
         } on PlatformException {
-          address = 'Location (${_coordinates(location)})';
+          address = tr('অবস্থান (${_coordinates(location)})', 'Location (${_coordinates(location)})');
         } on MissingPluginException {
-          address = 'Location (${_coordinates(location)})';
+          address = tr('অবস্থান (${_coordinates(location)})', 'Location (${_coordinates(location)})');
         }
       }
       if (!mounted) return;
@@ -114,9 +116,9 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
       });
       if (location.isSample) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'লাইভ লোকেশন পাওয়া যায়নি · Using sample Mirpur location',
+              tr('লাইভ লোকেশন পাওয়া যায়নি · নমুনা মিরপুর অবস্থান ব্যবহার হচ্ছে', 'Live location unavailable · Using the sample Mirpur location'),
             ),
           ),
         );
@@ -168,15 +170,15 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const ListTile(
-              title: Text('ফার্মেসি বাছাই করুন / Choose a pharmacy'),
+            ListTile(
+              title: Text(tr('ফার্মেসি বাছাই করুন', 'Choose a pharmacy')),
               subtitle:
-                  Text('সব কার্ট আইটেমের তালিকা মিলেছে / Cart items matched'),
+                  Text(tr('সব কার্ট আইটেমের তালিকা মিলেছে', 'Cart items matched')),
             ),
             for (final pharmacy in choices)
               ListTile(
                 leading: const Icon(Icons.local_pharmacy_outlined),
-                title: Text(pharmacy.pharmacyName),
+                title: Text(serverText(pharmacy.pharmacyName)),
                 subtitle: Text(pharmacy.pharmacyAddress ?? ''),
                 onTap: () => Navigator.pop(context, pharmacy),
               ),
@@ -186,6 +188,37 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
     );
   }
 
+  /// The pharmacy's own total when it differs from the one shown in the cart.
+  static int? _changedTotal(DioException error) {
+    final data = error.response?.data;
+    final detail = data is Map ? data['detail'] : null;
+    if (detail is! Map || detail['code'] != 'price_changed') return null;
+    return (detail['total'] as num?)?.toInt();
+  }
+
+  Future<bool> _confirmNewTotal(int total) async {
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('মূল্য পরিবর্তন হয়েছে', 'Price changed')),
+        content: Text(
+          tr('এই ফার্মেসির বর্তমান মোট মূল্য ৳$total।', "This pharmacy's current total is ৳$total."),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(tr('বাতিল', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(tr('অর্ডার করুন', 'Place order')),
+          ),
+        ],
+      ),
+    );
+    return accepted ?? false;
+  }
+
   Future<void> _checkout() async {
     final items = medicineCartService.items;
     if (items.isEmpty) return;
@@ -193,7 +226,7 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
         _addressController.text.trim().length < 3 &&
         _capturedLocation == null) {
       setState(
-          () => _error = 'ডেলিভারির ঠিকানা লিখুন · Enter a delivery address');
+          () => _error = tr('ডেলিভারির ঠিকানা লিখুন', 'Enter a delivery address'));
       return;
     }
 
@@ -207,12 +240,12 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
       if (pharmacy == null) {
         setState(() {
           _error =
-              'সব আইটেমের জন্য একই ফার্মেসিতে স্টক নেই · No single pharmacy has all items';
+              tr('সব আইটেমের জন্য একই ফার্মেসিতে স্টক নেই', 'No single pharmacy has all items');
         });
         return;
       }
-      final total = medicineCartService.total;
-      final order = await _service.createOrder(
+      var total = medicineCartService.total;
+      Future<Map<String, dynamic>> placeOrder() => _service.createOrder(
         pharmacyId: pharmacy.pharmacyId,
         items: items
             .map((item) => {
@@ -237,13 +270,23 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
         longitude:
             _deliveryMethod == 'delivery' ? _capturedLocation?.longitude : null,
       );
+      Map<String, dynamic> order;
+      try {
+        order = await placeOrder();
+      } on DioException catch (error) {
+        final currentTotal = _changedTotal(error);
+        if (currentTotal == null) rethrow;
+        if (!mounted || !await _confirmNewTotal(currentTotal)) return;
+        total = currentTotal.toDouble();
+        order = await placeOrder();
+      }
       await medicineCartService.clear();
       if (!mounted) return;
       final orderId = order['id']?.toString() ?? '';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'অর্ডার তৈরি হয়েছে · Order placed · ID: $orderId',
+            tr('অর্ডার তৈরি হয়েছে · আইডি: $orderId', 'Order placed · ID: $orderId'),
           ),
         ),
       );
@@ -254,7 +297,7 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
               targetType: 'order',
               targetId: order['id'].toString(),
               amount: total,
-              title: 'Pharmacy order (${items.length} items)',
+              title: tr('ফার্মেসি অর্ডার (${items.length}টি আইটেম)', 'Pharmacy order (${items.length} items)'),
               service: widget.paymentService,
             ),
           ),
@@ -266,7 +309,7 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
           () => _error = ApiErrorMessage.clean(
             error,
             fallback:
-                'অর্ডার তৈরি করা যায়নি · Could not place the order. Try again.',
+                tr('অর্ডার তৈরি করা যায়নি', 'Could not place the order. Try again.'),
           ),
         );
       }
@@ -280,7 +323,7 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
       await medicineCartService.setQuantity(id, quantity);
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'কার্ট সংরক্ষণ করা যায়নি · $error');
+        setState(() => _error = tr('কার্ট সংরক্ষণ করা যায়নি', 'Could not save the cart'));
       }
     }
   }
@@ -293,7 +336,7 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('কার্ট / Medicine cart'),
+        title: Text(tr('কার্ট', 'Medicine cart')),
       ),
       bottomNavigationBar: items.isEmpty
           ? null
@@ -316,7 +359,7 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                'মোট · Total: ৳${medicineCartService.total.toStringAsFixed(2)}',
+                                tr('মোট: ৳${medicineCartService.total.toStringAsFixed(2)}', 'Total: ৳${medicineCartService.total.toStringAsFixed(2)}'),
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -343,7 +386,7 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
                                     ),
                                   )
                                 : const Icon(Icons.shopping_bag_outlined),
-                            label: const Text('অর্ডার করুন · Place order'),
+                            label: Text(tr('অর্ডার করুন', 'Place order')),
                           ),
                         ],
                       ),
@@ -362,14 +405,14 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.shopping_cart_outlined,
                         size: 42,
-                        color: AppColors.primaryTeal,
+                        color: AppColors.accentOn(context),
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'কার্ট খালি · Your cart is empty',
+                        tr('কার্ট খালি', 'Your cart is empty'),
                         style: theme.textTheme.titleSmall,
                       ),
                     ],
@@ -402,14 +445,14 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'কার্ট সারাংশ · Cart Summary',
+                                tr('কার্ট সারাংশ', 'Cart Summary'),
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
                               Text(
-                                '${items.length} medicine(s) ready for checkout',
+                                tr('${items.length}টি ওষুধ অর্ডারের জন্য প্রস্তুত', '${items.length} medicine(s) ready for checkout'),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: Colors.white.withValues(alpha: 0.88),
                                 ),
@@ -442,21 +485,21 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
                             ' = ৳${item.total.toStringAsFixed(2)}',
                           ),
                           leading: IconButton(
-                            tooltip: 'Remove one',
+                            tooltip: tr('একটি কমান', 'Remove one'),
                             onPressed: () =>
                                 _changeQuantity(item.id, item.quantity - 1),
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.remove_circle_outline_rounded,
-                              color: AppColors.primaryTeal,
+                              color: AppColors.accentOn(context),
                             ),
                           ),
                           trailing: IconButton(
-                            tooltip: 'Add one',
+                            tooltip: tr('একটি বাড়ান', 'Add one'),
                             onPressed: () =>
                                 _changeQuantity(item.id, item.quantity + 1),
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.add_circle_outline_rounded,
-                              color: AppColors.primaryTeal,
+                              color: AppColors.accentOn(context),
                             ),
                           ),
                         ),
@@ -470,7 +513,7 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'ডেলিভারি · Fulfillment',
+                          tr('ডেলিভারি', 'Fulfillment'),
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -478,18 +521,18 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
                         const SizedBox(height: 10),
                         DropdownButtonFormField<String>(
                           initialValue: _deliveryMethod,
-                          decoration: const InputDecoration(
-                            labelText: 'Fulfillment method',
+                          decoration: InputDecoration(
+                            labelText: tr('ডেলিভারির ধরন', 'Fulfillment method'),
                           ),
-                          items: const [
+                          items: [
                             DropdownMenuItem(
                               value: 'delivery',
-                              child: Text('হোম ডেলিভারি · Home Delivery'),
+                              child: Text(tr('হোম ডেলিভারি', 'Home Delivery')),
                             ),
                             DropdownMenuItem(
                               value: 'pickup',
                               child:
-                                  Text('ফার্মেসি থেকে সংগ্রহ · Store Pickup'),
+                                  Text(tr('ফার্মেসি থেকে সংগ্রহ', 'Store Pickup')),
                             ),
                           ],
                           onChanged: (value) {
@@ -503,17 +546,17 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
                           TextField(
                             controller: _phoneController,
                             keyboardType: TextInputType.phone,
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               labelText:
-                                  'যোগাযোগের ফোন · Contact phone number',
+                                  tr('যোগাযোগের ফোন', 'Contact phone number'),
                             ),
                           ),
                           const SizedBox(height: 12),
                           TextField(
                             controller: _addressController,
                             maxLines: 2,
-                            decoration: const InputDecoration(
-                              labelText: 'ডেলিভারির ঠিকানা · Delivery address',
+                            decoration: InputDecoration(
+                              labelText: tr('ডেলিভারির ঠিকানা', 'Delivery address'),
                             ),
                             onChanged: (_) {
                               if (_capturedLocation != null) {
@@ -538,9 +581,8 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
                                         ),
                                       )
                                     : const Icon(Icons.my_location),
-                                label: const Text(
-                                  'বর্তমান লাইভ লোকেশন ব্যবহার করুন · '
-                                  'Use Current Live Location',
+                                label: Text(
+                                  tr('বর্তমান লাইভ লোকেশন ব্যবহার করুন', 'Use Current Live Location'),
                                 ),
                               ),
                               OutlinedButton.icon(
@@ -559,8 +601,8 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
                                         );
                                       },
                                 icon: const Icon(Icons.share_location_rounded),
-                                label: const Text(
-                                  'লোকেশন শেয়ার · Share Location',
+                                label: Text(
+                                  tr('লোকেশন শেয়ার', 'Share Location'),
                                 ),
                               ),
                             ],
@@ -568,7 +610,7 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
                         ],
                         const SizedBox(height: 16),
                         Text(
-                          'পেমেন্ট · Payment',
+                          tr('পেমেন্ট', 'Payment'),
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -576,16 +618,16 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
                         const SizedBox(height: 10),
                         DropdownButtonFormField<String>(
                           initialValue: _paymentMethod,
-                          decoration: const InputDecoration(
-                            labelText: 'Payment method',
+                          decoration: InputDecoration(
+                            labelText: tr('পেমেন্টের মাধ্যম', 'Payment method'),
                           ),
                           items: [
                             DropdownMenuItem(
                               value: 'cod',
                               child: Text(
                                 _deliveryMethod == 'delivery'
-                                    ? 'ক্যাশ অন ডেলিভারি · Cash on Delivery'
-                                    : 'সংগ্রহের সময় নগদ · Cash at pickup',
+                                    ? tr('ক্যাশ অন ডেলিভারি', 'Cash on Delivery')
+                                    : tr('সংগ্রহের সময় নগদ', 'Cash at pickup'),
                               ),
                             ),
                             const DropdownMenuItem(
@@ -601,9 +643,9 @@ class _MedicineCartScreenState extends State<MedicineCartScreen> {
                         ),
                         if (_paymentMethod == 'sslcommerz') ...[
                           const SizedBox(height: 10),
-                          const GlassNotificationBanner.info(
-                            message: 'Sandbox - demo, no real money.',
-                            padding: EdgeInsets.symmetric(
+                          GlassNotificationBanner.info(
+                            message: tr('স্যান্ডবক্স ডেমো, আসল টাকা নয়।', 'Sandbox - demo, no real money.'),
+                            padding: const EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 8,
                             ),

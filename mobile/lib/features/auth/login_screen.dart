@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import '../../shared/localization/app_locale_controller.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
-import '../../shared/widgets/responsive_layout.dart';
+import '../../shared/widgets/desktop_shell.dart';
 import '../../shared/widgets/app_locale_toggle.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/utils/api_error_message.dart';
 import '../../main.dart';
 import '../prescription/prescription_scan_demo_screen.dart';
+import 'auth_page_frame.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -119,8 +120,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The split screen already shows the logo and welcome text.
+    final desktop = isDesktopWidth(context);
     return Scaffold(
-      body: ResponsivePageContainer(
+      body: AuthPageFrame(
         child: SafeArea(
           child: Form(
             key: _formKey,
@@ -129,15 +132,17 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildTopBar(),
-                  const SizedBox(height: 16),
-                  _buildWelcomeWave(),
-                  const SizedBox(height: 14),
-                  _buildInfoBanner(),
-                  const SizedBox(height: 20),
+                  if (!desktop) ...[
+                    _buildTopBar(),
+                    const SizedBox(height: 16),
+                    _buildWelcomeWave(),
+                    const SizedBox(height: 14),
+                    _buildInfoBanner(),
+                    const SizedBox(height: 20),
+                  ],
                   _buildRoleHeading(),
                   const SizedBox(height: 10),
-                  _buildRoleSelector(),
+                  _buildRoleSelector(columns: desktop ? 4 : 2),
                   const SizedBox(height: 18),
                   _buildSignInCard(),
                   const SizedBox(height: 12),
@@ -270,7 +275,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _buildRoleHeading() {
     final theme = Theme.of(context);
-    return Row(
+    return Wrap(
+      spacing: 9,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
           _text('আপনি কে?', 'Select your role'),
@@ -278,7 +286,6 @@ class _LoginScreenState extends State<LoginScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(width: 9),
         StatusPillBadge(
           label: _text('ডেমো নির্বাচন', 'Sample roles'),
           type: StatusPillType.verified,
@@ -289,7 +296,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildRoleSelector() {
+  Widget _buildRoleSelector({required int columns}) {
     final roles = [
       (
         'patient',
@@ -324,7 +331,7 @@ class _LoginScreenState extends State<LoginScreen> {
         children: [
           for (final role in roles)
             SizedBox(
-              width: (constraints.maxWidth - 10) / 2,
+              width: (constraints.maxWidth - 10 * (columns - 1)) / columns,
               child: _RoleCard(
                 label: role.$2,
                 subtitle: role.$3,
@@ -349,9 +356,9 @@ class _LoginScreenState extends State<LoginScreen> {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.alternate_email_rounded,
-                color: AppColors.primaryTeal,
+                color: AppColors.accentOn(context),
                 size: 20,
               ),
               const SizedBox(width: 8),
@@ -496,17 +503,23 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              _text('নতুন? এখনই অ্যাকাউন্ট তৈরি করুন', 'New? Create an account'),
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: AppColors.primaryTeal,
+            Flexible(
+              child: Text(
+                _text(
+                  'নতুন? এখনই অ্যাকাউন্ট তৈরি করুন',
+                  'New? Create an account',
+                ),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: AppColors.accentOn(context),
+                ),
               ),
             ),
             const SizedBox(width: 5),
-            const Icon(
+            Icon(
               Icons.arrow_forward_rounded,
               size: 16,
-              color: AppColors.primaryTeal,
+              color: AppColors.accentOn(context),
             ),
           ],
         ),
@@ -546,12 +559,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
             ),
           ),
-          StatusPillBadge(
-            label: _text('নমুনা', 'Sample'),
-            type: StatusPillType.pending,
-            showDot: false,
-            compact: true,
-          ),
         ],
       ),
     );
@@ -576,7 +583,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         const SizedBox(height: 5),
         Text(
-          'BUBT capstone prototype',
+          '© 2026 HealthBridge BD',
           style: theme.textTheme.labelSmall,
         ),
       ],

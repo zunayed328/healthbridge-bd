@@ -33,6 +33,7 @@ from app.models.clinical import (
     PrescriptionItem,
 )
 from app.models.payment import PaymentTransaction
+from app.models.chat import ChatMessage, ChatSession
 
 __all__ = [
     "Base",
@@ -55,4 +56,6 @@ __all__ = [
     "Prescription",
     "PrescriptionItem",
     "PaymentTransaction",
+    "ChatMessage",
+    "ChatSession",
 ]

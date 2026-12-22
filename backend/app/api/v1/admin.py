@@ -11,9 +11,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import contains_eager, joinedload
 
 from app.core.database import get_db
 from app.core.dependencies import require_admin
@@ -22,7 +22,17 @@ from app.models.clinical import DoctorProfile
 from app.models.medicine import MedicineCatalog
 from app.models.pharmacy import Pharmacy
 from app.models.suspicious_report import SuspiciousReport
+from app.models.user import User
 from app.schemas.clinical import DoctorProfileReview
+from app.services.doctor_directory import (
+    LEGACY_PLACEHOLDER_BMDC,
+    REJECTED_TITLE,
+    UNSET_BMDC_PREFIX,
+    has_real_registration_number,
+    notify,
+    rejection_message,
+    sync_doctor_listing,
+)
 
 router = APIRouter(
     prefix="/admin",
@@ -41,10 +51,37 @@ async def review_doctor_profile(
         profile_uuid = uuid.UUID(doctor_profile_id)
     except ValueError as error:
         raise HTTPException(status_code=422, detail="Invalid doctor profile ID") from error
-    profile = await db.get(DoctorProfile, profile_uuid)
+    profile = await db.get(
+        DoctorProfile, profile_uuid, options=[joinedload(DoctorProfile.user)]
+    )
     if profile is None:
         raise HTTPException(status_code=404, detail="Doctor profile not found")
+    if (
+        payload.verification_status == "admin_approved"
+        and not has_real_registration_number(profile)
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="The doctor has not entered a registration number yet",
+        )
     profile.verification_status = payload.verification_status
+    # The same transaction puts the doctor on the patients' list, or hides them.
+    await sync_doctor_listing(
+        db, profile, profile.user.full_name if profile.user else None
+    )
+    approved = payload.verification_status == "admin_approved"
+    notify(
+        db,
+        profile.user_id,
+        "প্রোফাইল অনুমোদিত / Profile approved"
+        if approved
+        else REJECTED_TITLE,
+        "রোগীরা এখন আপনাকে খুঁজে বুক করতে পারবেন। / "
+        "Patients can now find and book you."
+        if approved
+        else rejection_message(payload.reason),
+        "account",
+    )
     await db.commit()
     return {
         "id": str(profile.id),
@@ -65,14 +102,42 @@ async def list_doctor_profiles(
     limit: int = Query(50, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
 ):
-    query = select(DoctorProfile).options(joinedload(DoctorProfile.user))
-    if verification_status is not None:
+    number = DoctorProfile.bmdc_registration_number
+    has_number = and_(
+        ~number.startswith(UNSET_BMDC_PREFIX, autoescape=True),
+        ~number.startswith(LEGACY_PLACEHOLDER_BMDC, autoescape=True),
+    )
+    query = (
+        select(DoctorProfile)
+        .join(DoctorProfile.user)
+        .options(contains_eager(DoctorProfile.user))
+        .where(User.is_active.is_(True))
+    )
+    if verification_status == "pending_admin_review":
+        # An old automatic approval without a real number still needs a review.
+        query = query.where(
+            or_(
+                DoctorProfile.verification_status == verification_status,
+                and_(
+                    DoctorProfile.verification_status == "admin_approved",
+                    ~has_number,
+                ),
+            )
+        )
+    elif verification_status == "admin_approved":
+        query = query.where(
+            DoctorProfile.verification_status == verification_status, has_number
+        )
+    elif verification_status is not None:
         query = query.where(
             DoctorProfile.verification_status == verification_status
         )
     profiles = (
         await db.execute(
-            query.order_by(DoctorProfile.created_at.asc()).limit(limit)
+            # Ready to decide first, then the newest registrations.
+            query.order_by(
+                case((has_number, 0), else_=1), DoctorProfile.created_at.desc()
+            ).limit(limit)
         )
     ).scalars().unique().all()
     return {
@@ -81,11 +146,19 @@ async def list_doctor_profiles(
                 "id": str(profile.id),
                 "name": profile.user.full_name,
                 "email": profile.user.email,
-                "bmdc_registration_number": profile.bmdc_registration_number,
+                "bmdc_registration_number": (
+                    profile.bmdc_registration_number
+                    if has_real_registration_number(profile)
+                    else ""
+                ),
                 "specialty": profile.specialty,
                 "qualifications": profile.qualifications,
                 "chamber_address": profile.chamber_address,
                 "consultation_fee": profile.consultation_fee,
+                "experience_years": profile.experience_years,
+                "registered_at": (
+                    profile.created_at.isoformat() if profile.created_at else None
+                ),
                 "available_time_slots": profile.available_time_slots,
                 "verification_status": profile.verification_status,
                 "notice": (

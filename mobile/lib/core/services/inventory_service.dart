@@ -1,11 +1,40 @@
 import 'package:dio/dio.dart';
 import 'api_service.dart';
+import '../../shared/localization/tr.dart';
+import '../utils/api_error_message.dart';
 
 class StockStatus {
   static const String inStock = 'in_stock';
   static const String lowStock = 'low_stock';
   static const String outOfStock = 'out_of_stock';
   static const String unknown = 'unknown';
+
+  /// Below this many pieces an item counts as low stock for its owner.
+  static const int lowLimit = 20;
+
+  /// The status that a number of pieces means.
+  static String forQuantity(int quantity) => quantity <= 0
+      ? outOfStock
+      : quantity < lowLimit
+          ? lowStock
+          : inStock;
+
+  /// Everyday words for the pharmacy owner's own pages.
+  static String ownerLabel(String group) => switch (group) {
+        inStock => tr('মজুত আছে', 'In Stock'),
+        lowStock => tr('কমে গেছে', 'Running Low'),
+        outOfStock => tr('শেষ হয়ে গেছে', 'Out of Stock'),
+        _ => tr('মোট ওষুধ', 'Total Medicines'),
+      };
+
+  /// The one group an owner's stock row belongs to.
+  static String groupOf(Map<String, dynamic> row) {
+    final status = row['stock_status']?.toString();
+    final quantity = (row['quantity'] as num?)?.toInt() ?? 0;
+    if (status == outOfStock || quantity <= 0) return outOfStock;
+    if (status == lowStock || quantity < lowLimit) return lowStock;
+    return inStock;
+  }
 
   static String getIcon(String status) {
     switch (status) {
@@ -23,13 +52,13 @@ class StockStatus {
   static String getLabel(String status) {
     switch (status) {
       case inStock:
-        return 'In Stock';
+        return tr('মজুত আছে', 'In Stock');
       case lowStock:
-        return 'Low Stock';
+        return tr('কম মজুত', 'Low Stock');
       case outOfStock:
-        return 'Out of Stock';
+        return tr('মজুত নেই', 'Out of Stock');
       default:
-        return 'Unknown';
+        return tr('অজানা', 'Unknown');
     }
   }
 }
@@ -112,7 +141,8 @@ class InventoryItem {
           ? (json['price_per_unit'] as num).toDouble()
           : double.tryParse(json['price_per_unit']?.toString() ?? ''),
       notes: json['notes']?.toString(),
-      freshnessLabel: json['freshness_label']?.toString() ?? 'Unknown',
+      freshnessLabel:
+          json['freshness_label']?.toString() ?? tr('অজানা', 'Unknown'),
     );
   }
 }
@@ -180,7 +210,8 @@ class MedicineAvailability {
   factory MedicineAvailability.fromJson(Map<String, dynamic> json) {
     return MedicineAvailability(
       pharmacyId: json['pharmacy_id']?.toString() ?? '',
-      pharmacyName: json['pharmacy_name']?.toString() ?? 'Unknown pharmacy',
+      pharmacyName: json['pharmacy_name']?.toString() ??
+          tr('অজানা ফার্মেসি', 'Unknown pharmacy'),
       pharmacyAddress: json['pharmacy_address']?.toString(),
       stockStatus: json['stock_status']?.toString() ?? StockStatus.unknown,
       stockStatusLabel: json['stock_status_label']?.toString() ??
@@ -205,11 +236,9 @@ class InventoryService {
           .map(Map<String, dynamic>.from)
           .toList();
     } on DioException catch (error) {
-      final detail =
-          error.response?.data is Map ? error.response?.data['detail'] : null;
       throw Exception(
-        'Failed to load your inventory: '
-        '${detail ?? error.message ?? 'Request failed'}',
+        ApiErrorMessage.fromDio(error,
+            fallback: tr('স্টক লোড করা যায়নি', 'Could not load your stock')),
       );
     }
   }
@@ -230,11 +259,10 @@ class InventoryService {
         },
       );
     } on DioException catch (error) {
-      final detail =
-          error.response?.data is Map ? error.response?.data['detail'] : null;
       throw Exception(
-        'Failed to update your inventory: '
-        '${detail ?? error.message ?? 'Request failed'}',
+        ApiErrorMessage.fromDio(error,
+            fallback:
+                tr('স্টক সংরক্ষণ করা যায়নি', 'Could not save the stock')),
       );
     }
   }
@@ -266,11 +294,10 @@ class InventoryService {
       );
       return result;
     } on DioException catch (error) {
-      final detail =
-          error.response?.data is Map ? error.response?.data['detail'] : null;
       throw Exception(
-        'Failed to load medicine availability: '
-        '${detail ?? error.message ?? 'Request failed'}',
+        ApiErrorMessage.fromDio(error,
+            fallback: tr('কোথায় পাওয়া যায় তা লোড করা যায়নি',
+                'Could not load availability')),
       );
     }
   }
@@ -282,11 +309,9 @@ class InventoryService {
       );
       return response.data['already_subscribed'] as bool? ?? false;
     } on DioException catch (error) {
-      final detail =
-          error.response?.data is Map ? error.response?.data['detail'] : null;
       throw Exception(
-        'Failed to request a stock notification: '
-        '${detail ?? error.message ?? 'Request failed'}',
+        ApiErrorMessage.fromDio(error,
+            fallback: tr('অনুরোধ পাঠানো যায়নি', 'Could not send the request')),
       );
     }
   }
@@ -306,10 +331,9 @@ class InventoryService {
         response.data as Map<String, dynamic>,
       );
     } on DioException catch (error) {
-      final detail =
-          error.response?.data is Map ? error.response?.data['detail'] : null;
       throw Exception(
-        'Failed to load inventory: ${detail ?? error.message ?? 'Request failed'}',
+        ApiErrorMessage.fromDio(error,
+            fallback: tr('স্টক লোড করা যায়নি', 'Could not load the stock')),
       );
     }
   }
@@ -333,11 +357,10 @@ class InventoryService {
         },
       );
     } on DioException catch (error) {
-      final detail =
-          error.response?.data is Map ? error.response?.data['detail'] : null;
       throw Exception(
-        'Failed to update pharmacy stock: '
-        '${detail ?? error.message ?? 'Request failed'}',
+        ApiErrorMessage.fromDio(error,
+            fallback:
+                tr('স্টক সংরক্ষণ করা যায়নি', 'Could not save the stock')),
       );
     }
   }

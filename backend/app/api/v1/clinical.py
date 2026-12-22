@@ -1,11 +1,11 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
-from app.api.v1.doctors import ensure_default_doctor_profile
+from app.api.v1.doctors import doctor_is_approved, ensure_default_doctor_profile
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.clinical import (
@@ -15,7 +15,7 @@ from app.models.clinical import (
     PrescriptionItem,
 )
 from app.models.medicine import MedicineCatalog
-from app.models.user import Role, User
+from app.models.user import User
 from app.schemas.clinical import ClinicalPrescriptionCreate
 
 router = APIRouter(prefix="/clinical", tags=["Clinical workspace"])
@@ -91,44 +91,59 @@ def _clinical_prescription_payload(
 async def _resolve_patient(
     db: AsyncSession,
     payload: ClinicalPrescriptionCreate,
-    doctor_user: User,
-) -> tuple[User, str | None, str | None]:
+    appointment: DoctorAppointment | None,
+) -> User:
+    """Find exactly the patient the doctor named; never guess another account."""
     if payload.patient_id is not None:
-        user = await db.get(User, payload.patient_id)
-        if user is not None:
-            return user, payload.patient_name or user.full_name, user.email
-
-    if payload.patient_email:
-        email = payload.patient_email.strip().lower()
-        user = await db.scalar(select(User).where(User.email == email))
-        if user is not None:
-            return user, payload.patient_name or user.full_name, user.email
-
-    if payload.appointment_id is not None:
-        appt = await db.get(DoctorAppointment, payload.appointment_id)
-        if appt is not None and appt.patient_id is not None:
-            user = await db.get(User, appt.patient_id)
-            if user is not None:
-                return user, payload.patient_name or appt.patient_name, appt.patient_email
-
-    fallback_patient = await db.scalar(
-        select(User)
-        .join(Role, User.role_id == Role.id)
-        .where(Role.name == "patient")
-        .order_by(User.created_at.asc())
-        .limit(1)
-    )
-    if fallback_patient is not None:
-        return (
-            fallback_patient,
-            payload.patient_name or fallback_patient.full_name,
-            payload.patient_email or fallback_patient.email,
+        user = await db.get(User, payload.patient_id, options=[joinedload(User.role)])
+    elif payload.patient_email and payload.patient_email.strip():
+        user = await db.scalar(
+            select(User)
+            .options(joinedload(User.role))
+            .where(User.email == payload.patient_email.strip().lower())
         )
-    return (
-        doctor_user,
-        payload.patient_name or "Walk-in Patient",
-        payload.patient_email,
-    )
+    elif appointment is not None and appointment.patient_id is not None:
+        user = await db.get(
+            User, appointment.patient_id, options=[joinedload(User.role)]
+        )
+    else:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "রোগীর নিবন্ধিত ইমেইল দিন / "
+                "Enter the registered email of the patient"
+            ),
+        )
+
+    if (
+        user is None
+        or not user.is_active
+        or user.role is None
+        or user.role.name != "patient"
+    ):
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                "রোগীর অ্যাকাউন্ট পাওয়া যায়নি / "
+                "No active patient account matches; prescription not saved"
+            ),
+        )
+    typed_email = (payload.patient_email or "").strip().lower()
+    if typed_email and typed_email != user.email.lower():
+        raise HTTPException(
+            status_code=422,
+            detail="The patient ID and email belong to different accounts",
+        )
+    if (
+        appointment is not None
+        and appointment.patient_id is not None
+        and appointment.patient_id != user.id
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="The selected patient does not match this appointment",
+        )
+    return user
 
 
 async def _resolve_medicine(
@@ -136,36 +151,40 @@ async def _resolve_medicine(
     medicine_id: uuid.UUID | None,
     medicine_name: str | None,
 ) -> MedicineCatalog:
+    """Resolve the exact medicine requested; never substitute another one."""
     if medicine_id is not None:
-        med = await db.get(MedicineCatalog, medicine_id)
-        if med is not None:
-            return med
+        medicine = await db.get(MedicineCatalog, medicine_id)
+        if medicine is None or not medicine.is_active:
+            raise HTTPException(
+                status_code=422,
+                detail="A selected medicine is unavailable; choose it again",
+            )
+        return medicine
 
-    if medicine_name and medicine_name.strip():
-        q = medicine_name.strip()
-        med = await db.scalar(
+    name = (medicine_name or "").strip()
+    if not name:
+        raise HTTPException(
+            status_code=422, detail="Choose a medicine from the catalog"
+        )
+    matches = (
+        await db.scalars(
             select(MedicineCatalog)
             .where(
                 MedicineCatalog.is_active.is_(True),
-                or_(
-                    MedicineCatalog.brand_name.ilike(f"%{q}%"),
-                    MedicineCatalog.generic_name.ilike(f"%{q}%"),
-                ),
+                func.lower(MedicineCatalog.brand_name) == name.lower(),
             )
-            .limit(1)
+            .limit(2)
         )
-        if med is not None:
-            return med
-
-    fallback = await db.scalar(
-        select(MedicineCatalog).where(MedicineCatalog.is_active.is_(True)).limit(1)
-    )
-    if fallback is None:
+    ).all()
+    if len(matches) != 1:
         raise HTTPException(
             status_code=422,
-            detail="Medicine catalog is empty; seed medicines first",
+            detail=(
+                f"'{name}' does not identify exactly one catalog medicine; "
+                "choose it from the search results"
+            ),
         )
-    return fallback
+    return matches[0]
 
 
 @router.post("/prescriptions", status_code=201)
@@ -176,9 +195,26 @@ async def issue_clinical_prescription(
 ):
     _require_doctor(current_user)
     profile = await ensure_default_doctor_profile(db, current_user)
-    patient_user, resolved_name, resolved_email = await _resolve_patient(
-        db, payload, current_user
-    )
+    if not doctor_is_approved(profile):
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "অ্যাডমিন অনুমোদনের আগে প্রেসক্রিপশন দেওয়া যাবে না / "
+                "Prescription issuing is disabled until admin review is approved"
+            ),
+        )
+
+    appointment = None
+    if payload.appointment_id is not None:
+        appointment = await db.scalar(
+            select(DoctorAppointment).where(
+                DoctorAppointment.id == payload.appointment_id,
+                DoctorAppointment.doctor_profile_id == profile.id,
+            )
+        )
+        if appointment is None:
+            raise HTTPException(status_code=404, detail="Appointment not found")
+    patient_user = await _resolve_patient(db, payload, appointment)
 
     items: list[PrescriptionItem] = []
     seen_meds: set[uuid.UUID] = set()
@@ -188,7 +224,9 @@ async def issue_clinical_prescription(
             db, item_in.medicine_id, item_in.medicine_name
         )
         if medicine.id in seen_meds:
-            continue
+            raise HTTPException(
+                status_code=422, detail="Each medicine can appear once"
+            )
         seen_meds.add(medicine.id)
         medicines_by_id[medicine.id] = medicine
         notes_parts = [
@@ -215,21 +253,14 @@ async def issue_clinical_prescription(
     prescription.items = items
     db.add(prescription)
 
-    if payload.appointment_id is not None:
-        appt = await db.scalar(
-            select(DoctorAppointment).where(
-                DoctorAppointment.id == payload.appointment_id,
-                DoctorAppointment.doctor_profile_id == profile.id,
-            )
-        )
-        if appt is not None:
-            appt.status = "completed"
+    if appointment is not None:
+        appointment.status = "completed"
 
     await db.commit()
     return _clinical_prescription_payload(
         prescription,
-        patient_name=resolved_name,
-        patient_email=resolved_email,
+        patient_name=patient_user.full_name,
+        patient_email=patient_user.email,
         doctor_name=current_user.full_name,
         medicines_by_id=medicines_by_id,
     )

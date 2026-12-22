@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import '../../shared/localization/tr.dart';
 
 class ListStateView extends StatelessWidget {
   final bool loading;
@@ -34,16 +35,17 @@ class ListStateView extends StatelessWidget {
                 const Icon(Icons.cloud_off_outlined,
                     size: 42, color: AppColors.danger),
                 const SizedBox(height: 8),
-                Text(error!, textAlign: TextAlign.center),
+                Text(serverText(error), textAlign: TextAlign.center),
                 const SizedBox(height: 4),
-                const Text(
-                  'সংযোগ পরীক্ষা করে আবার চেষ্টা করুন',
+                Text(
+                  tr('সংযোগ পরীক্ষা করে আবার চেষ্টা করুন',
+                      'Check your connection and try again'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.textSecondary),
+                  style: TextStyle(color: AppColors.mutedOn(context)),
                 ),
                 TextButton(
                   onPressed: onRetry,
-                  child: const Text('আবার চেষ্টা করুন / Retry'),
+                  child: Text(tr('আবার চেষ্টা করুন', 'Retry')),
                 ),
               ],
             ),
@@ -56,8 +58,8 @@ class ListStateView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.inbox_outlined,
-                size: 48, color: AppColors.textSecondary),
+            Icon(Icons.inbox_outlined,
+                size: 48, color: AppColors.mutedOn(context)),
             const SizedBox(height: 8),
             Text(emptyMessage),
           ],

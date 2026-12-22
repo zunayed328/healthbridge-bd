@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 import 'api_service.dart';
+import '../../shared/localization/tr.dart';
+import '../utils/api_error_message.dart';
 
 class GlobalSearchResults {
   final List<Map<String, dynamic>> doctors;
@@ -48,10 +50,10 @@ class GlobalSearchService {
         Map<String, dynamic>.from(response.data as Map),
       );
     } on DioException catch (error) {
-      final detail =
-          error.response?.data is Map ? error.response?.data['detail'] : null;
       throw Exception(
-        'Failed to search: ${detail ?? error.message ?? 'Request failed'}',
+        ApiErrorMessage.fromDio(error,
+            fallback: tr('খোঁজা যায়নি। আবার চেষ্টা করুন।',
+                'Could not search. Please try again.')),
       );
     }
   }

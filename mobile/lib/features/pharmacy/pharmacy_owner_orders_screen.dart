@@ -1,4 +1,3 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/services/demo_service.dart';
@@ -7,6 +6,7 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/list_state.dart';
 import '../../shared/widgets/responsive_layout.dart';
+import '../../shared/localization/tr.dart';
 
 class PharmacyOwnerOrdersScreen extends StatefulWidget {
   final DemoService? service;
@@ -44,9 +44,7 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
       });
     } catch (error) {
       if (!mounted) return;
-      final isNotFound = (error is DioException &&
-              error.response?.statusCode == 404) ||
-          error.toString().toLowerCase().contains('no pharmacy is assigned');
+      final isNotFound = ApiErrorMessage.isMissingPharmacy(error);
       setState(() {
         if (isNotFound) {
           _orders = [];
@@ -54,7 +52,7 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
         } else {
           _error = ApiErrorMessage.clean(
             error,
-            fallback: 'অর্ডার লোড করা যায়নি · Could not load orders',
+            fallback: tr('অর্ডার লোড করা যায়নি', 'Could not load orders'),
           );
         }
         _loading = false;
@@ -103,10 +101,10 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('অর্ডার / Pharmacy orders'),
+        title: Text(tr('অর্ডার', 'Pharmacy orders')),
         actions: [
           IconButton(
-            tooltip: 'রিফ্রেশ / Refresh',
+            tooltip: tr('রিফ্রেশ', 'Refresh'),
             onPressed: _load,
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -140,14 +138,14 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${_orders.length} মোট অর্ডার · Total orders',
+                            tr('মোট ${_orders.length}টি অর্ডার', '${_orders.length} orders in total'),
                             style: theme.textTheme.titleSmall?.copyWith(
                               color: Colors.white,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           Text(
-                            '$activeCount সক্রিয় · Active queue',
+                            tr('$activeCountটি সক্রিয়', '$activeCount active'),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: Colors.white.withValues(alpha: 0.88),
                             ),
@@ -156,7 +154,7 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
                       ),
                     ),
                     StatusPillBadge.verified(
-                      label: '$activeCount Active',
+                      label: tr('$activeCountটি সক্রিয়', '$activeCount active'),
                       compact: true,
                       foregroundColor: Colors.white,
                       backgroundColor: Colors.white.withValues(alpha: 0.18),
@@ -166,13 +164,11 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
                 ),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(12, 4, 12, 6),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
               child: GlassNotificationBanner.info(
-                message: 'SSLCommerz অর্ডার পেমেন্ট নিশ্চিতের পর পূরণ করুন; COD-তে '
-                    'পেমেন্ট সংগ্রহ করুন · Fulfil SSLCommerz after confirmation; '
-                    'collect COD on handoff',
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                message: tr('SSLCommerz অর্ডার পেমেন্ট নিশ্চিতের পর পূরণ করুন; COD-তে পেমেন্ট সংগ্রহ করুন', 'Fulfil SSLCommerz after confirmation; collect COD on handoff'),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
             ),
             Expanded(
@@ -181,7 +177,7 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
                 error: _error,
                 isEmpty: !_loading && _error == null && _orders.isEmpty,
                 onRetry: _load,
-                emptyMessage: 'কোনো অর্ডার নেই · No orders',
+                emptyMessage: tr('কোনো অর্ডার নেই', 'No orders'),
                 child: ListView.builder(
                   padding: const EdgeInsets.all(12),
                   itemCount: _orders.length,
@@ -213,7 +209,7 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
                                     style:
                                         theme.textTheme.titleMedium?.copyWith(
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.primaryTeal,
+                                      color: AppColors.accentOn(context),
                                     ),
                                   ),
                                 ),
@@ -230,23 +226,23 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
                               ],
                             ),
                             const SizedBox(height: 6),
-                            Text('Payment: $paymentStatus',
+                            Text(tr('পেমেন্ট: ${statusText(paymentStatus)}', 'Payment: ${statusText(paymentStatus)}'),
                                 style: theme.textTheme.bodySmall),
                             Text(
-                              '${deliveryMethod == 'pickup' ? 'Store Pickup' : 'Home Delivery'}'
-                              ' · ${isCod ? 'Cash on delivery / pickup' : 'SSLCommerz'}',
+                              '${deliveryMethod == 'pickup' ? tr('দোকান থেকে সংগ্রহ', 'Store pickup') : tr('হোম ডেলিভারি', 'Home delivery')}'
+                              ' · ${isCod ? tr('নগদ', 'Cash') : 'SSLCommerz'}',
                               style: theme.textTheme.bodySmall,
                             ),
                             if (order['delivery_address'] != null)
                               Text(
-                                'Address: ${order['delivery_address']}',
+                                tr('ঠিকানা: ${writtenText(order['delivery_address'])}', 'Address: ${writtenText(order['delivery_address'])}'),
                                 style: theme.textTheme.bodySmall,
                               ),
                             const SizedBox(height: 4),
                             Text(
                               items
                                   .map((item) =>
-                                      '${item['name'] ?? 'Medicine'} × ${item['quantity'] ?? 1}')
+                                      '${serverText(item['name'] ?? 'Medicine')} × ${item['quantity'] ?? 1}')
                                   .join(', '),
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.w500,
@@ -256,7 +252,7 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
                               Padding(
                                 padding: const EdgeInsets.only(top: 2),
                                 child: Text(
-                                  order['created_at'].toString(),
+                                  order['created_at'].toString().split('.').first.replaceFirst('T', ' '),
                                   style: theme.textTheme.labelSmall,
                                 ),
                               ),
@@ -268,18 +264,18 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
                                 if (status == 'placed' || status == 'accepted')
                                   OutlinedButton(
                                     onPressed: () => _setStatus(id, 'rejected'),
-                                    child: const Text('প্রত্যাখ্যান / Reject'),
+                                    child: Text(tr('প্রত্যাখ্যান', 'Reject')),
                                   ),
                                 if (status == 'placed' &&
                                     (paymentStatus == 'paid' || isCod))
                                   FilledButton(
                                     onPressed: () => _setStatus(id, 'accepted'),
-                                    child: const Text('গ্রহণ / Accept'),
+                                    child: Text(tr('গ্রহণ', 'Accept')),
                                   ),
                                 if (status == 'accepted')
                                   FilledButton(
                                     onPressed: () => _setStatus(id, 'ready'),
-                                    child: const Text('প্রস্তুত / Mark ready'),
+                                    child: Text(tr('প্রস্তুত', 'Mark ready')),
                                   ),
                                 if (status == 'ready')
                                   FilledButton(
@@ -287,8 +283,8 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
                                         _setStatus(id, 'delivered'),
                                     child: Text(
                                       deliveryMethod == 'pickup'
-                                          ? 'সংগ্রহ হয়েছে / Mark collected'
-                                          : 'ডেলিভার / Mark delivered',
+                                          ? tr('সংগ্রহ হয়েছে', 'Mark collected')
+                                          : tr('ডেলিভার', 'Mark delivered'),
                                     ),
                                   ),
                               ],
@@ -301,13 +297,6 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(
-                'BUBT capstone prototype',
-                style: theme.textTheme.labelSmall,
-              ),
-            ),
           ],
         ),
       ),
@@ -317,15 +306,15 @@ class _PharmacyOwnerOrdersScreenState extends State<PharmacyOwnerOrdersScreen> {
   String _statusLabel(String status) {
     switch (status) {
       case 'placed':
-        return 'নতুন / New';
+        return tr('নতুন', 'New');
       case 'accepted':
-        return 'গৃহীত / Accepted';
+        return tr('গৃহীত', 'Accepted');
       case 'ready':
-        return 'প্রস্তুত / Ready';
+        return tr('প্রস্তুত', 'Ready');
       case 'delivered':
-        return 'ডেলিভার্ড / Delivered';
+        return tr('ডেলিভার্ড', 'Delivered');
       case 'rejected':
-        return 'প্রত্যাখ্যাত / Rejected';
+        return tr('প্রত্যাখ্যাত', 'Rejected');
       default:
         return status;
     }

@@ -29,14 +29,18 @@ async def send_otp_email(
     recipient_name: str | None = None,
     purpose: str = "verification",
 ) -> bool:
-    if not settings.SMTP_PASSWORD or "pytest" in sys.modules or os.getenv(
-        "PYTEST_CURRENT_TEST"
-    ):
-        logger.warning(
-            "Email OTP console fallback for %s: %s",
-            recipient,
-            code,
-        )
+    testing = "pytest" in sys.modules or bool(os.getenv("PYTEST_CURRENT_TEST"))
+    if not settings.SMTP_PASSWORD or testing:
+        if settings.DEBUG or testing:
+            logger.warning(
+                "Email OTP console fallback for %s: %s",
+                recipient,
+                code,
+            )
+        else:
+            logger.error(
+                "SMTP_PASSWORD is not set, so a one-time code was not delivered"
+            )
         return False
 
     sender = settings.SMTP_FROM_EMAIL or settings.SMTP_USERNAME

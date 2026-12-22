@@ -4,6 +4,7 @@ import '../../shared/widgets/list_state.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
 import '../../shared/localization/app_strings.dart';
+import '../../shared/localization/tr.dart';
 
 class OrdersScreen extends StatefulWidget {
   final DemoService? service;
@@ -48,7 +49,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
       setState(() => _orders = orders);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'অর্ডার লোড করা যায়নি');
+      setState(
+          () => _error = tr('অর্ডার লোড করা যায়নি', 'Could not load orders'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -62,7 +64,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         title: Text(AppStrings.text(context, 'orders.title')),
         actions: [
           IconButton(
-            tooltip: 'রিফ্রেশ / Refresh',
+            tooltip: tr('রিফ্রেশ', 'Refresh'),
             onPressed: _load,
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -74,7 +76,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           error: _error,
           isEmpty: !_loading && _error == null && _orders.isEmpty,
           onRetry: _load,
-          emptyMessage: 'কোন অর্ডার নেই',
+          emptyMessage: tr('কোন অর্ডার নেই', 'No orders'),
           child: RefreshIndicator(
             onRefresh: _load,
             child: ListView.builder(
@@ -99,7 +101,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           children: [
                             Expanded(
                               child: Text(
-                                'Demo Order · ৳${order['total']}',
+                                tr('অর্ডার · ৳${order['total']}',
+                                    'Order · ৳${order['total']}'),
                                 style: Theme.of(context)
                                     .textTheme
                                     .titleSmall
@@ -119,10 +122,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Status: $status · '
-                          'Payment: $paymentStatus\n'
-                          '${order['notice'] ?? ''}\n'
-                          '${items.length} item(s)',
+                          tr('অবস্থা: ${statusText(status)} · পেমেন্ট: ${statusText(paymentStatus)}\n${items.length}টি আইটেম',
+                              'Status: ${statusText(status)} · Payment: ${statusText(paymentStatus)}\n${items.length} item(s)'),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],

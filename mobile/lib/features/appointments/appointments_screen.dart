@@ -7,6 +7,7 @@ import '../../shared/widgets/responsive_layout.dart';
 import '../../shared/localization/app_strings.dart';
 import '../doctor/doctor_feedback_screen.dart';
 import '../doctor/waiting_room_screen.dart';
+import '../../shared/localization/tr.dart';
 
 class AppointmentsScreen extends StatefulWidget {
   final DemoService? service;
@@ -43,7 +44,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
       setState(() => _appointments = appointments);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'অ্যাপয়েন্টমেন্ট লোড করা যায়নি');
+      setState(() => _error =
+          tr('অ্যাপয়েন্টমেন্ট লোড করা যায়নি', 'Could not load appointments'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -75,14 +77,6 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
       body: ResponsivePageContainer(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-              child: GlassNotificationBanner.info(
-                message: AppStrings.text(context, 'appointments.sample'),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              ),
-            ),
             Expanded(
               child: _loading || _error != null
                   ? ListStateView(
@@ -110,18 +104,18 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
   StatusPillBadge _statusBadge(String status) {
     switch (status) {
       case 'upcoming':
-        return const StatusPillBadge.verified(
-          label: 'Confirmed',
+        return StatusPillBadge.verified(
+          label: tr('নিশ্চিত', 'Confirmed'),
           compact: true,
         );
       case 'completed':
-        return const StatusPillBadge.delivered(
-          label: 'Completed',
+        return StatusPillBadge.delivered(
+          label: tr('সম্পন্ন', 'Completed'),
           compact: true,
         );
       case 'cancelled':
-        return const StatusPillBadge.emergency(
-          label: 'Cancelled',
+        return StatusPillBadge.emergency(
+          label: tr('বাতিল', 'Cancelled'),
           compact: true,
         );
       default:
@@ -159,12 +153,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: AppColors.primaryTealLight,
+                          color: AppColors.tealTintOn(context),
                           borderRadius: BorderRadius.circular(13),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.medical_services_outlined,
-                          color: AppColors.primaryTeal,
+                          color: AppColors.accentOn(context),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -173,21 +167,21 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              item.doctorName,
+                              serverText(item.doctorName),
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
-                              item.specialty,
+                              serverText(item.specialty),
                               style: theme.textTheme.labelMedium?.copyWith(
-                                color: AppColors.primaryTeal,
+                                color: AppColors.accentOn(context),
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               '${item.date} · ${item.time} · '
-                              '${item.consultationType} · ৳${item.fee}',
+                              '${serverText(item.consultationType)} · ৳${item.fee}',
                               style: theme.textTheme.bodySmall,
                             ),
                             const SizedBox(height: 8),
@@ -198,7 +192,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                                 _statusBadge(status),
                                 StatusPillBadge.fromStatus(
                                   item.paymentStatus,
-                                  label: 'Payment: ${item.paymentStatus}',
+                                  label: tr(
+                                      'পেমেন্ট: ${statusText(item.paymentStatus)}',
+                                      'Payment: ${statusText(item.paymentStatus)}'),
                                   compact: true,
                                 ),
                               ],
@@ -236,8 +232,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen>
                               } catch (_) {
                                 if (!mounted) return;
                                 setState(
-                                  () => _error =
+                                  () => _error = tr(
                                       'অ্যাপয়েন্টমেন্ট বাতিল করা যায়নি',
+                                      'Could not cancel the appointment'),
                                 );
                               }
                             },

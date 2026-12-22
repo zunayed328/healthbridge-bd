@@ -16,7 +16,8 @@ from app.core.crypto_passport import (
 )
 
 router = APIRouter(prefix="/passport", tags=["Crypto Passport"])
-_SERIAL_SCAN_LOG: Dict[str, list] = {}
+_SERIAL_SCAN_LOG: Dict[str, int] = {}
+_MAX_TRACKED_SERIALS = 10_000
 
 
 class QRVerifyRequest(BaseModel):
@@ -56,18 +57,22 @@ async def verify_signed_qr(request: QRVerifyRequest):
     signature_valid, signature_message = verify_medicine_passport_signature(
         request.payload, request.sig, request.pk
     )
-    serial = request.payload.get("serial", "UNKNOWN_SERIAL")
+    serial = str(request.payload.get("serial", "UNKNOWN_SERIAL"))[:100]
     now = datetime.utcnow()
-    _SERIAL_SCAN_LOG.setdefault(serial, []).append(
-        {"time": now, "location": request.scan_location}
-    )
+    if signature_valid:
+        if (
+            serial not in _SERIAL_SCAN_LOG
+            and len(_SERIAL_SCAN_LOG) >= _MAX_TRACKED_SERIALS
+        ):
+            _SERIAL_SCAN_LOG.pop(next(iter(_SERIAL_SCAN_LOG)))
+        _SERIAL_SCAN_LOG[serial] = _SERIAL_SCAN_LOG.get(serial, 0) + 1
 
-    total_scans = len(_SERIAL_SCAN_LOG[serial])
+    total_scans = _SERIAL_SCAN_LOG.get(serial, 0)
     cloned_risk = total_scans > 3
     if not signature_valid:
-        status_label = "🔴 Counterfeit Warning — Invalid Cryptographic Signature"
+        status_label = "🔴 Signature not valid — Sample data"
         status_color = "red"
-        message = "SIGNATURE FAILED. Package was not issued by a verified manufacturer."
+        message = "The QR signature could not be confirmed. Ask a pharmacist before use."
     elif cloned_risk:
         status_label = "⚠️ Clone Risk Alert — Serial Replay Detected"
         status_color = "orange"
@@ -76,11 +81,11 @@ async def verify_signed_qr(request: QRVerifyRequest):
             f"{total_scans} times across different locations."
         )
     else:
-        status_label = "✅ Cryptographically Verified Package"
+        status_label = "Signature valid — Sample data"
         status_color = "green"
         message = (
-            f"Ed25519 digital signature valid. Package issued by "
-            f"{request.payload.get('issuer', 'Manufacturer')}."
+            "The sample QR signature is valid. "
+            "This is not proof that the medicine is genuine."
         )
 
     return QRVerifyResponse(

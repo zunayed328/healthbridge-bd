@@ -5,6 +5,7 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/list_state.dart';
 import '../../shared/widgets/responsive_layout.dart';
+import '../../shared/localization/tr.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   final AdminService? service;
@@ -51,10 +52,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('অ্যাডমিন ওভারভিউ / Admin overview'),
+        title: Text(tr('অ্যাডমিন ওভারভিউ', 'Admin overview')),
         actions: [
           IconButton(
-            tooltip: 'রিফ্রেশ / Refresh',
+            tooltip: tr('রিফ্রেশ', 'Refresh'),
             onPressed: _load,
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -66,7 +67,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           error: _error,
           isEmpty: stats == null,
           onRetry: _load,
-          emptyMessage: 'কোনো সারাংশ পাওয়া যায়নি / No summary available',
+          emptyMessage: tr('কোনো সারাংশ পাওয়া যায়নি', 'No summary available'),
           child: stats == null
               ? const SizedBox.shrink()
               : ListView(
@@ -96,14 +97,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'HealthBridge BD Admin',
+                                  tr('হেলথব্রিজ বিডি অ্যাডমিন', 'HealthBridge BD Admin'),
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     color: Colors.white,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(
-                                  '${stats.totalPharmacies} ফার্মেসি · ${stats.medicineCatalogCount} ওষুধ',
+                                  tr('${stats.totalPharmacies} ফার্মেসি · ${stats.medicineCatalogCount} ওষুধ', '${stats.totalPharmacies} pharmacies · ${stats.medicineCatalogCount} medicines'),
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: Colors.white.withValues(alpha: 0.88),
                                   ),
@@ -112,7 +113,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             ),
                           ),
                           StatusPillBadge.pending(
-                            label: '${stats.pendingReview} Pending',
+                            label: tr('${stats.pendingReview}টি বাকি', '${stats.pendingReview} pending'),
                             compact: true,
                             foregroundColor: Colors.white,
                             backgroundColor:
@@ -134,52 +135,52 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           children: [
                             _MetricCard(
                               width: width,
-                              label: 'মোট প্রতিবেদন / Reports',
+                              label: tr('মোট প্রতিবেদন', 'Reports'),
                               value: stats.totalSuspiciousReports,
                               icon: Icons.flag_outlined,
-                              badge: const StatusPillBadge.pending(
-                                label: 'Reports',
+                              badge: StatusPillBadge.pending(
+                                label: tr('প্রতিবেদন', 'Reports'),
                                 compact: true,
                               ),
                             ),
                             _MetricCard(
                               width: width,
-                              label: 'পর্যালোচনা বাকি / Pending review',
+                              label: tr('পর্যালোচনা বাকি', 'Pending review'),
                               value: stats.pendingReview,
                               icon: Icons.pending_actions_rounded,
-                              badge: const StatusPillBadge.pending(
-                                label: 'Pending',
+                              badge: StatusPillBadge.pending(
+                                label: tr('অপেক্ষমাণ', 'Pending'),
                                 compact: true,
                               ),
                             ),
                             _MetricCard(
                               width: width,
                               label:
-                                  'সন্দেহজনক হিসেবে চিহ্নিত / Admin-marked',
+                                  tr('সন্দেহজনক হিসেবে চিহ্নিত', 'Admin-marked'),
                               value: stats.confirmedReports,
                               icon: Icons.report_gmailerrorred_outlined,
-                              badge: const StatusPillBadge.emergency(
-                                label: 'Flagged',
+                              badge: StatusPillBadge.emergency(
+                                label: tr('চিহ্নিত', 'Flagged'),
                                 compact: true,
                               ),
                             ),
                             _MetricCard(
                               width: width,
-                              label: 'ওষুধ ক্যাটালগ / Catalog entries',
+                              label: tr('ওষুধ ক্যাটালগ', 'Catalog entries'),
                               value: stats.medicineCatalogCount,
                               icon: Icons.medication_outlined,
-                              badge: const StatusPillBadge.verified(
-                                label: 'Verified',
+                              badge: StatusPillBadge.verified(
+                                label: tr('তালিকা', 'Listed'),
                                 compact: true,
                               ),
                             ),
                             _MetricCard(
                               width: width,
-                              label: 'ফার্মেসি / Pharmacies',
+                              label: tr('ফার্মেসি', 'Pharmacies'),
                               value: stats.totalPharmacies,
                               icon: Icons.local_pharmacy_outlined,
-                              badge: const StatusPillBadge.inStock(
-                                label: 'Active',
+                              badge: StatusPillBadge.inStock(
+                                label: tr('সক্রিয়', 'Active'),
                                 compact: true,
                               ),
                             ),
@@ -192,15 +193,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       padding: const EdgeInsets.all(16),
                       borderRadius: 18,
                       child: Text(
-                        stats.source,
+                        serverText(stats.source),
                         style: theme.textTheme.bodySmall,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Center(
-                      child: Text(
-                        'BUBT capstone prototype',
-                        style: theme.textTheme.labelSmall,
                       ),
                     ),
                   ],
@@ -215,9 +209,8 @@ class _SampleDataNotice extends StatelessWidget {
   const _SampleDataNotice();
 
   @override
-  Widget build(BuildContext context) => const GlassNotificationBanner.warning(
-        message: 'নমুনা ডেটা · Sample data. প্রশাসনিক পর্যালোচনা কোনো বাহ্যিক '
-            'নিয়ন্ত্রক সংস্থার যাচাই নয়.',
+  Widget build(BuildContext context) => GlassNotificationBanner.warning(
+        message: tr('প্রশাসনিক পর্যালোচনা কোনো বাহ্যিক নিয়ন্ত্রক সংস্থার যাচাই নয়।', 'An admin review is not a check by an outside regulator.'),
       );
 }
 
@@ -253,10 +246,10 @@ class _MetricCard extends StatelessWidget {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryTealLight,
+                    color: AppColors.tealTintOn(context),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(icon, color: AppColors.primaryTeal, size: 19),
+                  child: Icon(icon, color: AppColors.accentOn(context), size: 19),
                 ),
                 const Spacer(),
                 badge,

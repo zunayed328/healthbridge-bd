@@ -7,6 +7,15 @@ from pydantic import BaseModel, Field, field_validator
 ShortText = Annotated[str, Field(min_length=1, max_length=255)]
 
 
+def _check_dosage_schedule(value: str) -> str:
+    doses = [int(item) for item in value.split("+")]
+    if any(dose > 5 for dose in doses) or sum(doses) > 10:
+        raise ValueError("Each dose must be 0-5 and total daily doses at most 10")
+    if not any(doses):
+        raise ValueError("At least one dose must be scheduled")
+    return value
+
+
 class DoctorProfileCreate(BaseModel):
     bmdc_registration_number: ShortText
     specialty: ShortText
@@ -15,6 +24,8 @@ class DoctorProfileCreate(BaseModel):
     consultation_fee: int = Field(ge=0, le=100000)
     experience_years: int = Field(default=8, ge=0, le=80)
     available_time_slots: list[ShortText] = Field(default_factory=list, max_length=100)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
 
 
 class DoctorProfileUpdate(BaseModel):
@@ -25,6 +36,8 @@ class DoctorProfileUpdate(BaseModel):
     consultation_fee: int | None = Field(default=None, ge=0, le=100000)
     experience_years: int | None = Field(default=None, ge=0, le=80)
     available_time_slots: list[ShortText] | None = Field(default=None, max_length=100)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
 
 
 class DoctorAppointmentStatusUpdate(BaseModel):
@@ -42,12 +55,7 @@ class PrescriptionItemCreate(BaseModel):
     @field_validator("dosage_schedule")
     @classmethod
     def validate_dosage_schedule(cls, value: str) -> str:
-        doses = [int(item) for item in value.split("+")]
-        if any(dose > 5 for dose in doses) or sum(doses) > 10:
-            raise ValueError("Each dose must be 0-5 and total daily doses at most 10")
-        if not any(doses):
-            raise ValueError("At least one dose must be scheduled")
-        return value
+        return _check_dosage_schedule(value)
 
 
 class PrescriptionCreate(BaseModel):
@@ -66,6 +74,11 @@ class ClinicalPrescriptionItemCreate(BaseModel):
     meal_timing: Annotated[str, Field(max_length=120)] | None = None
     instructions: Annotated[str, Field(max_length=1000)] | None = None
 
+    @field_validator("dosage_schedule")
+    @classmethod
+    def validate_dosage_schedule(cls, value: str) -> str:
+        return _check_dosage_schedule(value)
+
 
 class ClinicalPrescriptionCreate(BaseModel):
     patient_id: uuid.UUID | None = None
@@ -81,6 +94,8 @@ class DoctorProfileReview(BaseModel):
     verification_status: str = Field(
         pattern=r"^(admin_approved|rejected)$"
     )
+    # "Bengali / English" for a ready-made reason, plain text for a typed one.
+    reason: str | None = Field(default=None, max_length=300)
 
 
 class NearbyPrescriptionStockResponse(BaseModel):

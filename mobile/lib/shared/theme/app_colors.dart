@@ -34,6 +34,36 @@ class AppColors {
   static const Color glassBorderDark = Color(0x2EFFFFFF); // 0.18 white
   static const Color ambientShadow = Color(0x120F172A);
 
+  static bool _dark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  /// Main text, readable in light and dark mode.
+  static Color inkOn(BuildContext context) =>
+      _dark(context) ? const Color(0xFFF1F5F9) : slateInk;
+
+  /// Secondary text, readable in light and dark mode.
+  static Color mutedOn(BuildContext context) =>
+      _dark(context) ? const Color(0xFFB6C2D4) : slateMuted;
+
+  /// Teal text and icons, readable in light and dark mode.
+  static Color accentOn(BuildContext context) =>
+      _dark(context) ? const Color(0xFF2DD4BF) : primaryTeal;
+
+  /// Background of a notice card, dark enough for light text in dark mode.
+  static Color warningOn(BuildContext context) =>
+      _dark(context) ? const Color(0xFF3A2E12) : amberWarmLight;
+
+  /// A soft teal surface behind teal icons and labels.
+  static Color tealTintOn(BuildContext context) =>
+      _dark(context) ? const Color(0xFF123B3D) : primaryTealLight;
+
+  /// Backgrounds of error and success cards in light and dark mode.
+  static Color dangerOn(BuildContext context) =>
+      _dark(context) ? const Color(0xFF3F1D24) : dangerLight;
+
+  static Color successOn(BuildContext context) =>
+      _dark(context) ? const Color(0xFF0F3329) : successLight;
+
   // Backward-compatible semantic aliases used across screens
   static const Color primary = primaryTeal;
   static const Color primaryDark = primaryTealDark;
@@ -46,6 +76,7 @@ class AppColors {
   static const Color dangerDark = emergencyCoralDark;
   static const Color dangerLight = emergencyCoralLight;
   static const Color teal = Color(0xFF0D9488);
+  static const Color deepNavy = Color(0xFF0F3460);
   static const Color purple = Color(0xFF6366F1);
   static const Color background = iceCanvas;
   static const Color card = Color(0xFFFFFFFF);

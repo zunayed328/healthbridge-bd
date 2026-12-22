@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/services/medicine_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/localization/tr.dart';
 
 class GenericAlternativesSection extends StatelessWidget {
   final MedicineModel selectedMedicine;
@@ -28,34 +29,36 @@ class GenericAlternativesSection extends StatelessWidget {
   String _priceComparison(double? alternativePrice) {
     final selectedPrice = selectedMedicine.mrp;
     if (selectedPrice == null || alternativePrice == null) {
-      return 'দাম তুলনা নেই / Price comparison unavailable';
+      return tr('দাম তুলনা নেই', 'Price comparison unavailable');
     }
 
     final difference = selectedPrice - alternativePrice;
     if (difference > 0) {
-      return '৳${_bengaliDigits(difference.toStringAsFixed(2))} কম / cheaper';
+      return tr('৳${_bengaliDigits(difference.toStringAsFixed(2))} কম',
+          '৳${difference.toStringAsFixed(2)} cheaper');
     }
-    if (difference == 0) return 'একই দাম / Same price';
-    return '৳${_bengaliDigits((-difference).toStringAsFixed(2))} বেশি / more expensive';
+    if (difference == 0) return tr('একই দাম', 'Same price');
+    return tr('৳${_bengaliDigits((-difference).toStringAsFixed(2))} বেশি',
+        '৳${(-difference).toStringAsFixed(2)} more expensive');
   }
 
   String _stockLabel(String status) {
     switch (status) {
       case 'in_stock':
-        return 'স্টকে আছে / In Stock';
+        return tr('স্টকে আছে', 'In Stock');
       case 'low_stock':
-        return 'কম মজুত / Low Stock';
+        return tr('কম মজুত', 'Low Stock');
       case 'out_of_stock':
-        return 'মজুত নেই / Out of Stock';
+        return tr('মজুত নেই', 'Out of Stock');
       default:
-        return 'অজানা / Unknown';
+        return tr('অজানা', 'Unknown');
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: AppColors.successLight,
+      color: AppColors.successOn(context),
       shape: RoundedRectangleBorder(
         side: const BorderSide(color: AppColors.success),
         borderRadius: BorderRadius.circular(14),
@@ -65,16 +68,17 @@ class GenericAlternativesSection extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'একই জেনেরিকের বিকল্প ওষুধ / Generic Alternatives',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            Text(
+              tr('একই জেনেরিকের বিকল্প ওষুধ', 'Generic Alternatives'),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             if (emphasize)
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  'বিকল্প ওষুধ উপলব্ধ / Smart Generic Substitutes',
-                  style: TextStyle(
+                  tr('বিকল্প ওষুধ উপলব্ধ / Smart Generic Substitutes',
+                      'বিকল্প ওষুধ উপলব্ধ / Smart Generic Substitutes'),
+                  style: const TextStyle(
                     color: AppColors.success,
                     fontWeight: FontWeight.bold,
                   ),
@@ -82,18 +86,18 @@ class GenericAlternativesSection extends StatelessWidget {
               ),
             const SizedBox(height: 8),
             if (alternatives.isEmpty)
-              const Text(
-                'একই জেনেরিক ও dosage form-এর বিকল্প পাওয়া যায়নি। '
-                'No exact generic-and-form match found.',
+              Text(
+                tr('একই জেনেরিক ও ধরনের বিকল্প পাওয়া যায়নি।',
+                    'No medicine with the same generic and form was found.'),
               )
             else
               for (final alternative in alternatives)
-                _alternativeCard(alternative),
+                _alternativeCard(context, alternative),
             const SizedBox(height: 6),
-            const Text(
-              'নমুনা ডেটা। এটি চিকিৎসকের পরামর্শ নয়; '
-              'ওষুধ পরিবর্তনের আগে চিকিৎসক বা ফার্মাসিস্টের সঙ্গে কথা বলুন।',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            Text(
+              tr('এটি চিকিৎসকের পরামর্শ নয়; ওষুধ পরিবর্তনের আগে চিকিৎসক বা ফার্মাসিস্টের সঙ্গে কথা বলুন।',
+                  'This is not medical advice; talk to a doctor or pharmacist before changing a medicine.'),
+              style: TextStyle(fontSize: 12, color: AppColors.mutedOn(context)),
             ),
           ],
         ),
@@ -101,7 +105,10 @@ class GenericAlternativesSection extends StatelessWidget {
     );
   }
 
-  Widget _alternativeCard(MedicineAlternativeModel alternative) {
+  Widget _alternativeCard(
+    BuildContext context,
+    MedicineAlternativeModel alternative,
+  ) {
     final medicine = alternative.medicine;
     final pharmacies = alternative.pharmacyAvailability;
     final available = pharmacies
@@ -122,7 +129,8 @@ class GenericAlternativesSection extends StatelessWidget {
               medicine.brandName,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
-            Text(medicine.manufacturer ?? 'Manufacturer unavailable'),
+            Text(medicine.manufacturer ??
+                tr('প্রস্তুতকারকের তথ্য নেই', 'Manufacturer unavailable')),
             if (medicine.mrp != null)
               Text(
                 '৳${_bengaliDigits(medicine.mrp!.toStringAsFixed(2))} · '
@@ -133,10 +141,10 @@ class GenericAlternativesSection extends StatelessWidget {
                 ),
               ),
             if (shownPharmacies.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  'কাছাকাছি স্টক তথ্য নেই / No nearby stock information',
+                  tr('কাছাকাছি স্টক তথ্য নেই', 'No nearby stock information'),
                 ),
               )
             else
@@ -147,20 +155,20 @@ class GenericAlternativesSection extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          '${pharmacy.pharmacyName} · '
+                          '${serverText(pharmacy.pharmacyName)} · '
                           '${_stockLabel(pharmacy.stockStatus)}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: pharmacy.stockStatus == 'in_stock'
                                 ? AppColors.success
-                                : AppColors.textSecondary,
+                                : AppColors.mutedOn(context),
                           ),
                         ),
                       ),
                       TextButton(
                         onPressed: () => onViewPharmacy(pharmacy),
-                        child: const Text('ফার্মেসি দেখুন / View'),
+                        child: Text(tr('ফার্মেসি দেখুন', 'View')),
                       ),
                     ],
                   ),

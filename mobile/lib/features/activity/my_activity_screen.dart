@@ -6,6 +6,7 @@ import '../../shared/localization/app_strings.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
+import '../../shared/localization/tr.dart';
 
 class MyActivityScreen extends StatefulWidget {
   final DemoService? demoService;
@@ -115,7 +116,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
         title: Text(AppStrings.text(context, 'activity.title')),
         actions: [
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: tr('রিফ্রেশ', 'Refresh'),
             onPressed: _load,
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -148,7 +149,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                             const SizedBox(height: 8),
                             TextButton(
                               onPressed: _load,
-                              child: const Text('আবার চেষ্টা করুন · Retry'),
+                              child: Text(tr('আবার চেষ্টা করুন', 'Retry')),
                             ),
                           ],
                         ),
@@ -184,16 +185,16 @@ class _MyActivityScreenState extends State<MyActivityScreen>
             padding: const EdgeInsets.all(14),
             borderRadius: 18,
             onTap: () => _showReceipt(
-              title: item.doctorName,
-              status: item.status,
+              title: serverText(item.doctorName),
+              status: statusText(item.status),
               rows: {
-                'Date': item.date,
-                'Time': item.time,
-                'Specialty': item.specialty,
-                'Consultation': item.consultationType,
-                'Fee': '৳${item.fee}',
-                'Status': item.status,
-                'Payment': item.paymentStatus,
+                tr('তারিখ', 'Date'): item.date,
+                tr('সময়', 'Time'): item.time,
+                tr('বিশেষত্ব', 'Specialty'): serverText(item.specialty),
+                tr('পরামর্শের ধরন', 'Consultation'): serverText(item.consultationType),
+                tr('ফি', 'Fee'): '৳${item.fee}',
+                tr('অবস্থা', 'Status'): statusText(item.status),
+                tr('পেমেন্ট', 'Payment'): statusText(item.paymentStatus),
               },
             ),
             child: Row(
@@ -203,12 +204,12 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryTealLight,
+                    color: AppColors.tealTintOn(context),
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.event_note_outlined,
-                    color: AppColors.primaryTeal,
+                    color: AppColors.accentOn(context),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -217,7 +218,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        item.doctorName,
+                        serverText(item.doctorName),
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -225,7 +226,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                       const SizedBox(height: 3),
                       Text(
                         '${item.date} · ${item.time}\n'
-                        '${item.consultationType} · ৳${item.fee}',
+                        '${serverText(item.consultationType)} · ৳${item.fee}',
                         style: theme.textTheme.bodySmall,
                       ),
                       const SizedBox(height: 8),
@@ -235,6 +236,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                         children: [
                           StatusPillBadge.fromStatus(
                             item.status,
+                            label: statusText(item.status),
                             compact: true,
                           ),
                           StatusPillBadge.fromStatus(
@@ -246,9 +248,9 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                     ],
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.receipt_long_outlined,
-                  color: AppColors.primaryTeal,
+                  color: AppColors.accentOn(context),
                 ),
               ],
             ),
@@ -280,15 +282,15 @@ class _MyActivityScreenState extends State<MyActivityScreen>
             borderRadius: 18,
             onTap: () => _showReceipt(
               title: number,
-              status: 'Verified',
+              status: tr('যাচাইকৃত', 'Verified'),
               rows: {
-                'Doctor': item['doctor_name']?.toString() ?? 'Not listed',
-                'Date': item['created_at']?.toString() ?? 'Not listed',
-                'Medicines': medicines
+                tr('ডাক্তার', 'Doctor'): serverText(item['doctor_name']?.toString() ?? tr('উল্লেখ নেই', 'Not listed')),
+                tr('তারিখ', 'Date'): item['created_at']?.toString() ?? tr('উল্লেখ নেই', 'Not listed'),
+                tr('ওষুধ', 'Medicines'): medicines
                     .map((medicine) => '${medicine['brand_name'] ?? ''} · '
                         '${medicine['dosage_schedule'] ?? ''}')
                     .join('\n'),
-                'Advice': item['advice']?.toString() ?? '—',
+                tr('পরামর্শ', 'Advice'): item['advice']?.toString() ?? '—',
               },
             ),
             child: Row(
@@ -301,9 +303,9 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                     color: AppColors.emeraldSoft,
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.medical_information_outlined,
-                    color: AppColors.primaryTeal,
+                    color: AppColors.accentOn(context),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -319,7 +321,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${item['doctor_name'] ?? 'Doctor'} · '
+                        '${serverText(item['doctor_name'] ?? tr('ডাক্তার', 'Doctor'))} · '
                         '${medicines.length} medicine(s)\n'
                         '${item['created_at'] ?? ''}',
                         style: theme.textTheme.bodySmall,
@@ -329,9 +331,9 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                     ],
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.receipt_long_outlined,
-                  color: AppColors.primaryTeal,
+                  color: AppColors.accentOn(context),
                 ),
               ],
             ),
@@ -363,28 +365,29 @@ class _MyActivityScreenState extends State<MyActivityScreen>
             padding: const EdgeInsets.all(14),
             borderRadius: 18,
             onTap: () => _showReceipt(
-              title: 'Pharmacy order',
-              status: orderStatus.isEmpty ? 'Pending' : orderStatus,
+              title: tr('ফার্মেসি অর্ডার', 'Pharmacy order'),
+              status: orderStatus.isEmpty ? tr('অপেক্ষমাণ', 'Pending') : orderStatus,
               rows: {
-                'Order ID': item['id']?.toString() ?? '',
-                'Items': medicines
+                tr('অর্ডার আইডি', 'Order ID'): item['id']?.toString() ?? '',
+                tr('আইটেম', 'Items'): medicines
                     .map((medicine) =>
                         '${medicine['name'] ?? medicine['brand_name'] ?? ''} ×'
                         '${medicine['quantity'] ?? 1}')
                     .join('\n'),
-                'Total': '৳${item['total'] ?? 0}',
-                'Fulfillment': item['delivery_method'] == 'pickup'
-                    ? 'Store Pickup'
-                    : 'Home Delivery',
+                tr('মোট', 'Total'): '৳${item['total'] ?? 0}',
+                tr('ডেলিভারির ধরন', 'Fulfillment'): item['delivery_method'] == 'pickup'
+                    ? tr('ফার্মেসি থেকে সংগ্রহ', 'Store Pickup')
+                    : tr('হোম ডেলিভারি', 'Home Delivery'),
                 if (item['delivery_address'] != null)
-                  'Address': item['delivery_address'].toString(),
-                'Payment method': item['payment_method'] == 'cod'
-                    ? 'Cash on delivery / pickup'
+                  tr('ঠিকানা', 'Address'): item['delivery_address'].toString(),
+                tr('পেমেন্টের মাধ্যম', 'Payment method'): item['payment_method'] == 'cod'
+                    ? tr('ডেলিভারি বা সংগ্রহের সময় নগদ', 'Cash on delivery / pickup')
                     : 'SSLCommerz',
-                'Payment status': paymentStatus,
-                'Order status': orderStatus,
-                'Notice': item['notice']?.toString() ??
-                    'Sandbox - demo, no real money.',
+                tr('পেমেন্টের অবস্থা', 'Payment status'): statusText(paymentStatus),
+                tr('অর্ডারের অবস্থা', 'Order status'): statusText(orderStatus),
+                tr('নোট', 'Notice'): item['notice'] != null
+                    ? serverText(item['notice'])
+                    : tr('স্যান্ডবক্স ডেমো, আসল টাকা নয়।', 'Sandbox - demo, no real money.'),
               },
             ),
             child: Row(
@@ -394,12 +397,12 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: AppColors.primaryTealLight,
+                    color: AppColors.tealTintOn(context),
                     borderRadius: BorderRadius.circular(13),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.shopping_bag_outlined,
-                    color: AppColors.primaryTeal,
+                    color: AppColors.accentOn(context),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -408,7 +411,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Order · ৳${item['total'] ?? 0}',
+                        tr('অর্ডার · ৳${item['total'] ?? 0}', 'Order · ৳${item['total'] ?? 0}'),
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -438,9 +441,9 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                     ],
                   ),
                 ),
-                const Icon(
+                Icon(
                   Icons.receipt_long_outlined,
-                  color: AppColors.primaryTeal,
+                  color: AppColors.accentOn(context),
                 ),
               ],
             ),
@@ -451,12 +454,12 @@ class _MyActivityScreenState extends State<MyActivityScreen>
     );
   }
 
-  Widget _empty() => const Center(
+  Widget _empty() => Center(
         child: GlassCard(
-          padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
           child: Text(
-            'কোনো কার্যক্রম নেই · No activity yet',
-            style: TextStyle(color: AppColors.textSecondary),
+            tr('কোনো কার্যক্রম নেই', 'No activity yet'),
+            style: TextStyle(color: AppColors.mutedOn(context)),
           ),
         ),
       );
@@ -464,7 +467,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
   Future<void> _showReceipt({
     required String title,
     required Map<String, String> rows,
-    String status = 'Verified',
+    String status = 'issued',
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -593,7 +596,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                                               ?.copyWith(
                                             color: isDark
                                                 ? Colors.white60
-                                                : AppColors.textSecondary,
+                                                : AppColors.mutedOn(context),
                                             fontWeight: FontWeight.w500,
                                           ),
                                         ),
@@ -610,20 +613,6 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                                     ],
                                   ),
                                 ),
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 12),
-                                child: Divider(),
-                              ),
-                              Center(
-                                child: Text(
-                                  'BUBT capstone prototype',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: isDark
-                                        ? Colors.white54
-                                        : AppColors.textSecondary,
-                                  ),
-                                ),
-                              ),
                             ],
                           ),
                         ),

@@ -81,8 +81,8 @@ async def _notify_stock_subscribers(
                 user_id=request.user_id,
                 title="ওষুধ পাওয়া যাচ্ছে / Medicine available",
                 message=(
-                    f"নমুনা ডেটা · Sample data: {medicine.brand_name} "
-                    "এখন স্টকে আছে।"
+                    f"{medicine.brand_name} এখন স্টকে আছে। / "
+                    f"{medicine.brand_name} is in stock now."
                 ),
                 category="stock",
                 time_label="just now",
@@ -360,13 +360,21 @@ async def update_pharmacy_inventory(
         and inventory.stock_status == StockStatus.IN_STOCK.value
         and inventory.quantity > 0
     )
-    now = datetime.utcnow()
+    # The column cannot be empty; keep the known count when none is sent.
+    new_quantity = update.quantity
+    if new_quantity is None:
+        new_quantity = (
+            0
+            if update.stock_status == StockStatus.OUT_OF_STOCK
+            else (quantity_before or 0)
+        )
+    now = datetime.now(timezone.utc)
     if inventory is None:
         inventory = PharmacyInventory(
             pharmacy_id=pharmacy_id,
             medicine_id=update.medicine_id,
             stock_status=update.stock_status.value,
-            quantity=update.quantity,
+            quantity=new_quantity,
             price=update.price_per_unit,
             price_per_unit=update.price_per_unit,
             notes=update.notes,
@@ -376,7 +384,7 @@ async def update_pharmacy_inventory(
         db.add(inventory)
     else:
         inventory.stock_status = update.stock_status.value
-        inventory.quantity = update.quantity
+        inventory.quantity = new_quantity
         inventory.price = update.price_per_unit
         inventory.price_per_unit = update.price_per_unit
         inventory.notes = update.notes
@@ -389,17 +397,18 @@ async def update_pharmacy_inventory(
             medicine_id=update.medicine_id,
             event_type="stock_update",
             quantity_before=quantity_before,
-            quantity_after=update.quantity,
+            quantity_after=new_quantity,
             stock_status=update.stock_status.value,
             price_at_event=update.price_per_unit,
             update_source=update.update_source,
             notes=update.notes,
-            created_at=now,
+            # This column stores UTC without a time zone.
+            created_at=now.replace(tzinfo=None),
         )
     )
     became_available = (
         update.stock_status == StockStatus.IN_STOCK
-        and update.quantity > 0
+        and new_quantity > 0
         and not was_available
     )
     if became_available:

@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import '../constants/api_constants.dart';
 import 'api_service.dart';
+import '../../shared/localization/tr.dart';
+import '../utils/api_error_message.dart';
 
 class ScanStatus {
   static const String catalogMatch = 'catalog_match';
@@ -79,7 +81,8 @@ class ScanResult {
     final medicineJson = json['medicine'];
     return ScanResult(
       status: json['status']?.toString() ?? ScanStatus.unverified,
-      statusLabel: json['status_label']?.toString() ?? 'Unverified',
+      statusLabel:
+          json['status_label']?.toString() ?? tr('যাচাই হয়নি', 'Unverified'),
       statusColor: json['status_color']?.toString() ?? 'grey',
       statusIcon: json['status_icon']?.toString() ?? '❓',
       medicine: medicineJson is Map<String, dynamic>
@@ -117,10 +120,10 @@ class ScannerService {
       );
       return ScanResult.fromJson(response.data as Map<String, dynamic>);
     } on DioException catch (e) {
-      final detail =
-          e.response?.data is Map ? e.response?.data['detail'] : null;
       throw Exception(
-        'Scanner error: ${detail ?? e.message ?? 'Request failed'}',
+        ApiErrorMessage.fromDio(e,
+            fallback: tr('স্ক্যান করা যায়নি। আবার চেষ্টা করুন।',
+                'Could not scan. Please try again.')),
       );
     }
   }
@@ -149,10 +152,10 @@ class ScannerService {
       );
       return Map<String, dynamic>.from(response.data as Map);
     } on DioException catch (e) {
-      final detail =
-          e.response?.data is Map ? e.response?.data['detail'] : null;
       throw Exception(
-        'Report failed: ${detail ?? e.message ?? 'Request failed'}',
+        ApiErrorMessage.fromDio(e,
+            fallback: tr('প্রতিবেদন পাঠানো যায়নি। আবার চেষ্টা করুন।',
+                'The report was not sent. Please try again.')),
       );
     }
   }

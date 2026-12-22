@@ -3,6 +3,7 @@ import '../../shared/widgets/glass_components.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/services/scanner_service.dart';
 import '../../shared/theme/app_colors.dart';
+import '../../shared/localization/tr.dart';
 
 class MedicineScannerScreen extends StatefulWidget {
   const MedicineScannerScreen({super.key});
@@ -32,7 +33,7 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
   Future<void> _scanBarcode() async {
     final barcode = _barcodeController.text.trim();
     if (barcode.isEmpty) {
-      setState(() => _error = 'Please enter a barcode number.');
+      setState(() => _error = tr('বারকোড নম্বর লিখুন।', 'Please enter a barcode number.'));
       return;
     }
 
@@ -41,7 +42,7 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
     if (priceText.isNotEmpty) {
       price = double.tryParse(priceText);
       if (price == null) {
-        setState(() => _error = 'Invalid price format. Enter numbers only.');
+        setState(() => _error = tr('দাম সঠিক নয়। শুধু সংখ্যা লিখুন।', 'Invalid price format. Enter numbers only.'));
         return;
       }
     }
@@ -102,22 +103,22 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
     var selectedReason = 'suspected_fake';
     final descriptionController = TextEditingController();
     final locationController = TextEditingController();
-    const reasons = [
-      ('suspected_fake', 'Suspected fake medicine'),
-      ('price_mismatch', 'Price mismatch'),
-      ('packaging_issue', 'Packaging looks wrong'),
-      ('wrong_smell_color', 'Wrong smell or color'),
-      ('batch_mismatch', 'Batch number mismatch'),
-      ('other', 'Other reason'),
+    final reasons = [
+      ('suspected_fake', tr('নকল বলে সন্দেহ', 'Suspected fake medicine')),
+      ('price_mismatch', tr('দামে অমিল', 'Price mismatch')),
+      ('packaging_issue', tr('মোড়ক ঠিক মনে হচ্ছে না', 'Packaging looks wrong')),
+      ('wrong_smell_color', tr('গন্ধ বা রঙ ঠিক নয়', 'Wrong smell or color')),
+      ('batch_mismatch', tr('ব্যাচ নম্বরে অমিল', 'Batch number mismatch')),
+      ('other', tr('অন্য কারণ', 'Other reason')),
     ];
 
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text(
-            'Report Suspicious Medicine',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          title: Text(
+            tr('সন্দেহজনক ওষুধ জানান', 'Report Suspicious Medicine'),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -125,22 +126,22 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Barcode: ${result.barcodeScanned}',
-                  style: const TextStyle(
+                  tr('বারকোড: ${result.barcodeScanned}', 'Barcode: ${result.barcodeScanned}'),
+                  style: TextStyle(
                     fontSize: 12,
-                    color: AppColors.textSecondary,
+                    color: AppColors.mutedOn(context),
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Reason for report:',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                Text(
+                  tr('কেন জানাচ্ছেন:', 'Reason for report:'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 DropdownButtonFormField<String>(
                   initialValue: selectedReason,
-                  decoration: const InputDecoration(
-                    labelText: 'Reason for report',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr('জানানোর কারণ', 'Reason for report'),
+                    border: const OutlineInputBorder(),
                     isDense: true,
                   ),
                   items: reasons
@@ -160,18 +161,18 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
                 TextField(
                   controller: descriptionController,
                   maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Description (optional)',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr('বিবরণ (ঐচ্ছিক)', 'Description (optional)'),
+                    border: const OutlineInputBorder(),
                     isDense: true,
                   ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: locationController,
-                  decoration: const InputDecoration(
-                    labelText: 'Location / Pharmacy (optional)',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr('এলাকা বা ফার্মেসি (ঐচ্ছিক)', 'Location / Pharmacy (optional)'),
+                    border: const OutlineInputBorder(),
                     isDense: true,
                   ),
                 ),
@@ -181,7 +182,7 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
+              child: Text(tr('বাতিল', 'Cancel')),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -196,14 +197,12 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
                   location: locationController.text.trim(),
                 );
               },
-              child: const Text('Submit Report'),
+              child: Text(tr('প্রতিবেদন পাঠান', 'Submit Report')),
             ),
           ],
         ),
       ),
     );
-    descriptionController.dispose();
-    locationController.dispose();
   }
 
   Future<void> _submitReport({
@@ -224,9 +223,9 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content:
-              Text('Report submitted. Thank you for helping the community.'),
+              Text(tr('প্রতিবেদন জমা হয়েছে। সবাইকে সাহায্য করার জন্য ধন্যবাদ।', 'Report submitted. Thank you for helping the community.')),
           backgroundColor: AppColors.success,
         ),
       );
@@ -234,7 +233,7 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Report failed: ${error.toString()}'),
+          content: Text(tr('প্রতিবেদন পাঠানো যায়নি। আবার চেষ্টা করুন।', 'The report was not sent. Please try again.')),
           backgroundColor: AppColors.danger,
         ),
       );
@@ -244,18 +243,17 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text(
-          'Medicine Scanner',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          tr('ওষুধ স্ক্যানার', 'Medicine Scanner'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
           if (_result != null)
             IconButton(
               icon: const Icon(Icons.refresh),
-              tooltip: 'Scan again',
+              tooltip: tr('আবার স্ক্যান করুন', 'Scan again'),
               onPressed: _clearResult,
             ),
         ],
@@ -285,14 +283,14 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Scan Medicine Barcode',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              tr('ওষুধের বারকোড স্ক্যান করুন', 'Scan Medicine Barcode'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),
-            const Text(
-              'Enter the barcode number from the medicine package.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            Text(
+              tr('ওষুধের মোড়কের বারকোড নম্বর লিখুন।', 'Enter the barcode number from the medicine package.'),
+              style: TextStyle(color: AppColors.mutedOn(context), fontSize: 13),
             ),
             const SizedBox(height: 16),
             OutlinedButton.icon(
@@ -306,8 +304,8 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
               icon: const Icon(Icons.camera_alt_outlined),
               label: Text(
                 _showCamera
-                    ? 'ক্যামেরা বন্ধ করুন / Hide camera'
-                    : 'ক্যামেরা দিয়ে স্ক্যান / Scan with camera',
+                    ? tr('ক্যামেরা বন্ধ করুন', 'Hide camera')
+                    : tr('ক্যামেরা দিয়ে স্ক্যান', 'Scan with camera'),
               ),
             ),
             if (_showCamera) ...[
@@ -323,20 +321,18 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
                       setState(() {
                         _showCamera = false;
                         _error =
-                            'ক্যামেরা পাওয়া যায়নি / Camera unavailable. '
-                            'Enter the barcode manually below.';
+                            tr('ক্যামেরা পাওয়া যায়নি। নিচে বারকোড লিখুন।', 'Camera unavailable. Enter the barcode below.');
                       });
                     },
                   ),
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'ক্যামেরা অনুমতি না দিলে নিচে বারকোড লিখুন। / '
-                'If camera permission is denied, enter the barcode below.',
+              Text(
+                tr('ক্যামেরা অনুমতি না দিলে নিচে বারকোড লিখুন।', 'If camera permission is denied, enter the barcode below.'),
                 style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.textSecondary,
+                  color: AppColors.mutedOn(context),
                 ),
               ),
             ],
@@ -345,10 +341,10 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
               controller: _barcodeController,
               keyboardType: TextInputType.number,
               onSubmitted: (_) => _scanBarcode(),
-              decoration: const InputDecoration(
-                labelText: 'Barcode Number',
+              decoration: InputDecoration(
+                labelText: tr('বারকোড নম্বর', 'Barcode Number'),
                 hintText: 'e.g. 8901030874628',
-                prefixIcon: Icon(Icons.qr_code),
+                prefixIcon: const Icon(Icons.qr_code),
               ),
             ),
             const SizedBox(height: 8),
@@ -358,8 +354,8 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
               icon: Icon(
                 _showPriceField ? Icons.expand_less : Icons.expand_more,
               ),
-              label: const Text(
-                'Add scanned price (optional — for price mismatch check)',
+              label: Text(
+                tr('মোড়কের দাম দিন (ঐচ্ছিক, দাম মেলানোর জন্য)', 'Add scanned price (optional — for price mismatch check)'),
               ),
             ),
             if (_showPriceField)
@@ -368,9 +364,9 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Price on package (৳)',
-                  prefixIcon: Icon(Icons.currency_exchange),
+                decoration: InputDecoration(
+                  labelText: tr('মোড়কের দাম (৳)', 'Price on package (৳)'),
+                  prefixIcon: const Icon(Icons.currency_exchange),
                 ),
               ),
             const SizedBox(height: 12),
@@ -389,7 +385,7 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
                         ),
                       )
                     : const Icon(Icons.search),
-                label: Text(_isLoading ? 'Scanning...' : 'Scan Medicine'),
+                label: Text(_isLoading ? tr('স্ক্যান হচ্ছে...', 'Scanning...') : tr('ওষুধ স্ক্যান করুন', 'Scan Medicine')),
               ),
             ),
           ],
@@ -399,17 +395,17 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
   }
 
   Widget _buildLoadingCard() {
-    return const Card(
+    return Card(
       child: Padding(
-        padding: EdgeInsets.all(32),
+        padding: const EdgeInsets.all(32),
         child: Center(
           child: Column(
             children: [
-              CircularProgressIndicator(),
-              SizedBox(height: 16),
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
               Text(
-                'Checking medicine database...',
-                style: TextStyle(color: AppColors.textSecondary),
+                tr('ওষুধের তালিকায় খোঁজা হচ্ছে...', 'Checking medicine database...'),
+                style: TextStyle(color: AppColors.mutedOn(context)),
               ),
             ],
           ),
@@ -420,11 +416,11 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
 
   Widget _buildErrorCard() {
     return Card(
-      color: AppColors.dangerLight,
+      color: AppColors.dangerOn(context),
       child: ListTile(
         leading: const Icon(Icons.error_outline, color: AppColors.danger),
         title: Text(
-          _error ?? 'Unknown error',
+          _error ?? tr('অজানা সমস্যা', 'Unknown error'),
           style: const TextStyle(color: AppColors.dangerDark),
         ),
         trailing: IconButton(
@@ -436,46 +432,43 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
   }
 
   Widget _buildInstructionCard() {
-    return const Card(
-      color: AppColors.primaryLight,
+    return Card(
+      color: AppColors.primaryTeal.withValues(alpha: 0.16),
       child: Padding(
-        padding: EdgeInsets.all(20),
+        padding: const EdgeInsets.all(20),
         child: Column(
           children: [
             Icon(
               Icons.qr_code_scanner,
               size: 48,
-              color: AppColors.primary,
+              color: AppColors.accentOn(context),
             ),
-            SizedBox(height: 12),
+            const SizedBox(height: 12),
             Text(
-              'How to use',
-              style: TextStyle(
+              tr('যেভাবে ব্যবহার করবেন', 'How to use'),
+              style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
                 color: AppColors.primaryDark,
               ),
             ),
-            SizedBox(height: 8),
+            const SizedBox(height: 8),
             Text(
-              '1. Find the barcode on the medicine package\n'
-              '2. Enter the barcode number above\n'
-              '3. Optionally enter the package price\n'
-              '4. Tap Scan Medicine to check',
+              tr('১. ওষুধের মোড়কে বারকোড খুঁজুন\n২. ওপরে বারকোড নম্বর লিখুন\n৩. চাইলে মোড়কের দাম লিখুন\n৪. যাচাই করতে "ওষুধ স্ক্যান করুন" চাপুন', '1. Find the barcode on the medicine package\n2. Enter the barcode number above\n3. Optionally enter the package price\n4. Tap Scan Medicine to check'),
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 13,
                 color: AppColors.primaryDark,
                 height: 1.6,
               ),
             ),
-            SizedBox(height: 8),
+            const SizedBox(height: 8),
             Text(
-              'Results show risk signals only — not lab confirmation.',
+              tr('ফলাফল শুধু ঝুঁকির ইঙ্গিত দেয়, এটি ল্যাব পরীক্ষা নয়।', 'Results show risk signals only — not lab confirmation.'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 11,
-                color: AppColors.textSecondary,
+                color: AppColors.mutedOn(context),
                 fontStyle: FontStyle.italic,
               ),
             ),
@@ -507,7 +500,7 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        result.statusLabel,
+                        serverText(result.statusLabel),
                         style: TextStyle(
                           color: color,
                           fontSize: 16,
@@ -524,33 +517,33 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
                 if (result.trustIndicators.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   _buildSignalList(
-                    'Trust Indicators',
-                    result.trustIndicators,
+                    tr('ভালো লক্ষণ', 'Trust Indicators'),
+                    result.trustIndicators.map(serverText).toList(),
                     AppColors.success,
-                    AppColors.successLight,
+                    AppColors.successOn(context),
                   ),
                 ],
                 if (result.riskSignals.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   _buildSignalList(
-                    'Risk Signals',
-                    result.riskSignals,
+                    tr('ঝুঁকির লক্ষণ', 'Risk Signals'),
+                    result.riskSignals.map(serverText).toList(),
                     AppColors.dangerDark,
-                    AppColors.dangerLight,
+                    AppColors.dangerOn(context),
                   ),
                 ],
                 if (result.suspiciousReportCount > 0) ...[
                   const SizedBox(height: 8),
                   Text(
-                    '${result.suspiciousReportCount} community report(s) filed for this barcode.',
+                    tr('এই বারকোড নিয়ে ${result.suspiciousReportCount}টি প্রতিবেদন আছে।', '${result.suspiciousReportCount} community report(s) filed for this barcode.'),
                     style: const TextStyle(color: Colors.deepOrange),
                   ),
                 ],
                 const SizedBox(height: 12),
                 Text(
-                  result.disclaimer,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
+                  serverText(result.disclaimer),
+                  style: TextStyle(
+                    color: AppColors.mutedOn(context),
                     fontSize: 11,
                     fontStyle: FontStyle.italic,
                   ),
@@ -566,7 +559,7 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
               child: OutlinedButton.icon(
                 onPressed: _clearResult,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Scan Again'),
+                label: Text(tr('আবার স্ক্যান', 'Scan Again')),
               ),
             ),
             const SizedBox(width: 12),
@@ -574,7 +567,7 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
               child: ElevatedButton.icon(
                 onPressed: _showReportDialog,
                 icon: const Icon(Icons.flag_outlined),
-                label: const Text('Report'),
+                label: Text(tr('জানান', 'Report')),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.danger,
                   foregroundColor: Colors.white,
@@ -593,24 +586,24 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
       children: [
         Text(
           medicine.brandName,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
+          style: TextStyle(
+            color: AppColors.inkOn(context),
             fontSize: 22,
             fontWeight: FontWeight.bold,
           ),
         ),
         Text(
           '${medicine.genericName}${medicine.strength == null ? '' : ' ${medicine.strength}'}',
-          style: const TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: AppColors.mutedOn(context)),
         ),
         const SizedBox(height: 4),
         Text(
           medicine.manufacturer,
-          style: const TextStyle(color: AppColors.primary),
+          style: TextStyle(color: AppColors.accentOn(context)),
         ),
         if (medicine.priceMrp != null)
           Text(
-            'Catalog MRP: ৳${medicine.priceMrp!.toStringAsFixed(2)}',
+            tr('তালিকার দাম: ৳${medicine.priceMrp!.toStringAsFixed(2)}', 'Catalog MRP: ৳${medicine.priceMrp!.toStringAsFixed(2)}'),
             style: const TextStyle(
               color: AppColors.success,
               fontWeight: FontWeight.w600,
@@ -660,21 +653,21 @@ class _MedicineScannerScreenState extends State<MedicineScannerScreen> {
       case ScanStatus.expired:
         return Colors.deepOrange;
       default:
-        return AppColors.textSecondary;
+        return AppColors.mutedOn(context);
     }
   }
 
   Color _statusBackground(String status) {
     switch (status) {
       case ScanStatus.catalogMatch:
-        return AppColors.successLight;
+        return AppColors.successOn(context);
       case ScanStatus.suspicious:
       case ScanStatus.previouslyReported:
-        return AppColors.dangerLight;
+        return AppColors.dangerOn(context);
       case ScanStatus.priceMismatch:
       case ScanStatus.catalogMatchUnverified:
       case ScanStatus.expired:
-        return AppColors.warningLight;
+        return AppColors.warningOn(context);
       default:
         return Colors.grey.shade100;
     }

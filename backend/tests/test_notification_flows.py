@@ -87,13 +87,15 @@ async def test_accepted_sos_creates_notification_for_alert_owner_once():
     response = SimpleNamespace(status="notified")
     db = AsyncMock()
     db.add = MagicMock()
-    db.get.return_value = alert
+    pharmacist_id = uuid.uuid4()
+    pharmacy = SimpleNamespace(id=uuid.uuid4(), owner_id=pharmacist_id)
+    db.get.side_effect = [pharmacy, alert]
     db.execute.return_value = _Result(response)
 
     await accept_sos(
         str(alert.id),
-        SosAccept(pharmacy_id=str(uuid.uuid4())),
-        SimpleNamespace(id=uuid.uuid4()),
+        SosAccept(pharmacy_id=str(pharmacy.id)),
+        SimpleNamespace(id=pharmacist_id),
         db,
     )
 

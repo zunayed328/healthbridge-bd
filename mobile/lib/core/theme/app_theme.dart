@@ -304,7 +304,9 @@ class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.primaryTealLight.withValues(alpha: 0.65),
-        selectedColor: AppColors.primaryTeal,
+        // Light enough for the dark label on top of it.
+        selectedColor: const Color(0xFFB5E0D9),
+        checkmarkColor: AppColors.primaryTealDark,
         labelStyle: textTheme.labelMedium,
         side: BorderSide(
           color: AppColors.primaryTeal.withValues(alpha: 0.16),
@@ -331,6 +333,13 @@ class AppTheme {
       ),
     );
   }
+
+  static WidgetStateProperty<Color> _enabledColor(Color color) =>
+      WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled)
+            ? color.withValues(alpha: 0.38)
+            : color,
+      );
 
   static ThemeData get darkTheme {
     const darkPrimary = Color(0xFF2DD4BF);
@@ -368,6 +377,27 @@ class AppTheme {
       colorScheme: colorScheme,
       textTheme: textTheme,
       scaffoldBackgroundColor: AppColors.darkCanvas,
+      chipTheme: lightTheme.chipTheme.copyWith(
+        backgroundColor: AppColors.darkSurfaceElevated,
+        selectedColor: const Color(0xFF115E59),
+        checkmarkColor: Colors.white,
+        labelStyle: textTheme.labelMedium?.copyWith(color: Colors.white),
+        side: BorderSide(color: darkPrimary.withValues(alpha: 0.30)),
+      ),
+      // The light theme's teal is too dim on a dark page.
+      textButtonTheme: TextButtonThemeData(
+        style: lightTheme.textButtonTheme.style?.copyWith(
+          foregroundColor: _enabledColor(darkPrimary),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: lightTheme.outlinedButtonTheme.style?.copyWith(
+          foregroundColor: _enabledColor(darkPrimary),
+          side: WidgetStatePropertyAll(
+            BorderSide(color: darkPrimary.withValues(alpha: 0.45)),
+          ),
+        ),
+      ),
       canvasColor: AppColors.darkCanvas,
       dividerColor: Colors.white12,
       appBarTheme: AppBarTheme(

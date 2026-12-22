@@ -11,6 +11,7 @@ import '../../shared/widgets/live_location_map.dart';
 import '../pharmacy/nearby_pharmacies_screen.dart';
 import '../pharmacy/pharmacy_inventory_screen.dart';
 import 'generic_alternatives_section.dart';
+import '../../shared/localization/tr.dart';
 
 class MedicineDetailsScreen extends StatefulWidget {
   final MedicineModel medicine;
@@ -44,6 +45,7 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
   late Future<List<MedicineAlternativeModel>> _alternatives;
   Future<UserLocation>? _locationFuture;
   UserLocation? _location;
+  LatLng? _searchCenter;
   bool _notifyRequested = false;
 
   @override
@@ -59,14 +61,16 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
       center = _mapController.camera.center;
     } catch (_) {}
     setState(() {
+      // Searching another area does not move the user.
+      _searchCenter = center;
       if (center != null) {
-        final target = UserLocation(
-          latitude: center.latitude,
-          longitude: center.longitude,
-          isSample: _location?.isSample ?? true,
+        _locationFuture = Future.value(
+          UserLocation(
+            latitude: center.latitude,
+            longitude: center.longitude,
+            isSample: _location?.isSample ?? true,
+          ),
         );
-        _location = target;
-        _locationFuture = Future.value(target);
       } else {
         _locationFuture = _locationService.getUserLocation();
       }
@@ -102,7 +106,9 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
     Future<UserLocation> locationFuture,
   ) async {
     final location = await locationFuture;
-    if (mounted) setState(() => _location = location);
+    if (mounted && _searchCenter == null) {
+      setState(() => _location = location);
+    }
     return _inventory.getMedicineAvailability(
       widget.medicine.id,
       lat: location.latitude,
@@ -121,8 +127,8 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
         SnackBar(
           content: Text(
             alreadySubscribed
-                ? 'আপনি ইতিমধ্যে অনুরোধ করেছেন · Already requested'
-                : 'স্টক এলে জানানো হবে · Notification requested',
+                ? tr('আপনি ইতিমধ্যে অনুরোধ করেছেন', 'Already requested')
+                : tr('স্টক এলে জানানো হবে', 'Notification requested'),
           ),
         ),
       );
@@ -149,7 +155,7 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('ওষুধের বিবরণ / Medicine details'),
+        title: Text(tr('ওষুধের বিবরণ', 'Medicine details')),
       ),
       body: Column(
         children: [
@@ -160,11 +166,11 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
-                    const CircleAvatar(
+                    CircleAvatar(
                       radius: 28,
-                      backgroundColor: AppColors.primaryLight,
+                      backgroundColor: AppColors.primaryTeal.withValues(alpha: 0.16),
                       child: Icon(Icons.medication,
-                          color: AppColors.primary, size: 30),
+                          color: AppColors.accentOn(context), size: 30),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -177,16 +183,16 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
                           Text(medicine.genericName),
                           if (medicine.strength != null)
                             Text(medicine.strength!,
-                                style: const TextStyle(
-                                    color: AppColors.textSecondary)),
+                                style: TextStyle(
+                                    color: AppColors.mutedOn(context))),
                         ],
                       ),
                     ),
                     if (medicine.mrp != null)
                       Text(
                         '৳${medicine.mrp!.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                            color: AppColors.primary,
+                        style: TextStyle(
+                            color: AppColors.accentOn(context),
                             fontWeight: FontWeight.bold),
                       ),
                   ],
@@ -194,27 +200,11 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Tooltip(
-                message: medicine.dataLabel,
-                child: Chip(
-                  label: Text(
-                    medicine.dataLabel == 'Sample data'
-                        ? 'নমুনা ডেটা · Sample data'
-                        : 'ডেটার উৎস যাচাই হয়নি / Source not verified',
-                  ),
-                ),
-              ),
-            ),
-          ),
           TabBar(
             controller: _tabs,
-            tabs: const [
-              Tab(text: 'তথ্য / Info'),
-              Tab(text: 'ফার্মেসি / Pharmacies'),
+            tabs: [
+              Tab(text: tr('তথ্য', 'Info')),
+              Tab(text: tr('ফার্মেসি', 'Pharmacies')),
             ],
           ),
           Expanded(
@@ -234,27 +224,27 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
   Widget _informationTab(MedicineModel medicine) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _infoCard('Generic name', medicine.genericName),
+          _infoCard(tr('জেনেরিক নাম', 'Generic name'), medicine.genericName),
           if (medicine.manufacturer != null)
-            _infoCard('Manufacturer', medicine.manufacturer!),
+            _infoCard(tr('প্রস্তুতকারক', 'Manufacturer'), medicine.manufacturer!),
           if (medicine.dosageForm != null)
-            _infoCard('Dosage form', medicine.dosageForm!),
+            _infoCard(tr('ওষুধের ধরন', 'Dosage form'), serverText(medicine.dosageForm)),
           if (medicine.strength != null)
-            _infoCard('Strength', medicine.strength!),
+            _infoCard(tr('মাত্রা', 'Strength'), medicine.strength!),
           if (medicine.indications != null)
-            _infoCard('ব্যবহার / Indications', medicine.indications!),
+            _infoCard(tr('ব্যবহার', 'Indications'), medicine.indications!),
           _infoCard(
-            'Prescription',
+            tr('প্রেসক্রিপশন', 'Prescription'),
             medicine.requiresPrescription
-                ? 'প্রেসক্রিপশন প্রয়োজন / Prescription required'
-                : 'তথ্য যাচাই করুন / Check with a pharmacist',
+                ? tr('প্রেসক্রিপশন প্রয়োজন', 'Prescription required')
+                : tr('তথ্য যাচাই করুন', 'Check with a pharmacist'),
           ),
-          const Card(
+          Card(
             child: ListTile(
-              leading: Icon(Icons.info_outline, color: AppColors.warning),
-              title: Text('তথ্য যাচাই করুন'),
+              leading: const Icon(Icons.info_outline, color: AppColors.warning),
+              title: Text(tr('তথ্য যাচাই করুন', 'Check the information')),
               subtitle: Text(
-                  'ওষুধ ব্যবহারের আগে ডাক্তার বা ফার্মাসিস্টের সাথে কথা বলুন।'),
+                  tr('ওষুধ ব্যবহারের আগে ডাক্তার বা ফার্মাসিস্টের সাথে কথা বলুন।', 'Talk to a doctor or pharmacist before using a medicine.')),
             ),
           ),
         ],
@@ -263,10 +253,10 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
   Widget _infoCard(String label, String value) => Card(
         child: ListTile(
           title: Text(label,
-              style: const TextStyle(color: AppColors.textSecondary)),
+              style: TextStyle(color: AppColors.mutedOn(context))),
           subtitle: Text(value,
-              style: const TextStyle(
-                  color: AppColors.textPrimary, fontWeight: FontWeight.w600)),
+              style: TextStyle(
+                  color: AppColors.inkOn(context), fontWeight: FontWeight.w600)),
         ),
       );
 
@@ -276,7 +266,7 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
           final pharmacies = snapshot.data ?? const <MedicineAvailability>[];
           final loading = snapshot.connectionState == ConnectionState.waiting;
           final error = snapshot.hasError
-              ? 'ফার্মেসির তথ্য লোড হয়নি / Could not load pharmacy availability'
+              ? tr('ফার্মেসির তথ্য লোড হয়নি', 'Could not load pharmacy availability')
               : null;
           final canNotify = !loading &&
               !snapshot.hasError &&
@@ -303,6 +293,7 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
                               .resolveLocationInteractive(context);
                           if (!mounted) return;
                           setState(() {
+                            _searchCenter = null;
                             _location = loc;
                             _locationFuture = Future.value(loc);
                             _availability =
@@ -313,12 +304,12 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
                           });
                         },
                         icon: const Icon(Icons.my_location_rounded, size: 18),
-                        label: const Text('Locate Me / আমার অবস্থান'),
+                        label: Text(tr('আমার অবস্থান', 'Locate me')),
                       ),
                       TextButton.icon(
                         onPressed: _refreshArea,
                         icon: const Icon(Icons.refresh_rounded, size: 18),
-                        label: const Text('Search this area / রিফ্রেশ'),
+                        label: Text(tr('এই এলাকায় খুঁজুন', 'Search this area')),
                       ),
                     ],
                   ),
@@ -331,8 +322,8 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
                     icon: const Icon(Icons.notifications_active_outlined),
                     label: Text(
                       _notifyRequested
-                          ? 'অনুরোধ করা হয়েছে / Requested'
-                          : 'স্টক এলে জানান / Notify me when available',
+                          ? tr('অনুরোধ করা হয়েছে', 'Requested')
+                          : tr('স্টক এলে জানান', 'Notify me when available'),
                     ),
                   ),
                 ),
@@ -342,7 +333,7 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
                   error: error,
                   isEmpty: false,
                   onRetry: () => setState(_loadAvailability),
-                  emptyMessage: 'কাছাকাছি কোনো স্টক তথ্য নেই',
+                  emptyMessage: tr('কাছাকাছি কোনো স্টক তথ্য নেই', 'No nearby stock information'),
                   child: ListView(
                     padding: const EdgeInsets.all(12),
                     children: [
@@ -351,10 +342,9 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
                       const SizedBox(height: 8),
                       _genericAlternatives(pharmacies),
                       if (noPharmacies)
-                        const Card(
+                        Card(
                           child: ListTile(
-                            title: Text('কাছাকাছি কোনো স্টক তথ্য নেই'),
-                            subtitle: Text('No nearby stock information'),
+                            title: Text(tr('কাছাকাছি কোনো স্টক তথ্য নেই', 'No nearby stock information')),
                           ),
                         ),
                       for (final pharmacy in pharmacies)
@@ -366,15 +356,18 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
                                   : Icons.inventory_2_outlined,
                               color: pharmacy.stockStatus == StockStatus.inStock
                                   ? AppColors.success
-                                  : AppColors.textSecondary,
+                                  : AppColors.mutedOn(context),
                             ),
-                            title: Text(pharmacy.pharmacyName),
+                            title: Text(serverText(pharmacy.pharmacyName)),
                             subtitle: Text([
-                              pharmacy.stockStatusLabel,
+                              StockStatus.getLabel(pharmacy.stockStatus),
                               if (pharmacy.pharmacyAddress != null)
-                                pharmacy.pharmacyAddress!,
+                                serverText(pharmacy.pharmacyAddress),
                               if (pharmacy.distanceKm != null)
-                                '${pharmacy.distanceKm!.toStringAsFixed(1)} km',
+                                tr(
+                                  '${pharmacy.distanceKm!.toStringAsFixed(1)} কিমি',
+                                  '${pharmacy.distanceKm!.toStringAsFixed(1)} km',
+                                ),
                             ].join(' · ')),
                           ),
                         ),
@@ -400,8 +393,8 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
           if (snapshot.hasError) {
             return Card(
               child: ListTile(
-                title: const Text(
-                  'বিকল্পের তথ্য লোড হয়নি / Could not load alternatives',
+                title: Text(
+                  tr('বিকল্পের তথ্য লোড হয়নি', 'Could not load alternatives'),
                 ),
                 trailing: IconButton(
                   onPressed: () => setState(_loadAlternatives),
@@ -446,8 +439,8 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
                       ),
                     ),
                     icon: const Icon(Icons.map_outlined),
-                    label: const Text(
-                      'কাছের ফার্মেসি দেখুন / View nearby pharmacies',
+                    label: Text(
+                      tr('কাছের ফার্মেসি দেখুন', 'View nearby pharmacies'),
                     ),
                   ),
                 ),
@@ -474,10 +467,10 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
   Widget _availabilityMap(List<MedicineAvailability> pharmacies) {
     final location = _location;
     if (location == null) {
-      return const Card(
+      return Card(
         child: ListTile(
-          leading: Icon(Icons.location_searching),
-          title: Text('অবস্থান লোড হচ্ছে / Loading location'),
+          leading: const Icon(Icons.location_searching),
+          title: Text(tr('অবস্থান লোড হচ্ছে', 'Loading location')),
         ),
       );
     }
@@ -488,6 +481,8 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
       key: const ValueKey('medicine-availability-map'),
       mapController: _mapController,
       location: location,
+      focus: _searchCenter,
+      watchLocation: _locationService.watchUserLocation,
       markers: located
           .map(
             (item) => Marker(
@@ -495,7 +490,7 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen>
               width: 40,
               height: 40,
               child: Tooltip(
-                message: item.pharmacyName,
+                message: serverText(item.pharmacyName),
                 child: const Icon(
                   Icons.location_on,
                   color: AppColors.danger,

@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import '../../shared/localization/tr.dart';
 
 class UserLocation {
   static const mirpur1Latitude = 23.7985;
@@ -14,12 +16,20 @@ class UserLocation {
   final double latitude;
   final double longitude;
   final bool isSample;
+  final double? accuracyMeters;
 
   const UserLocation({
     required this.latitude,
     required this.longitude,
     required this.isSample,
+    this.accuracyMeters,
   });
+
+  UserLocation.fromPosition(Position position)
+      : latitude = position.latitude,
+        longitude = position.longitude,
+        isSample = false,
+        accuracyMeters = position.accuracy;
 
   static const sample = UserLocation(
     latitude: mirpur1Latitude,
@@ -28,8 +38,8 @@ class UserLocation {
   );
 
   String get label => isSample
-      ? 'মিরপুর-১, ঢাকা · Sample location'
-      : 'বর্তমান অবস্থান · Current location';
+      ? tr('মিরপুর-১, ঢাকা (নমুনা অবস্থান)', 'Mirpur-1, Dhaka (sample location)')
+      : tr('বর্তমান অবস্থান', 'Current location');
 }
 
 enum LocationStatus {
@@ -50,12 +60,12 @@ double haversineDistanceKm({
   final latitudeDelta = _degreesToRadians(toLatitude - fromLatitude);
   final longitudeDelta = _degreesToRadians(toLongitude - fromLongitude);
   final fromLatitudeRadians = _degreesToRadians(fromLatitude);
-  final toLatitudeRadians = _degreesToRadians(toLongitude);
+  final toLatitudeRadians = _degreesToRadians(toLatitude);
   final haversine = math.pow(math.sin(latitudeDelta / 2), 2) +
       math.cos(fromLatitudeRadians) *
           math.cos(toLatitudeRadians) *
           math.pow(math.sin(longitudeDelta / 2), 2);
-  return earthRadiusKm * 2 * math.asin(math.sqrt(haversine));
+  return earthRadiusKm * 2 * math.asin(math.sqrt(haversine.clamp(0.0, 1.0)));
 }
 
 double _degreesToRadians(double degrees) => degrees * math.pi / 180;
@@ -72,9 +82,43 @@ class RouteResult {
     required this.durationMinutes,
     this.isDirectFallback = false,
   });
+
+  /// At an easy walking speed of about 4.8 km/h.
+  int get walkingMinutes => (distanceKm / 4.8 * 60).ceil().clamp(1, 999);
+}
+
+/// How far a position is from the nearest part of a route.
+double distanceToRouteMeters(LatLng position, List<LatLng> route) {
+  if (route.isEmpty) return double.infinity;
+  const metersPerDegree = 111320.0;
+  final eastScale =
+      metersPerDegree * math.cos(_degreesToRadians(position.latitude));
+  double east(LatLng point) =>
+      (point.longitude - position.longitude) * eastScale;
+  double north(LatLng point) =>
+      (point.latitude - position.latitude) * metersPerDegree;
+
+  var nearest = math.sqrt(
+    math.pow(east(route.first), 2) + math.pow(north(route.first), 2),
+  );
+  for (var i = 1; i < route.length; i++) {
+    final x = east(route[i - 1]);
+    final y = north(route[i - 1]);
+    final dx = east(route[i]) - x;
+    final dy = north(route[i]) - y;
+    final length = dx * dx + dy * dy;
+    final t = length == 0 ? 0.0 : (-(x * dx + y * dy) / length).clamp(0.0, 1.0);
+    nearest = math.min(
+      nearest,
+      math.sqrt(math.pow(x + t * dx, 2) + math.pow(y + t * dy, 2)),
+    );
+  }
+  return nearest;
 }
 
 class LocationService {
+  static final Map<String, RouteResult> _routeCache = {};
+
   static RouteResult directRouteFallback({
     required double originLat,
     required double originLng,
@@ -106,12 +150,67 @@ class LocationService {
     required double destLng,
     Dio? dio,
   }) async {
-    try {
+    // Opening the same pharmacy again should not ask the shared server twice.
+    final cacheKey = [originLat, originLng, destLat, destLng]
+        .map((value) => value.toStringAsFixed(4))
+        .join(',');
+    final cached = _routeCache[cacheKey];
+    if (dio == null && cached != null) return cached;
+    // One retry covers the short drop-outs that are common on mobile data.
+    for (var attempt = 0; attempt < 2; attempt++) {
+      if (attempt > 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+      }
+      try {
+        final route = await _requestDrivingRoute(
+          originLat: originLat,
+          originLng: originLng,
+          destLat: destLat,
+          destLng: destLng,
+          dio: dio,
+        );
+        if (route != null) {
+          if (dio == null) {
+            if (_routeCache.length >= 30) {
+              _routeCache.remove(_routeCache.keys.first);
+            }
+            _routeCache[cacheKey] = route;
+          }
+          return route;
+        }
+        break;
+      } on DioException catch (error) {
+        final status = error.response?.statusCode;
+        if (status != null && status < 500) break;
+      } catch (error) {
+        debugPrint('Route response could not be read: $error');
+        break;
+      }
+    }
+    return directRouteFallback(
+      originLat: originLat,
+      originLng: originLng,
+      destLat: destLat,
+      destLng: destLng,
+    );
+  }
+
+  static Future<RouteResult?> _requestDrivingRoute({
+    required double originLat,
+    required double originLng,
+    required double destLat,
+    required double destLng,
+    Dio? dio,
+  }) async {
       final client = dio ??
           Dio(
             BaseOptions(
               connectTimeout: const Duration(seconds: 5),
               receiveTimeout: const Duration(seconds: 5),
+              // Browsers send their own and refuse this header.
+              headers: kIsWeb
+                  ? null
+                  : {'User-Agent': 'com.healthbridge.healthbridge_bd'},
             ),
           );
       final url =
@@ -160,14 +259,9 @@ class LocationService {
           }
         }
       }
-    } catch (_) {}
-    return directRouteFallback(
-      originLat: originLat,
-      originLng: originLng,
-      destLat: destLat,
-      destLng: destLng,
-    );
+    return null;
   }
+
   static String googleMapsLink(UserLocation location) =>
       'https://maps.google.com/?q=${location.latitude.toStringAsFixed(6)},${location.longitude.toStringAsFixed(6)}';
 
@@ -178,14 +272,13 @@ class LocationService {
     final lat = location.latitude.toStringAsFixed(5);
     final lng = location.longitude.toStringAsFixed(5);
     final mapsUrl = googleMapsLink(location);
-    final payload = 'HealthBridge BD অবস্থান / Location: $lat, $lng\n$mapsUrl';
+    final payload = tr('হেলথব্রিজ অবস্থান: $lat, $lng\n$mapsUrl', 'HealthBridge BD location: $lat, $lng\n$mapsUrl');
     await Clipboard.setData(ClipboardData(text: payload));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'লোকেশন ও গুগল ম্যাপ লিংক কপি হয়েছে · '
-          'Location copied ($lat, $lng)',
+          tr('অবস্থান ও গুগল ম্যাপ লিংক কপি হয়েছে ($lat, $lng)', 'Location and Google Maps link copied ($lat, $lng)'),
         ),
       ),
     );
@@ -232,22 +325,14 @@ class LocationService {
           ),
         );
         return (
-          location: UserLocation(
-            latitude: position.latitude,
-            longitude: position.longitude,
-            isSample: false,
-          ),
+          location: UserLocation.fromPosition(position),
           status: LocationStatus.granted,
         );
       } on TimeoutException {
         final lastKnown = await Geolocator.getLastKnownPosition();
         if (lastKnown != null) {
           return (
-            location: UserLocation(
-              latitude: lastKnown.latitude,
-              longitude: lastKnown.longitude,
-              isSample: false,
-            ),
+            location: UserLocation.fromPosition(lastKnown),
             status: LocationStatus.granted,
           );
         }
@@ -276,6 +361,37 @@ class LocationService {
         location: UserLocation.sample,
         status: LocationStatus.unavailable,
       );
+    } catch (error) {
+      debugPrint('Location lookup failed: $error');
+      return (
+        location: UserLocation.sample,
+        status: LocationStatus.unavailable,
+      );
+    }
+  }
+
+  /// Live GPS positions while the app is open. Never asks for permission, and
+  /// stays silent when it was not granted.
+  Stream<UserLocation> watchUserLocation() async* {
+    // Subclasses such as test mocks have no GPS.
+    if (runtimeType != LocationService) return;
+    try {
+      final permission = await Geolocator.checkPermission();
+      if (permission != LocationPermission.always &&
+          permission != LocationPermission.whileInUse) {
+        return;
+      }
+      yield* Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 5,
+        ),
+      )
+          // A very rough fix would make the marker jump between streets.
+          .where((position) => position.accuracy <= 200)
+          .map(UserLocation.fromPosition);
+    } catch (error) {
+      debugPrint('Live position is unavailable: $error');
     }
   }
 
@@ -298,29 +414,29 @@ class LocationService {
       builder: (dialogContext) => AlertDialog(
         title: Text(
           isServiceOff
-              ? 'লোকেশন সেবা বন্ধ · Turn On GPS'
-              : 'লোকেশন অনুমতি প্রয়োজন · Location Permission',
+              ? tr('লোকেশন সেবা বন্ধ', 'Turn On GPS')
+              : tr('লোকেশন অনুমতি প্রয়োজন', 'Location Permission'),
         ),
         content: Text(
           isServiceOff
-              ? 'কাছের ফার্মেসি ও ডেলিভারির সঠিক অবস্থান পেতে ডিভাইসের GPS / Location চালু করুন।'
+              ? tr('কাছের ফার্মেসি ও ডেলিভারির সঠিক অবস্থান পেতে ডিভাইসের GPS চালু করুন।', 'Turn on GPS to find nearby pharmacies and deliver to the right place.')
               : isPermanent
-                  ? 'লোকেশন অনুমতি স্থায়ীভাবে বন্ধ আছে। সেটিংস থেকে HealthBridge BD-কে Location অনুমতি দিন।'
-                  : 'সঠিক কাছের ফার্মেসি ও লাইভ ডেলিভারি পিন দেখাতে লোকেশন অনুমতি দিন।',
+                  ? tr('লোকেশন অনুমতি স্থায়ীভাবে বন্ধ আছে। সেটিংস থেকে এই অ্যাপকে অনুমতি দিন।', 'Location permission is permanently off. Allow it for this app in Settings.')
+                  : tr('সঠিক কাছের ফার্মেসি ও লাইভ ডেলিভারি পিন দেখাতে লোকেশন অনুমতি দিন।', 'Allow location to show nearby pharmacies and your delivery pin correctly.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop('cancel'),
-            child: const Text('বাতিল / Cancel'),
+            child: Text(tr('বাতিল', 'Cancel')),
           ),
           if (!isServiceOff && !isPermanent)
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop('retry'),
-              child: const Text('অনুমতি দিন / Allow'),
+              child: Text(tr('অনুমতি দিন', 'Allow')),
             ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop('settings'),
-            child: const Text('সেটিংস খুলুন / Open Settings'),
+            child: Text(tr('সেটিংস খুলুন', 'Open Settings')),
           ),
         ],
       ),

@@ -26,6 +26,18 @@ from app.models.owner_features import DoctorSlot, FamilyMember
 from app.models.pharmacy import Pharmacy
 from app.models.user import User
 from app.core.pharmacy_metrics import increment_pharmacy_metric
+from app.services.doctor_directory import (
+    add_booking_to_queue,
+    bookable_times,
+    cancel_in_queue,
+    free_slot,
+    list_doctors,
+)
+from app.services.sos_routing import (
+    nearest_pharmacies,
+    parse_coordinates,
+    pharmacy_distance_km,
+)
 from app.schemas.notifications import (
     NotificationReadAllResponse,
     NotificationReadResponse,
@@ -121,13 +133,18 @@ class FeedbackCreate(BaseModel):
     comment: str | None = None
 
 
-_DAILY_DOCTOR_TIMES = ("10:30 AM", "12:00 PM", "4:30 PM", "7:00 PM")
+def _parse_uuid(value: str, label: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(value)
+    except ValueError as error:
+        raise HTTPException(422, f"Invalid {label} ID") from error
 
 
 async def _ensure_doctor_slots(
     db: AsyncSession,
     doctor_id: uuid.UUID,
     day: str,
+    times: list[str],
 ) -> None:
     initial_slots = [
         {
@@ -137,7 +154,7 @@ async def _ensure_doctor_slots(
             "time": time,
             "is_booked": False,
         }
-        for time in _DAILY_DOCTOR_TIMES
+        for time in times
     ]
     await db.execute(
         insert(DoctorSlot)
@@ -157,7 +174,8 @@ async def get_doctor_slots(
     if doctor is None:
         raise HTTPException(status_code=404, detail="Doctor not found")
     day_value = day.isoformat()
-    await _ensure_doctor_slots(db, doctor_id, day_value)
+    times = await bookable_times(db, doctor)
+    await _ensure_doctor_slots(db, doctor_id, day_value, times)
     slots = (
         await db.execute(
             select(DoctorSlot)
@@ -165,6 +183,11 @@ async def get_doctor_slots(
             .order_by(DoctorSlot.time)
         )
     ).scalars().all()
+    # Times the doctor has since removed are no longer offered.
+    slots = sorted(
+        (slot for slot in slots if slot.time in times),
+        key=lambda slot: times.index(slot.time),
+    )
     await db.commit()
     return {
         "doctor_id": str(doctor_id),
@@ -213,38 +236,6 @@ async def get_doctor_feedback(
     }
 
 
-def _doctor_payload(
-    item: DemoDoctor,
-    latitude: float | None = None,
-    longitude: float | None = None,
-) -> dict:
-    distance = item.distance_km / 10
-    doctor_latitude = getattr(item, "latitude", None)
-    doctor_longitude = getattr(item, "longitude", None)
-    if (
-        latitude is not None
-        and longitude is not None
-        and doctor_latitude is not None
-        and doctor_longitude is not None
-    ):
-        from app.core.geo import haversine_km
-
-        distance = haversine_km(
-            latitude,
-            longitude,
-            doctor_latitude,
-            doctor_longitude,
-        )
-    return {
-        "id": str(item.id), "name": item.name, "specialty": item.specialty,
-        "hospital": item.hospital, "experience_years": item.experience_years,
-        "rating": item.rating / 10, "fee": item.fee,
-        "distance_km": distance, "available": item.available,
-        "latitude": doctor_latitude, "longitude": doctor_longitude,
-        "data_label": "নমুনা ডেটা · Sample data",
-    }
-
-
 @router.get("/doctors")
 async def doctors(
     db: AsyncSession = Depends(get_db),
@@ -257,24 +248,25 @@ async def doctors(
         raise HTTPException(422, "Latitude is out of range")
     if lng is not None and not -180 <= lng <= 180:
         raise HTTPException(422, "Longitude is out of range")
-    result = await db.execute(select(DemoDoctor).order_by(DemoDoctor.distance_km))
-    items = result.scalars().all()
-    payloads = [_doctor_payload(item, lat, lng) for item in items]
-    if lat is not None and lng is not None:
-        payloads.sort(key=lambda item: item["distance_km"])
-    return {"data_label": "নমুনা ডেটা · Sample data", "doctors": payloads}
+    return {
+        "data_label": "নমুনা ডেটা · Sample data",
+        "doctors": await list_doctors(db, lat, lng),
+    }
 
 
 @router.post("/appointments")
 async def create_appointment(payload: AppointmentCreate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    doctor = await db.get(DemoDoctor, uuid.UUID(payload.doctor_id))
-    if doctor is None:
+    doctor = await db.get(DemoDoctor, _parse_uuid(payload.doctor_id, "doctor"))
+    if doctor is None or getattr(doctor, "is_listed", True) is False:
         raise HTTPException(404, "Doctor not found")
     try:
         appointment_day = date.fromisoformat(payload.date).isoformat()
     except ValueError as error:
         raise HTTPException(422, "Date must use YYYY-MM-DD format") from error
-    await _ensure_doctor_slots(db, doctor.id, appointment_day)
+    times = await bookable_times(db, doctor)
+    if payload.time not in times:
+        raise HTTPException(409, "Doctor slot is no longer available")
+    await _ensure_doctor_slots(db, doctor.id, appointment_day, times)
     slot = (
         await db.execute(
             select(DoctorSlot)
@@ -291,11 +283,16 @@ async def create_appointment(payload: AppointmentCreate, current_user: User = De
     slot.is_booked = True
     item = Appointment(user_id=current_user.id, doctor_id=doctor.id, date=payload.date, time=payload.time, consultation_type=payload.consultation_type, fee=doctor.fee, status="upcoming")
     db.add(item)
+    await db.flush()
+    await add_booking_to_queue(db, doctor, item, current_user)
     db.add(
         DemoNotification(
             user_id=current_user.id,
             title="অ্যাপয়েন্টমেন্ট বুক হয়েছে / Appointment booked",
-            message=f"নমুনা ডেটা · Sample data: {doctor.name} এর সাথে অ্যাপয়েন্টমেন্ট বুক হয়েছে।",
+            message=(
+                f"{doctor.name} এর সাথে অ্যাপয়েন্টমেন্ট বুক হয়েছে। / "
+                f"Appointment booked with {doctor.name}."
+            ),
             category="appointment",
             time_label="just now",
         )
@@ -318,21 +315,21 @@ async def list_appointments(current_user: User = Depends(get_current_user), db: 
 
 @router.post("/appointments/{appointment_id}/cancel")
 async def cancel_appointment(appointment_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    item = await db.get(Appointment, uuid.UUID(appointment_id))
+    item = await db.get(
+        Appointment,
+        _parse_uuid(appointment_id, "appointment"),
+        with_for_update=True,
+    )
     if item is None or item.user_id != current_user.id:
         raise HTTPException(404, "Appointment not found")
+    if item.status == "cancelled":
+        # Repeating a cancel must not free a slot someone else has since booked.
+        return {"id": str(item.id), "status": item.status}
+    if item.status != "upcoming":
+        raise HTTPException(409, "Only an upcoming appointment can be cancelled")
     item.status = "cancelled"
-    slot = (
-        await db.execute(
-            select(DoctorSlot).where(
-                DoctorSlot.doctor_id == item.doctor_id,
-                DoctorSlot.day == item.date,
-                DoctorSlot.time == item.time,
-            )
-        )
-    ).scalar_one_or_none()
-    if slot is not None:
-        slot.is_booked = False
+    await free_slot(db, item)
+    await cancel_in_queue(db, item.id)
     await db.commit()
     return {"id": str(item.id), "status": item.status}
 
@@ -621,7 +618,7 @@ async def create_record(payload: RecordCreate, current_user: User = Depends(get_
 
 @router.patch("/records/{record_id}")
 async def update_record(record_id: str, payload: RecordUpdate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    item = await db.get(HealthRecord, uuid.UUID(record_id))
+    item = await db.get(HealthRecord, _parse_uuid(record_id, "record"))
     if item is None or item.user_id != current_user.id:
         raise HTTPException(404, "Record not found")
     for field, value in payload.model_dump(exclude_none=True).items():
@@ -632,7 +629,7 @@ async def update_record(record_id: str, payload: RecordUpdate, current_user: Use
 
 @router.delete("/records/{record_id}")
 async def delete_record(record_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    item = await db.get(HealthRecord, uuid.UUID(record_id))
+    item = await db.get(HealthRecord, _parse_uuid(record_id, "record"))
     if item is None or item.user_id != current_user.id:
         raise HTTPException(404, "Record not found")
     await db.delete(item)
@@ -650,36 +647,133 @@ async def list_orders(current_user: User = Depends(get_current_user), db: AsyncS
     return await list_orders_for_user(current_user, db)
 
 
+def _sos_response_payload(
+    response: SosResponse,
+    pharmacy: Pharmacy,
+    distance_km: float | None,
+) -> dict:
+    return {
+        "id": str(response.id),
+        "pharmacy_id": str(pharmacy.id),
+        "status": response.status,
+        "pharmacy_name": pharmacy.name,
+        "pharmacy_area": pharmacy.area,
+        "pharmacy_phone": pharmacy.phone,
+        "latitude": float(pharmacy.latitude) if pharmacy.latitude is not None else None,
+        "longitude": float(pharmacy.longitude) if pharmacy.longitude is not None else None,
+        "distance_km": distance_km,
+        # Without an owner account nobody can see or answer the alert in the app.
+        "can_respond_in_app": pharmacy.owner_id is not None,
+    }
+
+
 @router.post("/sos")
 async def create_sos(payload: SosCreate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    item = SosAlert(user_id=current_user.id, latitude=payload.latitude, longitude=payload.longitude, message=payload.message, status="open")
+    position = parse_coordinates(payload.latitude, payload.longitude)
+    item = SosAlert(
+        user_id=current_user.id,
+        latitude=str(position[0])[:30] if position else None,
+        longitude=str(position[1])[:30] if position else None,
+        message=payload.message,
+        status="open",
+    )
     db.add(item)
     await db.commit()
     await db.refresh(item)
-    pharmacies = (await db.execute(select(Pharmacy).where(Pharmacy.is_active.is_(True)).limit(3))).scalars().all()
-    for pharmacy in pharmacies:
-        db.add(SosResponse(alert_id=item.id, pharmacy_id=pharmacy.id, status="notified"))
-        await increment_pharmacy_metric(db, pharmacy.id, "sos")
+    chosen = await nearest_pharmacies(db, position)
+    responses = []
+    for pharmacy, distance_km in chosen:
+        has_owner = pharmacy.owner_id is not None
+        response = SosResponse(
+            id=uuid.uuid4(),
+            alert_id=item.id,
+            pharmacy_id=pharmacy.id,
+            status="notified" if has_owner else "listed",
+        )
+        db.add(response)
+        responses.append(_sos_response_payload(response, pharmacy, distance_km))
+        if has_owner:
+            await increment_pharmacy_metric(db, pharmacy.id, "sos")
+            distance = f" ({distance_km} km)" if distance_km is not None else ""
+            db.add(
+                DemoNotification(
+                    user_id=pharmacy.owner_id,
+                    title="নতুন SOS অনুরোধ / New SOS request",
+                    message=(
+                        f"আপনার ফার্মেসির কাছে একজন সাহায্য চেয়েছেন{distance}। / "
+                        f"Someone near your pharmacy asked for help{distance}."
+                    ),
+                    category="sos",
+                    time_label="just now",
+                )
+            )
     await db.commit()
-    return {"id": str(item.id), "status": item.status, "notified_sample_pharmacies": len(pharmacies), "data_label": "Sample data"}
+    return {
+        "id": str(item.id),
+        "status": item.status,
+        "notified_sample_pharmacies": sum(
+            response["can_respond_in_app"] for response in responses
+        ),
+        "used_location": position is not None,
+        "responses": responses,
+        "data_label": "Sample data",
+    }
 
 
 @router.get("/sos")
 async def list_sos(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     alert_result = await db.execute(select(SosAlert).where(SosAlert.user_id == current_user.id).order_by(SosAlert.created_at.desc()))
-    output = []
-    for alert in alert_result.scalars().all():
-        responses = (await db.execute(select(SosResponse).where(SosResponse.alert_id == alert.id))).scalars().all()
-        output.append({"id": str(alert.id), "status": alert.status, "message": alert.message, "responses": [{"id": str(r.id), "pharmacy_id": str(r.pharmacy_id), "status": r.status} for r in responses]})
+    alerts = alert_result.scalars().all()
+    responses: dict[uuid.UUID, list[dict]] = {}
+    if alerts:
+        positions = {
+            alert.id: parse_coordinates(alert.latitude, alert.longitude)
+            for alert in alerts
+        }
+        rows = (
+            await db.execute(
+                select(SosResponse, Pharmacy)
+                .join(Pharmacy, Pharmacy.id == SosResponse.pharmacy_id)
+                .where(SosResponse.alert_id.in_(positions))
+            )
+        ).all()
+        for response, pharmacy in rows:
+            distance_km = pharmacy_distance_km(positions[response.alert_id], pharmacy)
+            responses.setdefault(response.alert_id, []).append(
+                _sos_response_payload(response, pharmacy, distance_km)
+            )
+    output = [
+        {
+            "id": str(alert.id),
+            "status": alert.status,
+            "message": alert.message,
+            "created_at": alert.created_at.isoformat() if alert.created_at else None,
+            "used_location": positions[alert.id] is not None,
+            "responses": sorted(
+                responses.get(alert.id, []),
+                key=lambda item: (
+                    item["distance_km"] is None,
+                    item["distance_km"] or 0,
+                ),
+            ),
+        }
+        for alert in alerts
+    ]
     return {"data_label": "নমুনা ডেটা · Sample data", "alerts": output}
 
 
 @router.post("/sos/{alert_id}/accept")
 async def accept_sos(alert_id: str, payload: SosAccept, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    alert = await db.get(SosAlert, uuid.UUID(alert_id))
+    pharmacy_id = _parse_uuid(payload.pharmacy_id, "pharmacy")
+    # Accepting tells a person in danger that help is coming, so only the
+    # owner of the notified pharmacy may do it.
+    pharmacy = await db.get(Pharmacy, pharmacy_id)
+    if pharmacy is None or pharmacy.owner_id != current_user.id:
+        raise HTTPException(403, "Only the notified pharmacy can accept this SOS")
+    alert = await db.get(SosAlert, _parse_uuid(alert_id, "SOS alert"))
     if alert is None:
         raise HTTPException(404, "SOS alert not found")
-    response = (await db.execute(select(SosResponse).where(SosResponse.alert_id == alert.id, SosResponse.pharmacy_id == uuid.UUID(payload.pharmacy_id)).limit(1))).scalar_one_or_none()
+    response = (await db.execute(select(SosResponse).where(SosResponse.alert_id == alert.id, SosResponse.pharmacy_id == pharmacy_id).limit(1))).scalar_one_or_none()
     if response is None:
         raise HTTPException(404, "Response not found")
     was_accepted = response.status == "accepted"
@@ -690,7 +784,10 @@ async def accept_sos(alert_id: str, payload: SosAccept, current_user: User = Dep
             DemoNotification(
                 user_id=alert.user_id,
                 title="SOS সাড়া পেয়েছে / SOS responder accepted",
-                message="নমুনা ডেটা · Sample data: একজন নমুনা ফার্মেসি SOS অনুরোধে সাড়া দিয়েছে।",
+                message=(
+                    "একটি ফার্মেসি আপনার SOS অনুরোধে সাড়া দিয়েছে। / "
+                    "A pharmacy accepted your SOS request."
+                ),
                 category="sos",
                 time_label="just now",
             )
@@ -838,7 +935,7 @@ async def fulfill_blood_request(
 async def create_feedback(payload: FeedbackCreate, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     if payload.rating < 1 or payload.rating > 5:
         raise HTTPException(400, "Rating must be between 1 and 5")
-    appointment = await db.get(Appointment, uuid.UUID(payload.appointment_id))
+    appointment = await db.get(Appointment, _parse_uuid(payload.appointment_id, "appointment"))
     if appointment is None or appointment.user_id != current_user.id:
         raise HTTPException(404, "Appointment not found")
     item = DoctorFeedback(user_id=current_user.id, appointment_id=appointment.id, rating=payload.rating, comment=payload.comment)

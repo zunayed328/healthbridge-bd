@@ -3,6 +3,7 @@ import '../../shared/widgets/glass_components.dart';
 import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/localization/tr.dart';
 
 class NotificationsScreen extends StatefulWidget {
   final DemoService? service;
@@ -18,13 +19,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   List<DemoNotification> _notifications = [];
   bool _loading = true;
   String? _error;
-  String _filter = 'সব';
-  static const _filters = [
-    ('সব', 'সব'),
-    ('অ্যাপয়েন্টমেন্ট', 'appointment'),
-    ('SOS', 'sos'),
-    ('স্টক', 'stock'),
-  ];
+  String _filter = 'all';
+  static List<(String, String)> get _filters => [
+        (tr('সব', 'All'), 'all'),
+        (tr('অ্যাপয়েন্টমেন্ট', 'Appointments'), 'appointment'),
+        ('SOS', 'sos'),
+        (tr('স্টক', 'Stock'), 'stock'),
+      ];
 
   @override
   void initState() {
@@ -43,7 +44,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       setState(() => _notifications = items);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = 'নোটিফিকেশন লোড করা যায়নি');
+      setState(() => _error =
+          tr('নোটিফিকেশন লোড করা যায়নি', 'Could not load notifications'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -72,8 +74,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('নোটিফিকেশন পড়া হিসেবে চিহ্নিত করা যায়নি')),
+        SnackBar(
+            content: Text(tr('নোটিফিকেশন পড়া হিসেবে চিহ্নিত করা যায়নি',
+                'Could not mark the notification as read'))),
       );
     }
   }
@@ -99,38 +102,33 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('সব নোটিফিকেশন পড়া যায়নি')),
+        SnackBar(
+            content: Text(
+                tr('সব নোটিফিকেশন পড়া যায়নি', 'Could not mark all as read'))),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _filter == 'সব'
+    final filtered = _filter == 'all'
         ? _notifications
         : _notifications.where((item) => item.category == _filter).toList();
     return Scaffold(
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
-        title: const Text('নোটিফিকেশন / Notifications'),
+        title: Text(tr('নোটিফিকেশন', 'Notifications')),
         actions: [
           TextButton(
             onPressed: _notifications.any((item) => !item.isRead)
                 ? _markAllRead
                 : null,
-            child: const Text('সব পড়ুন / Mark all read'),
+            child: Text(tr('সব পড়ুন', 'Mark all read')),
           ),
         ],
       ),
       body: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.all(8),
-            child: Text(
-              'নমুনা ডেটা · Sample data',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-          ),
           Wrap(
             spacing: 8,
             children: _filters
@@ -149,7 +147,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               error: _error,
               isEmpty: !_loading && _error == null && filtered.isEmpty,
               onRetry: _load,
-              emptyMessage: 'কোন নোটিফিকেশন নেই',
+              emptyMessage: tr('কোন নোটিফিকেশন নেই', 'No notifications'),
               child: ListView.builder(
                 padding: const EdgeInsets.all(12),
                 itemCount: filtered.length,
@@ -164,15 +162,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           'stock' => Icons.inventory_2_outlined,
                           _ => Icons.health_and_safety,
                         },
-                        color: AppColors.primary,
+                        color: AppColors.accentOn(context),
                       ),
-                      title: Text(item.title),
-                      subtitle: Text('${item.message}\n${item.timeLabel}'),
+                      title: Text(serverText(item.title)),
+                      subtitle: Text(
+                        '${serverText(item.message)}\n'
+                        '${serverText(item.timeLabel)}',
+                      ),
                       isThreeLine: true,
                       trailing: IconButton(
                         tooltip: item.isRead
-                            ? 'পড়া হয়েছে'
-                            : 'পড়া হিসেবে চিহ্নিত করুন',
+                            ? tr('পড়া হয়েছে', 'Read')
+                            : tr('পড়া হিসেবে চিহ্নিত করুন', 'Mark as read'),
                         onPressed: item.isRead ? null : () => _markRead(item),
                         icon: Icon(
                           item.isRead

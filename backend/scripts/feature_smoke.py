@@ -437,6 +437,7 @@ def test_sos():
         f"/demo/sos/{alert['id']}/accept",
         token=token,
         payload={"pharmacy_id": responses[0]["pharmacy_id"]},
+        expected=403,  # only the notified pharmacy's owner may accept
     )
 
 

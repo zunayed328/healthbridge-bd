@@ -3,6 +3,7 @@ import '../../shared/widgets/glass_components.dart';
 import '../../core/services/inventory_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
+import '../../shared/localization/tr.dart';
 
 class PharmacyInventoryScreen extends StatefulWidget {
   final String pharmacyId;
@@ -68,41 +69,40 @@ class _PharmacyInventoryScreenState extends State<PharmacyInventoryScreen> {
       case StockStatus.outOfStock:
         return AppColors.danger;
       default:
-        return AppColors.textSecondary;
+        return AppColors.mutedOn(context);
     }
   }
 
   Color _statusBackground(String status) {
     switch (status) {
       case StockStatus.inStock:
-        return AppColors.successLight;
+        return AppColors.successOn(context);
       case StockStatus.lowStock:
-        return AppColors.warningLight;
+        return AppColors.warningOn(context);
       case StockStatus.outOfStock:
-        return AppColors.dangerLight;
+        return AppColors.dangerOn(context);
       default:
-        return AppColors.background;
+        return AppColors.mutedOn(context).withValues(alpha: 0.16);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         leading: const HealthBridgeBackButton(),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'স্টক ড্যাশবোর্ড / Pharmacy stock',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            Text(
+              tr('স্টক ড্যাশবোর্ড', 'Pharmacy stock'),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             Text(
-              widget.pharmacyName,
-              style: const TextStyle(
+              serverText(widget.pharmacyName),
+              style: TextStyle(
                 fontSize: 12,
-                color: AppColors.textSecondary,
+                color: AppColors.mutedOn(context),
               ),
             ),
           ],
@@ -116,13 +116,6 @@ class _PharmacyInventoryScreenState extends State<PharmacyInventoryScreen> {
       ),
       body: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Chip(label: Text('নমুনা ডেটা · Sample data')),
-            ),
-          ),
           if (_data != null) _buildSummaryBar(),
           _buildFilterChips(),
           Expanded(
@@ -133,7 +126,8 @@ class _PharmacyInventoryScreenState extends State<PharmacyInventoryScreen> {
                   _error == null &&
                   (_data == null || _data!.items.isEmpty),
               onRetry: () => _loadInventory(filter: _activeFilter),
-              emptyMessage: 'No inventory data found',
+              emptyMessage:
+                  tr('কোনো স্টক তথ্য পাওয়া যায়নি', 'No inventory data found'),
               child: _data == null
                   ? const SizedBox.shrink()
                   : _buildInventoryList(),
@@ -147,22 +141,23 @@ class _PharmacyInventoryScreenState extends State<PharmacyInventoryScreen> {
   Widget _buildSummaryBar() {
     final data = _data!;
     return Container(
-      color: Colors.white,
+      color: Theme.of(context).cardColor,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _summaryItem('🟢', data.inStockCount, 'In Stock', AppColors.success),
-          _summaryItem(
-              '🟡', data.lowStockCount, 'Low Stock', AppColors.warning),
+          _summaryItem('🟢', data.inStockCount, tr('মজুত আছে', 'In Stock'),
+              AppColors.success),
+          _summaryItem('🟡', data.lowStockCount, tr('কম মজুত', 'Low Stock'),
+              AppColors.warning),
           _summaryItem(
             '🔴',
             data.outOfStockCount,
-            'Out of Stock',
+            tr('মজুত নেই', 'Out of Stock'),
             AppColors.danger,
           ),
-          _summaryItem(
-              '⚫', data.unknownCount, 'Unknown', AppColors.textSecondary),
+          _summaryItem('⚫', data.unknownCount, tr('অজানা', 'Unknown'),
+              AppColors.mutedOn(context)),
         ],
       ),
     );
@@ -182,21 +177,21 @@ class _PharmacyInventoryScreenState extends State<PharmacyInventoryScreen> {
         ),
         Text(
           label,
-          style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+          style: TextStyle(fontSize: 10, color: AppColors.mutedOn(context)),
         ),
       ],
     );
   }
 
   Widget _buildFilterChips() {
-    const filters = [
-      ('All', null),
-      ('🟢 In Stock', StockStatus.inStock),
-      ('🟡 Low Stock', StockStatus.lowStock),
-      ('🔴 Out of Stock', StockStatus.outOfStock),
+    final filters = [
+      (tr('সব', 'All'), null),
+      (tr('🟢 মজুত আছে', '🟢 In Stock'), StockStatus.inStock),
+      (tr('🟡 কম মজুত', '🟡 Low Stock'), StockStatus.lowStock),
+      (tr('🔴 মজুত নেই', '🔴 Out of Stock'), StockStatus.outOfStock),
     ];
     return Container(
-      color: Colors.white,
+      color: Theme.of(context).cardColor,
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -209,14 +204,13 @@ class _PharmacyInventoryScreenState extends State<PharmacyInventoryScreen> {
                 label: Text(
                   filter.$1,
                   style: TextStyle(
-                    color: selected ? Colors.white : AppColors.textPrimary,
+                    color: selected ? Colors.white : AppColors.inkOn(context),
                     fontSize: 12,
                   ),
                 ),
                 selected: selected,
                 showCheckmark: false,
                 selectedColor: AppColors.primary,
-                backgroundColor: AppColors.background,
                 onSelected: (_) => _loadInventory(filter: filter.$2),
               ),
             );
@@ -266,25 +260,25 @@ class _PharmacyInventoryScreenState extends State<PharmacyInventoryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    medicine?.brandName ?? 'Unknown Medicine',
-                    style: const TextStyle(
+                    medicine?.brandName ?? tr('অজানা ওষুধ', 'Unknown Medicine'),
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
+                      color: AppColors.inkOn(context),
                     ),
                   ),
                   if (details.isNotEmpty)
                     Text(
                       details,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: AppColors.mutedOn(context),
                       ),
                     ),
                   const SizedBox(height: 4),
                   Row(
                     children: [
                       Text(
-                        item.stockStatusLabel,
+                        StockStatus.getLabel(item.stockStatus),
                         style: TextStyle(
                           color: color,
                           fontSize: 11,
@@ -293,10 +287,10 @@ class _PharmacyInventoryScreenState extends State<PharmacyInventoryScreen> {
                       ),
                       if (item.quantity != null)
                         Text(
-                          ' • Qty: ${item.quantity}',
-                          style: const TextStyle(
+                          ' • ${tr('${item.quantity}টি', 'Qty: ${item.quantity}')}',
+                          style: TextStyle(
                             fontSize: 11,
-                            color: AppColors.textSecondary,
+                            color: AppColors.mutedOn(context),
                           ),
                         ),
                     ],
@@ -310,13 +304,13 @@ class _PharmacyInventoryScreenState extends State<PharmacyInventoryScreen> {
                 if (item.pricePerUnit != null)
                   Text(
                     '৳${item.pricePerUnit!.toStringAsFixed(2)}',
-                    style: const TextStyle(
-                      color: AppColors.primary,
+                    style: TextStyle(
+                      color: AppColors.accentOn(context),
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 Text(
-                  item.freshnessLabel,
+                  serverText(item.freshnessLabel),
                   style: const TextStyle(
                     fontSize: 10,
                     color: AppColors.textHint,
