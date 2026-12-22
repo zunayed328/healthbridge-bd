@@ -7,6 +7,8 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
 import '../../shared/localization/tr.dart';
+import '../prescriptions/prescriptions_screen.dart';
+import '../sos/emergency_helpers.dart' show dayText;
 
 class MyActivityScreen extends StatefulWidget {
   final DemoService? demoService;
@@ -280,18 +282,14 @@ class _MyActivityScreenState extends State<MyActivityScreen>
           child: GlassCard(
             padding: const EdgeInsets.all(14),
             borderRadius: 18,
-            onTap: () => _showReceipt(
-              title: number,
-              status: tr('যাচাইকৃত', 'Verified'),
-              rows: {
-                tr('ডাক্তার', 'Doctor'): serverText(item['doctor_name']?.toString() ?? tr('উল্লেখ নেই', 'Not listed')),
-                tr('তারিখ', 'Date'): item['created_at']?.toString() ?? tr('উল্লেখ নেই', 'Not listed'),
-                tr('ওষুধ', 'Medicines'): medicines
-                    .map((medicine) => '${medicine['brand_name'] ?? ''} · '
-                        '${medicine['dosage_schedule'] ?? ''}')
-                    .join('\n'),
-                tr('পরামর্শ', 'Advice'): item['advice']?.toString() ?? '—',
-              },
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PrescriptionDetailScreen(
+                  prescription: item,
+                  onFindStock: () =>
+                      openPrescriptionStock(context, _clinical, item),
+                ),
+              ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -322,12 +320,15 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                       const SizedBox(height: 3),
                       Text(
                         '${serverText(item['doctor_name'] ?? tr('ডাক্তার', 'Doctor'))} · '
-                        '${medicines.length} medicine(s)\n'
-                        '${item['created_at'] ?? ''}',
+                        '${tr('${medicines.length}টি ওষুধ', medicines.length == 1 ? '1 medicine' : '${medicines.length} medicines')}\n'
+                        '${dayText(item['created_at'])}',
                         style: theme.textTheme.bodySmall,
                       ),
                       const SizedBox(height: 8),
-                      const StatusPillBadge.verified(compact: true),
+                      StatusPillBadge.verified(
+                        label: tr('জারি হয়েছে', 'Issued'),
+                        compact: true,
+                      ),
                     ],
                   ),
                 ),

@@ -17,6 +17,10 @@ from app.models.clinical import (
 from app.models.medicine import MedicineCatalog
 from app.models.user import User
 from app.schemas.clinical import ClinicalPrescriptionCreate
+from app.services.doctor_directory import (
+    notify_new_prescription,
+    update_patient_booking,
+)
 
 router = APIRouter(prefix="/clinical", tags=["Clinical workspace"])
 
@@ -255,6 +259,9 @@ async def issue_clinical_prescription(
 
     if appointment is not None:
         appointment.status = "completed"
+        # The patient's own booking must not stay open.
+        await update_patient_booking(db, appointment)
+    notify_new_prescription(db, patient_user.id, current_user.full_name)
 
     await db.commit()
     return _clinical_prescription_payload(

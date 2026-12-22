@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -7,6 +9,7 @@ import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/glass_components.dart';
 import '../../shared/widgets/responsive_layout.dart';
 import '../reminders/medicine_reminder_screen.dart';
+import '../sos/emergency_helpers.dart' show dayText;
 import '../../shared/localization/tr.dart';
 
 class PrescriptionsScreen extends StatefulWidget {
@@ -28,45 +31,45 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
   List<Map<String, dynamic>> _prescriptions = [];
   bool _loading = true;
   String? _error;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     _load();
+    // A prescription written during the visit appears without a tap.
+    _timer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (!mounted || _loading) return;
+      if (ModalRoute.of(context)?.isCurrent ?? true) _load(quiet: true);
+    });
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool quiet = false}) async {
+    if (!quiet) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final rows = await _service.getMyPrescriptions();
       if (!mounted) return;
-      setState(() => _prescriptions = rows);
+      setState(() {
+        _prescriptions = rows;
+        _error = null;
+      });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || quiet) return;
       setState(() => _error = tr('প্রেসক্রিপশন লোড করা যায়নি', 'Could not load prescriptions'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
-  }
-
-  Future<void> _findStock(Map<String, dynamic> prescription) async {
-    final location =
-        await (widget.locationService ?? LocationService()).getUserLocation();
-    if (!mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PrescriptionStockScreen(
-          service: _service,
-          prescriptionId: prescription['id'].toString(),
-          latitude: location.latitude,
-          longitude: location.longitude,
-          locationLabel: location.label,
-        ),
-      ),
-    );
   }
 
   @override
@@ -85,6 +88,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
               ),
             ),
             IconButton(
+              tooltip: tr('রিফ্রেশ', 'Refresh'),
               onPressed: _load,
               icon: const Icon(Icons.refresh_rounded),
             ),
@@ -123,7 +127,10 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                             child: Text(tr('এখনও কোনো প্রেসক্রিপশন নেই', 'No prescriptions yet')),
                           ),
                         )
-                      : ListView.builder(
+                      : RefreshIndicator(
+                          onRefresh: () => _load(quiet: true),
+                          child: ListView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.all(14),
                           itemCount: _prescriptions.length,
                           itemBuilder: (context, index) {
@@ -181,8 +188,12 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                                     MaterialPageRoute<void>(
                                       builder: (_) => PrescriptionDetailScreen(
                                         prescription: prescription,
-                                        onFindStock: () =>
-                                            _findStock(prescription),
+                                        onFindStock: () => openPrescriptionStock(
+                                          context,
+                                          _service,
+                                          prescription,
+                                          widget.locationService,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -190,9 +201,32 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                               ),
                             );
                           },
+                          ),
                         ),
         ),
       );
+}
+
+/// Opens the pharmacies near the user that have these medicines.
+Future<void> openPrescriptionStock(
+  BuildContext context,
+  ClinicalService service,
+  Map<String, dynamic> prescription, [
+  LocationService? locationService,
+]) async {
+  final location = await (locationService ?? LocationService()).getUserLocation();
+  if (!context.mounted) return;
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => PrescriptionStockScreen(
+        service: service,
+        prescriptionId: prescription['id'].toString(),
+        latitude: location.latitude,
+        longitude: location.longitude,
+        locationLabel: location.label,
+      ),
+    ),
+  );
 }
 
 String _doctorLine(Map<String, dynamic> prescription) {
@@ -203,10 +237,8 @@ String _doctorLine(Map<String, dynamic> prescription) {
   );
 }
 
-String _day(Map<String, dynamic> prescription) {
-  final issued = prescription['created_at']?.toString() ?? '';
-  return issued.length < 10 ? '' : issued.substring(0, 10);
-}
+String _day(Map<String, dynamic> prescription) =>
+    dayText(prescription['created_at']);
 
 /// Everything the doctor wrote on one prescription.
 class PrescriptionDetailScreen extends StatelessWidget {
@@ -223,7 +255,10 @@ class PrescriptionDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final items = (prescription['items'] as List? ?? []).whereType<Map>();
-    final diagnosis = writtenText(prescription['diagnosis']);
+    // Older versions saved this booking text when the doctor wrote nothing.
+    final diagnosis = prescription['diagnosis'] == 'Booked in the app'
+        ? ''
+        : writtenText(prescription['diagnosis']);
     final advice = writtenText(prescription['advice']);
     final day = _day(prescription);
     return Scaffold(
@@ -263,15 +298,16 @@ class PrescriptionDetailScreen extends StatelessWidget {
                       Icons.event_outlined,
                       tr('তারিখ: $day', 'Date: $day'),
                     ),
-                  if (diagnosis.isNotEmpty)
-                    _line(
-                      context,
-                      Icons.assignment_outlined,
-                      tr(
-                        'ডাক্তারের মন্তব্য: $diagnosis',
-                        "Doctor's note: $diagnosis",
-                      ),
-                    ),
+                  _line(
+                    context,
+                    Icons.assignment_outlined,
+                    diagnosis.isEmpty
+                        ? tr(
+                            'রোগ নির্ণয়: ডাক্তার লেখেননি',
+                            'Diagnosis: not written by the doctor',
+                          )
+                        : tr('রোগ নির্ণয়: $diagnosis', 'Diagnosis: $diagnosis'),
+                  ),
                 ],
               ),
             ),
@@ -326,9 +362,23 @@ class PrescriptionDetailScreen extends StatelessWidget {
         ),
       );
 
+  /// Spells out 1+0+1, which not every patient can read.
+  static String _timesOfDay(String schedule) {
+    final parts = schedule.split('+');
+    if (parts.length != 3) return '';
+    return tr(
+      ' (সকাল ${parts[0]}, দুপুর ${parts[1]}, রাত ${parts[2]})',
+      ' (morning ${parts[0]}, noon ${parts[1]}, night ${parts[2]})',
+    );
+  }
+
   Widget _medicine(BuildContext context, Map item) {
     final days = item['duration_days'];
-    final generic = item['generic_name']?.toString() ?? '';
+    // Tablet, syrup or suppository: the name alone does not tell.
+    final generic = [
+      item['generic_name']?.toString() ?? '',
+      serverText(item['dosage_form']),
+    ].where((part) => part.isNotEmpty).join(' · ');
     final schedule = writtenText(item['dosage_schedule']);
     final instructions = writtenText(item['instructions']);
     return GlassCard(
@@ -357,19 +407,31 @@ class PrescriptionDetailScreen extends StatelessWidget {
                     style: TextStyle(color: AppColors.mutedOn(context)),
                   ),
                 const SizedBox(height: 6),
-                Text(
-                  [
-                    if (schedule.isNotEmpty) schedule,
-                    if (days != null) tr('$days দিন', '$days days'),
-                  ].join(' · '),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.accentOn(context),
+                if (schedule.isNotEmpty)
+                  Text(
+                    tr(
+                      'ডোজ: $schedule${_timesOfDay(schedule)}',
+                      'Dosage: $schedule${_timesOfDay(schedule)}',
+                    ),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.accentOn(context),
+                    ),
                   ),
-                ),
+                if (days != null)
+                  Text(
+                    tr(
+                      'কত দিন: $days দিন',
+                      days == 1 ? 'Duration: 1 day' : 'Duration: $days days',
+                    ),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.accentOn(context),
+                    ),
+                  ),
                 if (instructions.isNotEmpty)
                   Text(
-                    instructions,
+                    tr('নির্দেশনা: $instructions', 'Instructions: $instructions'),
                     style: TextStyle(color: AppColors.inkOn(context)),
                   ),
               ],

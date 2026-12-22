@@ -351,6 +351,21 @@ async def update_patient_booking(
     notify(db, booking.user_id, title, message, "appointment")
 
 
+def notify_new_prescription(
+    db: AsyncSession, patient_id: uuid.UUID, doctor_name: str | None
+) -> None:
+    """Tell the patient. The diagnosis stays inside the prescription."""
+    name = (doctor_name or "").strip()
+    notify(
+        db,
+        patient_id,
+        "নতুন ই-প্রেসক্রিপশন / New e-prescription",
+        f"নতুন ই-প্রেসক্রিপশন দিয়েছেন: {name or 'আপনার ডাক্তার'}। / "
+        f"New e-prescription from {name or 'your doctor'}.",
+        "prescription",
+    )
+
+
 def notify(
     db: AsyncSession, user_id: uuid.UUID, title: str, message: str, category: str
 ) -> None:

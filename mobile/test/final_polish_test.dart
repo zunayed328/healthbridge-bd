@@ -503,8 +503,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('1+0+1 · 5 দিন'), findsOneWidget);
-    expect(find.text('খাবারের পর'), findsOneWidget);
+    expect(
+      find.text('ডোজ: 1+0+1 (সকাল 1, দুপুর 0, রাত 1)'),
+      findsOneWidget,
+    );
+    expect(find.text('কত দিন: 5 দিন'), findsOneWidget);
+    expect(find.text('নির্দেশনা: খাবারের পর'), findsOneWidget);
     final name = tester.widget<Text>(find.text('Napa')).style!.color!;
     expect(
       (name.computeLuminance() + 0.05) /

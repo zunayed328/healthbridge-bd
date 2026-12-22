@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/demo_service.dart';
@@ -58,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _pharmacyError;
   bool _showInfoBanner = true;
   int _unreadNotificationCount = 0;
+  Timer? _notificationTimer;
   bool _notificationCountFailed = false;
 
   Future<void> _toggleLanguage() async {
@@ -85,6 +88,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadUserProfile();
     _loadPharmacies();
     _loadUnreadNotificationCount();
+    _notificationTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted && Visibility.of(context)) _loadUnreadNotificationCount();
+    });
   }
 
   void _onProfileChanged() {
@@ -94,6 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _notificationTimer?.cancel();
     AuthService.profile.removeListener(_onProfileChanged);
     super.dispose();
   }

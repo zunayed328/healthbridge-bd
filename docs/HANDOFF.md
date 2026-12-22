@@ -1,6 +1,6 @@
 # HealthBridge BD: handoff (23 December 2026)
 
-BUBT capstone prototype. Backend `v16`, the web app and the Android APK were built from the same code.
+BUBT capstone prototype. Backend `v17`, the web app and the Android APK were built from the same code.
 
 ## Live addresses
 
@@ -11,14 +11,14 @@ BUBT capstone prototype. Backend `v16`, the web app and the Android APK were bui
 | API docs | https://hb-api-app.jollyhill-1f1908e1.koreacentral.azurecontainerapps.io/docs |
 | Web app | Not hosted yet. Add the address here after the step below. |
 
-Azure: app `hb-api-app`, resource group `hb-88d81c20`, image `hbacr88d81c20.azurecr.io/healthbridge-api:v16`.
+Azure: app `hb-api-app`, resource group `hb-88d81c20`, image `hbacr88d81c20.azurecr.io/healthbridge-api:v17`.
 
 ## Build files
 
 | File | Path |
 |---|---|
 | Web app | `mobile/build/web` (upload the whole folder) |
-| Android APK | `mobile/build/app/outputs/flutter-apk/app-release.apk` (78.2 MB, built 23 December 2026 at 02:34, SHA-256 `84f519445c34…8a2762`) |
+| Android APK | `mobile/build/app/outputs/flutter-apk/app-release.apk` (78.2 MB, built 23 December 2026 at 02:50, SHA-256 `d0b07f8d2081…d0f457`) |
 
 The APK is signed with the debug key. That is fine for installing it by hand, but not for the Play Store.
 
@@ -26,15 +26,16 @@ The APK is signed with the debug key. That is fine for installing it by hand, bu
 
 | Check | Result |
 |---|---|
-| `pytest` (in `backend`) | 309 passed |
+| `pytest` (in `backend`) | 313 passed |
 | `flutter analyze` (in `mobile`) | No issues found |
-| `flutter test` (in `mobile`) | 120 passed |
+| `flutter test` (in `mobile`) | 123 passed |
 | Upgrade from `v13` to `v14` | Rehearsed on a throwaway PostGIS database, then run on the live one |
 | Web app in Chrome | Patient, doctor, pharmacy and admin pages opened against a local `v14` in Bengali and English, light and dark. A new doctor signed up, was approved by an admin and then appeared first in the patient list |
 | Admin and pharmacy pages of `v15` | Approve, reject with a reason, change password and stock `+` / `-` worked in Chrome against a local `v15` |
 | Upgrade from `v15` to `v16` | Rehearsed on a throwaway PostGIS database, then run on the live one |
 | SOS, blood and user pages of `v16` | One user's SOS and blood request were seen and answered by another user, and an SOS by a pharmacy, in Chrome against a local `v16`; the admin pages were opened in both languages. Doctor answers, admin resolve and suspend were checked through the API |
-| Web app against the live `v16` | Map, road route, pharmacy stock and medicine search worked |
+| E-prescriptions in `v17` | In Chrome against a local `v17`, a doctor prescribed from a booking; the open list of the patient showed it within 15 seconds, with a notification. Another patient got nothing |
+| Web app against the live `v17` | Map, road route, pharmacy stock and medicine search worked |
 
 Not tested: the new APK running. It builds and passes the signature check, but the emulator crashes on the
 build PC, so the app has not been opened. Open it on a real phone before the viva. Also not tested: signing in to the live server with this build, the admin pages with real data, the camera scanner in a browser, and AI replies from Gemini.
@@ -109,12 +110,20 @@ Backend (Docker Desktop must be running; use a new version number each time):
 ```powershell
 cd F:\SDP_4
 az acr login -n hbacr88d81c20
-docker build -t hbacr88d81c20.azurecr.io/healthbridge-api:v17 -f backend/Dockerfile .
-docker push hbacr88d81c20.azurecr.io/healthbridge-api:v17
-az containerapp update -n hb-api-app -g hb-88d81c20 --image hbacr88d81c20.azurecr.io/healthbridge-api:v17
+docker build -t hbacr88d81c20.azurecr.io/healthbridge-api:v18 -f backend/Dockerfile .
+docker push hbacr88d81c20.azurecr.io/healthbridge-api:v18
+az containerapp update -n hb-api-app -g hb-88d81c20 --image hbacr88d81c20.azurecr.io/healthbridge-api:v18
 ```
 
 The database upgrade runs by itself when the server starts.
+
+## Go back to v16
+
+`v16` uses the same database version, so this is enough. Patients are then not told about new prescriptions.
+
+```powershell
+az containerapp update -n hb-api-app -g hb-88d81c20 --image hbacr88d81c20.azurecr.io/healthbridge-api:v16
+```
 
 ## Go back to v15 (or older)
 

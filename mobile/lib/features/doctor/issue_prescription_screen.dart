@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/services/clinical_service.dart';
@@ -45,11 +44,10 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
     text: widget.patientEmail ?? widget.patientId ?? '',
   );
   late final _patientNameController = TextEditingController(
-    text: widget.patientName ?? '',
+    text: serverText(widget.patientName),
   );
-  late final _diagnosisController = TextEditingController(
-    text: widget.chiefComplaint ?? '',
-  );
+  // The patient's own words are shown to the doctor, never saved as a diagnosis.
+  final _diagnosisController = TextEditingController();
   final _searchController = TextEditingController();
   final _adviceController = TextEditingController();
   final List<_PrescriptionSelection> _selected = [];
@@ -61,6 +59,11 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
 
   bool get _isBn => appLocaleController.languageCode == 'bn';
   String _text(String bn, String en) => _isBn ? bn : en;
+
+  String get _complaint {
+    final text = widget.chiefComplaint?.trim() ?? '';
+    return text == 'Booked in the app' ? '' : text;
+  }
 
   @override
   void initState() {
@@ -172,6 +175,8 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
         'dosage_schedule': schedule,
         'duration_days': duration,
         'meal_timing': selection.mealTiming,
+        if (selection.instructions.text.trim().isNotEmpty)
+          'instructions': selection.instructions.text.trim(),
       });
     }
 
@@ -225,16 +230,13 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) return;
-      var message = ApiErrorMessage.clean(
+      final message = ApiErrorMessage.clean(
         error,
         fallback: _text(
           'প্রেসক্রিপশন সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।',
           'Could not issue prescription. Please try again.',
         ),
       );
-      if (error is DioException && error.response?.data is Map) {
-        message = error.response?.data['detail']?.toString() ?? message;
-      }
       setState(() => _error = message);
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -341,12 +343,25 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
+                  if (_complaint.isNotEmpty) ...[
+                    Text(
+                      _text('রোগীর বলা সমস্যা', 'What the patient reported'),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    Text(writtenText(_complaint)),
+                    const SizedBox(height: 10),
+                  ],
                   TextField(
+                    key: const ValueKey('prescription-diagnosis'),
                     controller: _diagnosisController,
+                    maxLength: 1000,
+                    maxLines: 3,
+                    minLines: 1,
                     decoration: InputDecoration(
+                      counterText: '',
                       labelText: _text(
-                        'রোগ নির্ণয় / উপসর্গ',
-                        'Clinical diagnosis / symptoms',
+                        'রোগ নির্ণয় (রোগী দেখবেন)',
+                        'Diagnosis (the patient sees this)',
                       ),
                       prefixIcon: const Icon(Icons.monitor_heart_outlined),
                     ),
@@ -545,6 +560,18 @@ class _IssuePrescriptionScreenState extends State<IssuePrescriptionScreen> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: selection.instructions,
+                          maxLength: 500,
+                          decoration: InputDecoration(
+                            counterText: '',
+                            labelText: _text(
+                              'অন্য নির্দেশনা (ঐচ্ছিক)',
+                              'Other instructions (optional)',
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -604,6 +631,7 @@ class _PrescriptionSelection {
   final MedicineModel medicine;
   final TextEditingController schedule = TextEditingController(text: '1+0+1');
   final TextEditingController duration = TextEditingController(text: '5');
+  final TextEditingController instructions = TextEditingController();
   String mealTiming = 'খাবারের পর · After meal';
 
   _PrescriptionSelection(this.medicine);
@@ -611,5 +639,6 @@ class _PrescriptionSelection {
   void dispose() {
     schedule.dispose();
     duration.dispose();
+    instructions.dispose();
   }
 }

@@ -4,6 +4,7 @@ import '../../core/services/demo_service.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/widgets/list_state.dart';
 import '../../shared/localization/tr.dart';
+import '../prescriptions/prescriptions_screen.dart';
 
 class NotificationsScreen extends StatefulWidget {
   final DemoService? service;
@@ -23,6 +24,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   static List<(String, String)> get _filters => [
         (tr('সব', 'All'), 'all'),
         (tr('অ্যাপয়েন্টমেন্ট', 'Appointments'), 'appointment'),
+        (tr('প্রেসক্রিপশন', 'Prescriptions'), 'prescription'),
         ('SOS', 'sos'),
         (tr('স্টক', 'Stock'), 'stock'),
       ];
@@ -79,6 +81,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 'Could not mark the notification as read'))),
       );
     }
+  }
+
+  void _openPrescriptions(DemoNotification item) {
+    if (!item.isRead) _markRead(item);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const PrescriptionsScreen()),
+    );
   }
 
   Future<void> _markAllRead() async {
@@ -155,9 +164,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   final item = filtered[index];
                   return Card(
                     child: ListTile(
+                      onTap: item.category == 'prescription'
+                          ? () => _openPrescriptions(item)
+                          : null,
                       leading: Icon(
                         switch (item.category) {
                           'appointment' => Icons.event_available,
+                          'prescription' => Icons.medical_information_outlined,
                           'sos' => Icons.emergency,
                           'stock' => Icons.inventory_2_outlined,
                           _ => Icons.health_and_safety,

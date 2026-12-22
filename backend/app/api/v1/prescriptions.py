@@ -19,6 +19,7 @@ from app.models.medicine import MedicineCatalog, PharmacyInventory
 from app.models.pharmacy import Pharmacy
 from app.models.user import Role, User
 from app.schemas.clinical import PrescriptionCreate
+from app.services.doctor_directory import notify_new_prescription
 
 router = APIRouter(prefix="/prescriptions", tags=["E-prescriptions"])
 
@@ -110,6 +111,7 @@ async def create_prescription(
     for item in prescription.items:
         item.medicine = medicines[item.medicine_id]
     db.add(prescription)
+    notify_new_prescription(db, patient.id, current_user.full_name)
     await db.commit()
     return _prescription_payload(prescription)
 

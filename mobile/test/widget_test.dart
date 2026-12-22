@@ -1414,6 +1414,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('Sample medicine'),
+      100,
+      scrollable: find
+          .descendant(
+            of: find.byType(IssuePrescriptionScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sample medicine'));
     await tester.pumpAndSettle();
 
